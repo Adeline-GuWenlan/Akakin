@@ -3,7 +3,7 @@
 A four-player Akakin Mahjong client for one laptop. One local server, four ordinary browser windows.
 
 **Status:** the room and the rules engine work. The server plays complete matches with every call, riichi, draw and the
-clock. Scoring knows only a few yaku so far, and the browser still shows a marked placeholder instead of the table.
+clock. Hands are scored completely, but the browser still shows a marked placeholder instead of the table.
 
 ## Set up and start
 

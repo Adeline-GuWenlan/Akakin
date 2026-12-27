@@ -36,6 +36,28 @@ Config keys are in `src/engine/scoring/config.ts`. Tests are in `tests/engine/` 
 | E15 | Not covered | Tenpai hands are shown and paid without asking at an exhaustive draw. | EMA lets players hide a tenpai hand, but that would need one more decision for hardly any use. | "an exhaustive draw" |
 | E16 | "Chombo is 3 Chips all" | There is no chombo. | The server offers legal actions only, so the offence cannot happen. | `calls.test.ts`: "an action that was not offered" |
 
+## Scoring
+
+Tests are in `tests/engine/scoring/`. Values are in `RULES` and `YAKU_HAN`.
+
+| # | Source | Choice | Why | Fixed by |
+| --- | --- | --- | --- | --- |
+| P1 | "award only the highest qualifying All Stars tier once" | **Provisional**, as the task says. All eight tiles are a yakuman and nothing else, all six are 3 han, not 3 + 1 + 1. | House rule. | `allStars.highestTierOnly`; `all-stars.test.ts` |
+| P2 | "prefer more chips for the winner, then use a stable ordering" | **Provisional**, as the task says. After points and chips: more han, more fu, then the wild tile's own face, then the lowest face in hand order. | Han and fu change nothing at that point, but they show the better-looking hand. | `preferredReading`; `wildcards.test.ts` |
+| P3 | "Open Riichi contributes 2 han [...] Count the declaration once" | It replaces the 1 han of Riichi. In the first go-around either kind is worth 1 han more, so 3 for Open Riichi. | "Double Riichi" rewards the timing, not the declaration. | `YAKU_HAN['open-riichi']`, `doubleRiichiExtraHan`; `open-riichi.test.ts` |
+| P4 | "Award yakuman on Ron if the discarder has no established riichi at deal-in" | An Open Riichi of the discarder counts as a riichi. A kan that is robbed counts as dealing in. | Both are the plain meaning. | `open-riichi.test.ts` |
+| P5 | "Yakuman - 10 Chips, or 5 Chips all Tsumo [...] you will still earn chips from the hand itself" | A yakuman pays its chips **on top of** the chips for special tiles, ippatsu and ura dora. | "Still" says that chips of the hand do not depend on the yakuman chips. | `akakin.test.ts`: "a yakuman keeps the other chips" |
+| P6 | Not covered (the sources disagree, see [RULES.md](RULES.md)) | Different yakuman are added up, in points and in yakuman chips. No single yakuman counts double, whatever the wait. | The common rule. The ruleset names a double yakuman only for the optional Daichisei. | `yakumanStack`; `standard.test.ts`: "different yakuman add up" |
+| P7 | Not covered (the sources disagree) | 4 han 30 fu stays at 7,700. A pair of seat and round wind has 4 fu. | The common rules. The ruleset mentions no rounding up. | `kiriageMangan`, `fu.doubleWindPair`; `standard.test.ts` |
+| P8 | "Tonshaba (East-West round, South-North Round)" | A triplet of either round wind is 1 han, triplets of both are 2, and the own wind adds 1. A pair of either has fu. | Follows from E1. | `standard.test.ts`: "both round winds" |
+| P9 | "Each is counted as a dora and chip, except as noted" | One chip per special tile that counts. The discarder alone pays it on a Ron, all three pay it on a Tsumo. The same for ippatsu and for **each** ura dora. | The yakuman line pays in the same way ("5 Chips all Tsumo"). | `chips`; `akakin.test.ts`: "chips" |
+| P10 | "is an akadora in a closed hand (chip + dora), or is a 1 han yaku in an open hand only if the hand has no other yaku" | In an open hand the Prismatic 5p never gives a chip or a dora. Dora are no yaku, but All Stars is one. | "Or" makes it one of the two. | `akakin.test.ts`: "the Prismatic 5p" |
+| P11 | "Kin Tiles only count for dora / chip in OPEN hands" and "The Golden Pei awards one chip from the discarder in a pon" | In an open winning hand the Golden Pei is a dora and a chip like other gold tiles, besides what the call paid. | Its note adds an award and takes nothing away. | `settlement.test.ts`: "it is also a gold dora" |
+| P12 | "is a chip + dora regardless if used as a haku or as a wild", listed under "Aka Tiles only count for dora / chip in MENZEN" | This holds for closed hands. In an open hand Shiro Pocchi and the Aka Chun count for nothing. The Golden Hatsu is the mirror image. | House rule: open hands have "zero red dora or red chips". | `wildcards.test.ts` |
+| P13 | "Keep physical identity separate from the face a wildcard represents" | A wild tile matches a dora indicator by its face. As a special tile it counts by what it is. | A dora is a kind of tile, a red or gold tile is a physical one. | `wildcards.test.ts`, `all-stars.test.ts` |
+| P14 | "Ryuuiisou can still use red 3s, golden hatsu" | Only the kind of a tile matters, also for wild tiles. A Hatsu is not needed. Seven pairs of green tiles count. | Literal reading, and EMA: "composed entirely of green tiles". | `akakin.test.ts`: "Ryuuiisou" |
+| P15 | Not covered | Liability: on a Tsumo the liable player pays the whole yakuman, its 15 chips and all honba. On a Ron they share points and chips equally with the discarder, who pays the honba alone. It covers that yakuman only. A closed kan on the table counts as one of the sets, but the last set must have been fed. | EMA 3.3.7 for the points. It does not mention chips, or honba on a Tsumo, so these follow the points. | `liability`; `liability.test.ts` |
+
 ## Clock and privacy
 
 | # | Source | Choice | Why | Fixed by |

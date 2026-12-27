@@ -11,12 +11,20 @@ Sources apply in this order. An earlier one wins.
      <https://mahjong.dk/hubfs/Mahjong%20documents/Riichi/Riichi_Rulebook_2025_v1.1.pdf>.
      SHA-256 `b79b7339bbe26f14c9ed571bbf454266dce539074e2ad277a6bd5887a6f4f3b6`. The main source for play.
    - **Wikipedia:** "Japanese mahjong", revision 1383008822 (both aborts), and "Japanese mahjong scoring rules", revision
-     1389310185 (Nagashi Mangan).
+     1389310185 (fu, payments, combined yakuman, Nagashi Mangan). The main source for payments.
    - **Maneman:** a list of local yaku by NCSOFT Japan (in Japanese),
      <https://st.ncjapan.co.jp/ncjapan/ncsoft/jannyumon/v_haipai/pdf/yaku.pdf>.
      SHA-256 `461110c8ff3e0952c2f9421d9330d7eeb19b95fa5fddcb2f56255735b13da3ec`.
    - **Tonshaba:** the entry "東西・南北" of a wiki of local rules, <https://w.atwiki.jp/mahjlocal/pages/2361.html>. The
      page refuses automated requests, so only a search engine's summary of it was read.
+
+The two disagree in three places. The common rules that Wikipedia describes apply here, not EMA's tournament rules:
+
+| | Here (Wikipedia) | EMA 2025 |
+| --- | --- | --- |
+| 4 han 30 fu, 3 han 60 fu | 7,700, or 11,600 for the dealer | rounded up to a mangan |
+| A pair that is both seat and round wind | 4 fu | 2 fu |
+| Several yakuman in one hand | added up | one at most |
 
 Constants and provisional rules are in `src/engine/scoring/config.ts`. Interpretations are in
 [ASSUMPTIONS.md](ASSUMPTIONS.md).
@@ -39,5 +47,27 @@ Constants and provisional rules are in `src/engine/scoring/config.ts`. Interpret
 | Riichi needs one tile left in the wall. Closed kans after riichi must not change the hand | EMA 3.3.10 |
 | Several winners: all are paid, each with the honba and their own bet; other bets go to the first in turn order | EMA 3.3.10, 3.4.4 |
 | The last discard can only be won on. 3,000 points at an exhaustive draw. The dealer stays on a win or tenpai | EMA 3.4 |
+| All standard yaku and yakuman with their han, open and closed | EMA 4.2 |
+| Fu, payments and rounding | Wikipedia; EMA 4.1 |
+| 13 han and more are a Yonbaiman without yakuman chips | Akakin |
+| Red tiles in closed hands, gold tiles in open hands; the Prismatic 5p | Akakin |
+| Open Riichi: 2 han, or a yakuman against a player without riichi | House rules |
+| All Stars, Big All Stars, Yakuman All Stars; only the highest tier | House rules, Akakin |
+| Seven Pairs with four equal tiles; All Green with the red 3s and the Golden Hatsu | Akakin |
+| Chips for special tiles, ippatsu, ura dora and yakuman | Akakin |
+| Liability for the last set of Big Three Dragons and Big Four Winds | EMA 3.3.7 |
 
-Yaku, fu, dora and chip values are **provisional** until scoring is built (`src/engine/scoring/score.ts`).
+## Not in this release
+
+- The optional local yaku of the Akakin ruleset: Sanrenko, Uumensai, Shiiaru Raotai and Daichisei.
+- Renhou (a Ron before the first own turn). EMA has it, but Akakin does not name it, and it is a local yaku elsewhere.
+- Chombo, tobi chips, yakitori and wareme.
+
+## How scoring is checked
+
+- `tests/engine/scoring/` holds hands with balances worked out by hand, each with its working in a comment.
+- `tests/support/reference.ts` is a second calculator with a different method. It reads payments from the published
+  table. Every test run compares both on 60,000 random hands.
+- On 2026-12-27, 50,000 random hands without special tiles were also compared with the Python package `mahjong` 2.3.0
+  (open All Simples on, no red dora, no double yakuman, no rounding up to a mangan). All payments that it can judge were
+  equal. It knows neither Seven Pairs with four equal tiles nor liability, so 3,368 such hands were left out.
