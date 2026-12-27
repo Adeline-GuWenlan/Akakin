@@ -69,8 +69,9 @@ class Match {
     }
   }
 
-  private checkSecrets(message: ServerMessage, seat: Seat): void {
-    checkText(JSON.stringify(message), this.truth, seat);
+  private checkSecrets(message: Extract<ServerMessage, { type: 'room' }>, seat: Seat): void {
+    // The room id is random letters and digits, and now and then a part of it reads like a tile. Everyone knows the id.
+    checkText(JSON.stringify(message).replaceAll(message.room.roomId, 'room'), this.truth, seat);
   }
 
   /** Windows whose view did not change must not have got anything at all. */
