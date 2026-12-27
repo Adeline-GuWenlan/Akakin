@@ -191,6 +191,14 @@ const Rows = ({ room, table, seat, most }: Pick<TableProps, 'room' | 'table'> & 
   </div>
 );
 
+/** One line for each reason. Several winners are often paid for the same ones, and each hand lists its own chips. */
+function chipLines(chips: HandResult['chips']): HandResult['chips'] {
+  return [...new Set(chips.map((line) => line.id))].map((id) => {
+    const same = chips.filter((line) => line.id === id);
+    return { id, deltas: SEATS.map((seat) => same.reduce((sum, line) => sum + line.deltas[seat]!, 0)) };
+  });
+}
+
 function Settlement({ room, table, result }: Props) {
   return (
     <>
@@ -229,8 +237,8 @@ function Settlement({ room, table, result }: Props) {
             </tr>
           </thead>
           <tbody>
-            {result.chips.map(({ id, deltas }, i) => (
-              <tr key={i}>
+            {chipLines(result.chips).map(({ id, deltas }) => (
+              <tr key={id}>
                 <th>{bonusLabel(id)}</th>
                 {deltas.map((delta, seat) => (
                   <Change key={seat} value={delta} />

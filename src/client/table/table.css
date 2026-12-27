@@ -126,6 +126,13 @@
 .win { display: grid; gap: 10px; justify-items: start; }
 .crowded .win { gap: 5px; padding-bottom: 9px; border-bottom: 1px solid #35564f; }
 .crowded .win:last-child { border-bottom: 0; }
+/* Three winners have to fit without scrolling: the ura indicators move up next to the hand, and yaku take two columns. */
+.crowded .win { grid-template-columns: 1fr auto; }
+.crowded .win > * { grid-column: 1 / -1; }
+.crowded .win > .win-hand { grid-area: 2 / 1; }
+.crowded .win > .ura { grid-area: 2 / 2; font-size: 13px; }
+.crowded .lines { grid-template-columns: 2.4fr 1fr 1fr; gap: 0 20px; }
+.crowded .lines dl:first-child { grid-template-columns: 1fr 1fr; gap: 2px 18px; }
 .win h3 { display: flex; align-items: baseline; gap: 14px; font-size: 19px; width: 100%; }
 .crowded .win h3 { font-size: 16px; }
 .method { color: var(--muted); font-weight: 400; }

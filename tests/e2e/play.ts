@@ -176,7 +176,11 @@ function settlementOf(result: HandResult) {
       signed(result.chipDeltas[seat]!),
       `${result.chipTotals[seat]!}`,
     ]),
-    chips: result.chips.map(({ id, deltas }) => [bonusLabel(id), ...deltas.map(signed)]),
+    // The screen has one line for each reason, summed over all winners.
+    chips: [...new Set(result.chips.map(({ id }) => id))].map((id) => {
+      const lines = result.chips.filter((line) => line.id === id);
+      return [bonusLabel(id), ...SEATS.map((seat) => signed(lines.reduce((sum, line) => sum + line.deltas[seat]!, 0)))];
+    }),
   };
 }
 

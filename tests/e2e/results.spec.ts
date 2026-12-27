@@ -75,6 +75,46 @@ test('two winners on one discard', async ({ table }) => {
   });
 });
 
+/** Everything on the result screen can be read without scrolling, and nothing lies on top of something else. */
+const fits = (page: Page) =>
+  page.getByTestId('result').evaluate((result) => {
+    const [wins, aside, footer] = ['.wins', 'aside', 'footer'].map((name) => result.querySelector<HTMLElement>(name)!);
+    const bottom = Math.max(...[...aside!.children].map((child) => child.getBoundingClientRect().bottom));
+    return { cutOff: wins!.scrollHeight > wins!.clientHeight, overlap: bottom > footer!.getBoundingClientRect().top };
+  });
+
+test('three winners with long lists fit on the screen', async ({ table }) => {
+  await table.open([
+    {
+      hands: ['1z1z1z2z2z2z3z3z3z9p9p9p1p', '3mr5mr3pr4p5pr3sr4s5sr678s88p', '56m234p567p234s22p', '23m678m678p789s22s'],
+      draws: '5za 4za 7za 6za 4ma',
+      dora: '7p',
+      ura: '2s',
+    },
+  ]);
+  for (const [seat, tile] of (['5za', '4za', '7za', '6za'] as const).entries()) {
+    await table.press(seat, 'Riichi');
+    await table.own(seat, tile).click();
+    await table.own(seat, tile).click();
+  }
+  await table.own(0, '4ma').click();
+  await table.own(0, '4ma').click();
+  for (const seat of [1, 2, 3]) await table.press(seat, 'Ron');
+  // South: Riichi 1, first go-around 1, Ippatsu 1, All Simples 1, three colors 345 2, Big All Stars 3, red 6, dora 2
+  // (88p), ura 1 (3s) = 18 han, a Yonbaiman of 32,000. Chips: 6 + 1 + 1.
+  // West: Riichi 1 + 1, Ippatsu 1, All Simples 1, Pinfu 1, ura 1 = 6 han, a haneman of 12,000. Chips: 1 + 1.
+  // North: Riichi 1 + 1, Ippatsu 1, Pinfu 1, dora 1 = 5 han, a mangan of 8,000. One chip.
+  // Each gets the own bet of 1,000 back, and South also the bet of East.
+  await expectResult(table, 'win', ['−52,000', '+34,000', '+13,000', '+9,000'], ['−11', '+8', '+2', '+1'], async (page) => {
+    await expect(page.getByTestId('win-1').getByTestId('value')).toHaveText(/^Yonbaiman: 18 han/);
+    await expect(page.getByTestId('win-1').getByTestId('yaku').locator('dt')).toHaveCount(6);
+    // One line for each reason, whoever won: the hands on the left say who got what.
+    await expect(page.getByTestId('chip-lines').locator('tbody th')).toHaveText(['Red tiles', 'Ippatsu', 'Ura dora']);
+    await expect(page.getByTestId('chip-lines').locator('tbody tr').nth(1).getByRole('cell')).toHaveText(['−3', '+1', '+1', '+1']);
+    expect(await fits(page)).toEqual({ cutOff: false, overlap: false });
+  });
+});
+
 test('Maneman', async ({ table }) => {
   // East and South draw the same six kinds, and everybody discards what they draw.
   const draws = '8m8m6s5s 9m9m6s7s 1p1p4s4s 4z4z3s3s 9p9p2s1s 8p8p';
