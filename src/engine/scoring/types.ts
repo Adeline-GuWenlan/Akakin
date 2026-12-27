@@ -48,19 +48,29 @@ export interface YakuLine {
   id: string;
   /** 0 for a yakuman. */
   han: number;
-  /** 1 for a yakuman, 2 for a double yakuman, 0 otherwise. */
+  /** 1 for a yakuman, 0 otherwise. */
   yakuman: number;
 }
 
 export interface WinResult {
-  /** The faces that wild tiles stand for. `winAs` is the face of the winning tile. */
+  /**
+   * The chosen face of every tile that could have been read in more than one way, even if it stands for itself. `winAs`
+   * is the face of the winning tile.
+   */
   wilds: { tile: TileId; as: Kind }[];
   winAs: Kind;
   yaku: YakuLine[];
+  /** Empty for a yakuman, where dora change nothing. */
   dora: { id: string; han: number }[];
+  /** 0 for a yakuman. */
   han: number;
+  /** 0 for a yakuman. */
   fu: number;
   limit: Limit | null;
+  /** How many yakuman are paid. */
+  yakuman: number;
+  /** Who has to pay for a yakuman after feeding its last set, although this player may not have dealt in. */
+  liable: Seat | null;
   basePoints: number;
   /** Per seat, adding up to zero. Honba and riichi bets are not included: the engine adds them. */
   pointDeltas: number[];

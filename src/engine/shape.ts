@@ -165,27 +165,28 @@ export function waits(concealed: readonly TileId[], melds: readonly Meld[]): Kin
 export const waitsFor = (concealed: readonly TileId[], melds: readonly Meld[], kind: Kind): boolean =>
   completions(concealed, melds, [kind]).length > 0;
 
-/** The faces a tile can win as. A tile taken from another player only ever has its own face. */
-function winningFaces(tile: TileId, method: 'tsumo' | 'ron', closed: boolean, riichi: boolean): readonly Kind[] {
-  if (method === 'tsumo') {
-    if (tile === AKA_CHUN) return AKA_CHUN_FACES;
-    if (tile === SHIRO_POCCHI && closed && (riichi || !RULES.shiroPocchiNeedsRiichi)) return ALL_KINDS;
-    if (tile === GOLDEN_HATSU && !closed) return ALL_KINDS;
-  }
-  return [kindOf(tile)];
-}
-
-/** Every legal way in which `winningTile` completes the hand. Scoring picks the best one. */
-export function winningCompletions(win: {
-  concealed: readonly TileId[];
+interface WinningTile {
   melds: readonly Meld[];
   winningTile: TileId;
   method: 'tsumo' | 'ron';
   riichi: object | null;
-}): Completion[] {
-  const faces = winningFaces(win.winningTile, win.method, isClosed(win.melds), win.riichi !== null);
-  return completions(win.concealed, win.melds, faces);
 }
+
+/** The faces a tile can win as, its own first. A tile taken from another player only ever has its own face. */
+export function winningFaces({ melds, winningTile: tile, method, riichi }: WinningTile): readonly Kind[] {
+  const own = kindOf(tile);
+  if (method === 'ron') return [own];
+  if (tile === AKA_CHUN) return AKA_CHUN_FACES;
+  const closed = isClosed(melds);
+  const wild =
+    (tile === SHIRO_POCCHI && closed && (riichi !== null || !RULES.shiroPocchiNeedsRiichi)) ||
+    (tile === GOLDEN_HATSU && !closed);
+  return wild ? [own, ...ALL_KINDS.filter((kind) => kind !== own)] : [own];
+}
+
+/** Every legal way in which `winningTile` completes the hand. Scoring picks the best one. */
+export const winningCompletions = (win: WinningTile & { concealed: readonly TileId[] }): Completion[] =>
+  completions(win.concealed, win.melds, winningFaces(win));
 
 /**
  * After riichi, a closed kan must leave the waits alone, and its three held tiles must be a triplet in every completed

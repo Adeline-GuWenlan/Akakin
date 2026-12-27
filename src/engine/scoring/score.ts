@@ -1,83 +1,103 @@
-/**
- * PROVISIONAL scoring. The contract in `types.ts` is final. This implementation only knows enough yaku to play and test
- * complete matches: it uses a fixed 30 fu, and it leaves out most yaku, All Stars and the Prismatic 5p rule.
- */
-import { isClosed, isSevenPairs, isStandardShape, isThirteenOrphans, winningCompletions, type Completion } from '../shape';
-import { EAST, HAKU, KINDS, doraFrom, isGold, isRed, isTerminalOrHonor, kindOf, type TileId } from '../tiles';
+/** Settles a winning hand: tries every legal reading and keeps the one that pays the winner most. */
+import { isClosed, winningCompletions, winningFaces, type Completion } from '../shape';
+import {
+  AKA_CHUN,
+  CHUN,
+  EAST,
+  HAKU,
+  NORTH,
+  doraFrom,
+  isGold,
+  isPrismatic,
+  isRed,
+  kindOf,
+  type TileId,
+} from '../tiles';
+import type { Seat } from '../../shared/seats';
 import { RULES } from './config';
-import { chipPayment, pointPayment } from './payments';
-import type { Limit, WinContext, WinResult, YakuLine } from './types';
+import { formsOf, type Form } from './forms';
+import { fuOf } from './fu';
+import { addDeltas, chipPayment, liablePayment, pointPayment } from './payments';
+import type { Limit, Meld, WinContext, WinResult, YakuLine } from './types';
+import { yakuOf } from './yaku';
 
 /** The best legal result, or null if the tile does not complete the hand or the hand has no yaku. */
 export function scoreWin(context: WinContext): WinResult | null {
   let best: WinResult | null = null;
   for (const completion of winningCompletions(context)) {
-    const result = scoreCompletion(context, completion);
-    if (result && (!best || gain(context, result) > gain(context, best))) best = result;
+    for (const form of formsOf(completion.counts, context.melds, completion.winAs, context.method)) {
+      const result = scoreForm(context, completion, form);
+      if (result && (!best || isBetter(context.seat, result, best))) best = result;
+    }
   }
   return best;
 }
 
-const gain = (context: WinContext, result: WinResult) => result.pointDeltas[context.seat]!;
+const MEASURES = {
+  points: (result: WinResult, seat: Seat) => result.pointDeltas[seat]!,
+  chips: (result: WinResult, seat: Seat) => result.chips.reduce((sum, line) => sum + line.deltas[seat]!, 0),
+  han: (result: WinResult) => result.han,
+  fu: (result: WinResult) => result.fu,
+};
 
-function scoreCompletion(context: WinContext, { counts, akaChunAs, winAs }: Completion): WinResult | null {
-  const { riichi, melds, concealed, winningTile, method } = context;
-  const closed = isClosed(melds);
-  const tiles: TileId[] = [...concealed, ...melds.flatMap((meld) => meld.tiles), winningTile];
-  const faces = [...counts];
-  for (const tile of melds.flatMap((meld) => meld.tiles)) faces[kindOf(tile)]! += 1;
-
-  const yaku: YakuLine[] = [];
-  const add = (id: string, han: number, applies: boolean) => applies && yaku.push({ id, han, yakuman: 0 });
-  const yakuman = (id: string, applies: boolean) => applies && yaku.push({ id, han: 0, yakuman: 1 });
-  yakuman('thirteen-orphans', melds.length === 0 && isThirteenOrphans(counts));
-  yakuman('first-draw', context.firstTurn);
-  yakuman('open-riichi', !!riichi?.open && method === 'ron' && !context.discarderInRiichi);
-  if (yaku.length === 0) {
-    add(riichi?.open ? 'open-riichi' : 'riichi', riichi?.open ? RULES.openRiichiHan : 1, riichi !== null);
-    add('double-riichi', 1, !!riichi?.double);
-    add('ippatsu', 1, !!riichi?.ippatsu);
-    add('tsumo', 1, method === 'tsumo' && closed);
-    add('after-a-kan', 1, context.rinshan);
-    add('robbing-a-kan', 1, context.chankan);
-    add('last-tile', 1, context.lastTile);
-    add('all-simples', 1, faces.every((n, kind) => n === 0 || !isTerminalOrHonor(kind)));
-    add('seven-pairs', 2, melds.length === 0 && isSevenPairs(counts) && !isStandardShape(counts));
-    for (let kind = EAST; kind < KINDS; kind++) {
-      if (faces[kind]! < 3) continue;
-      add('value-tile', 1, kind >= HAKU);
-      add('seat-wind', 1, kind === context.seatWind);
-      add('round-wind', 1, context.roundWinds.includes(kind));
-    }
+function isBetter(seat: Seat, a: WinResult, b: WinResult): boolean {
+  for (const name of RULES.preferredReading) {
+    const difference = MEASURES[name](a, seat) - MEASURES[name](b, seat);
+    if (difference !== 0) return difference > 0;
   }
+  return false;
+}
+
+function scoreForm(context: WinContext, completion: Completion, form: Form): WinResult | null {
+  const { melds, concealed, winningTile, riichi } = context;
+  const { counts, akaChunAs, winAs } = completion;
+  const closed = isClosed(melds);
+  const melded = melds.flatMap((meld) => meld.tiles);
+  const tiles: TileId[] = [...concealed, winningTile, ...melded];
+  const faces = [...counts];
+  for (const tile of melded) faces[kindOf(tile)]! += 1;
+
+  const yaku = yakuOf(context, { form, closed, faces, tiles });
   if (yaku.length === 0) return null;
 
+  // Dora go by the face that a tile stands for, special tiles by what they physically are.
   const matches = (indicators: readonly TileId[]) =>
     indicators.reduce((sum, indicator) => sum + faces[doraFrom(indicator)]!, 0);
-  const special = tiles.filter(closed ? isRed : isGold).length;
   const ura = matches(context.uraIndicators);
-  const dora = [
-    { id: 'dora', han: matches(context.doraIndicators) },
-    { id: 'ura-dora', han: ura },
-    { id: closed ? 'red' : 'gold', han: special },
-  ].filter((line) => line.han > 0);
+  const special = [
+    { id: 'red', count: closed ? tiles.filter(isRed).length : 0 },
+    { id: 'prismatic', count: closed ? tiles.filter(isPrismatic).length : 0 },
+    { id: 'gold', count: closed ? 0 : tiles.filter(isGold).length },
+  ];
 
-  const isYakuman = yaku.some((line) => line.yakuman > 0);
-  const han = isYakuman ? 0 : [...yaku, ...dora].reduce((sum, line) => sum + line.han, 0);
-  const fu = 30;
-  const limit = isYakuman ? 'yakuman' : limitFor(han);
-  const basePoints = limit ? RULES.limits[limit] : fu * 2 ** (2 + han);
+  const met = yaku.reduce((sum, line) => sum + line.yakuman, 0);
+  const yakuman = RULES.yakumanStack ? met : Math.min(met, 1);
+  const dora =
+    yakuman > 0
+      ? []
+      : [
+          { id: 'dora', han: matches(context.doraIndicators) },
+          { id: 'ura-dora', han: ura },
+          ...special.map(({ id, count }) => ({ id, han: count })),
+        ].filter((line) => line.han > 0);
+  const han = [...yaku, ...dora].reduce((sum, line) => sum + line.han, 0);
+  const fu = yakuman > 0 ? 0 : fuOf(context, form, closed);
+  const { limit, basePoints } = yakuman > 0 ? yakumanValue(yakuman) : handValue(han, fu);
+  const liable = yakuman > 0 ? liableFor(melds, yaku) : null;
+
   const chips = [
-    { id: 'special-tiles', each: special },
-    { id: 'ippatsu', each: riichi?.ippatsu ? 1 : 0 },
-    { id: 'ura-dora', each: ura },
-    { id: 'yakuman', each: !isYakuman ? 0 : method === 'ron' ? RULES.chips.yakumanRon : RULES.chips.yakumanTsumoEach },
-  ].filter((line) => line.each > 0);
+    ...special.map(({ id, count }) => ({ id, each: count * RULES.chips.specialTile })),
+    { id: 'ippatsu', each: riichi?.ippatsu ? RULES.chips.ippatsu : 0 },
+    { id: 'ura-dora', each: ura * RULES.chips.uraDora },
+  ]
+    .filter((line) => line.each > 0)
+    .map(({ id, each }) => ({ id, deltas: chipPayment(context, each) }));
+  if (yakuman > 0) chips.push({ id: 'yakuman', deltas: yakumanChips(context, yakuman, liable) });
 
   return {
     wilds: [
-      ...(akaChunAs === null ? [] : [{ tile: concealed.find((t) => t === '7zr')!, as: akaChunAs }]),
-      ...(winAs === kindOf(winningTile) ? [] : [{ tile: winningTile, as: winAs }]),
+      ...(akaChunAs === null ? [] : [{ tile: AKA_CHUN, as: akaChunAs }]),
+      ...(winningFaces(context).length > 1 ? [{ tile: winningTile, as: winAs }] : []),
     ],
     winAs,
     yaku,
@@ -85,17 +105,57 @@ function scoreCompletion(context: WinContext, { counts, akaChunAs, winAs }: Comp
     han,
     fu,
     limit,
+    yakuman,
+    liable,
     basePoints,
-    pointDeltas: pointPayment(context, context.dealer, basePoints),
-    chips: chips.map(({ id, each }) => ({ id, deltas: chipPayment(context, each) })),
+    pointDeltas: winPayment(context, basePoints, liable),
+    chips,
   };
 }
 
-function limitFor(han: number): Limit | null {
-  if (han >= 13) return 'yonbaiman';
-  if (han >= 11) return 'sanbaiman';
-  if (han >= 8) return 'baiman';
-  if (han >= 6) return 'haneman';
-  if (han >= 5) return 'mangan';
+// --- The value of the hand ---
+
+const yakumanValue = (yakuman: number) => ({ limit: 'yakuman' as const, basePoints: yakuman * RULES.limits.yakuman });
+
+function handValue(han: number, fu: number): { limit: Limit | null; basePoints: number } {
+  const byHan = RULES.hanLimits.find((row) => han >= row.han);
+  if (byHan) return { limit: byHan.limit, basePoints: RULES.limits[byHan.limit] };
+  const basePoints = fu * 2 ** (han + 2);
+  const { mangan } = RULES.limits;
+  // 4 han 30 fu and 3 han 60 fu both have 1,920 base points.
+  if (basePoints >= mangan || (RULES.kiriageMangan && basePoints >= 1_920)) return { limit: 'mangan', basePoints: mangan };
+  return { limit: null, basePoints };
+}
+
+// --- Liability ---
+
+/** The player who fed the last set of Big Three Dragons or Big Four Winds, if all of its sets lie on the table. */
+function liableFor(melds: readonly Meld[], yaku: readonly YakuLine[]): Seat | null {
+  if (!RULES.liability) return null;
+  const has = (id: string) => yaku.some((line) => line.id === id);
+  const fedBy = (from: number, to: number, sets: number) => {
+    const group = melds.filter(({ type, tiles }) => type !== 'chi' && kindOf(tiles[0]!) >= from && kindOf(tiles[0]!) <= to);
+    return group.length === sets ? group.at(-1)!.from : null;
+  };
+  if (has('big-three-dragons')) return fedBy(HAKU, CHUN, 3);
+  if (has('big-four-winds')) return fedBy(EAST, NORTH, 4);
   return null;
+}
+
+/** Only one yakuman of a hand can come with liability. Everything else is paid as usual. */
+function winPayment(context: WinContext, basePoints: number, liable: Seat | null): number[] {
+  if (liable === null) return pointPayment(context, context.dealer, basePoints);
+  const one = RULES.limits.yakuman;
+  const deltas = pointPayment(context, context.dealer, basePoints - one);
+  addDeltas(deltas, liablePayment(context, liable, one * (context.seat === context.dealer ? 6 : 4)));
+  return deltas;
+}
+
+function yakumanChips(context: WinContext, yakuman: number, liable: Seat | null): number[] {
+  const { yakumanRon, yakumanTsumoEach } = RULES.chips;
+  const each = context.method === 'ron' ? yakumanRon : yakumanTsumoEach;
+  if (liable === null) return chipPayment(context, each * yakuman);
+  const deltas = chipPayment(context, each * (yakuman - 1));
+  addDeltas(deltas, liablePayment(context, liable, context.method === 'ron' ? each : 3 * each));
+  return deltas;
 }

@@ -314,7 +314,11 @@ type Ending = Pick<HandResult, 'reason'> & Partial<Pick<HandResult, 'wins' | 'sp
  * Settle honba and riichi bets for several winners. Each winner gets the honba in full and their own bet back. All
  * other bets go to the first winner. `winners` must be in turn order after the player who paid.
  */
-function settleTable(state: MatchState, winners: { seat: Seat; from: Seat | null }[], deltas: number[]): void {
+function settleTable(
+  state: MatchState,
+  winners: { seat: Seat; from: Seat | null; liable?: Seat | null }[],
+  deltas: number[],
+): void {
   for (const winner of winners) addDeltas(deltas, honbaPayment(winner, state.honba * RULES.honba));
   let bets = state.bets;
   for (const { seat } of winners) {
@@ -344,7 +348,7 @@ function settleWins(
       uraIndicators: riichi ? uraIndicators(state.wall, state.kans) : [],
     };
   });
-  settleTable(state, winners, deltas);
+  settleTable(state, winners.map(({ seat, from, result }) => ({ seat, from, liable: result.liable })), deltas);
   const bets = state.bets;
   state.bets = 0;
   endHand(state, { reason: 'win', wins }, deltas, bets, afterWin(state, winners));
