@@ -28,7 +28,7 @@ export const test = base.extend<object, { origin: string }>({
   ],
 });
 
-export const WINDS = ['East', 'South', 'West', 'North'] as const;
+export const WINDS = ['东', '南', '西', '北'] as const;
 
 export const seatCard = (page: Page, seat: number) => page.getByTestId(`seat-${seat}`);
 

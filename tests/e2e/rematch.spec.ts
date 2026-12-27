@@ -16,13 +16,14 @@ test('final placements convert the chips, and four players start a rematch', asy
   const pages = await table.open([BUST, { hands: ['5pr5pg5px147m36s1234z9s', JUNK[1], JUNK[2], JUNK[3]] }]);
   await playToTheEnd(table);
   // The yakuman is 32,000 and 10 chips from East: -7,000, 57,000, 25,000, 25,000. Counted from 30,000:
-  // South 27,000 + 30,000 uma + 20,000 oka + 20,000 for the chips. West and North share second and third place: 0 uma.
+  // South 27,000 + 30,000 uma + 20,000 oka + 20,000 for 10 chips more than at the start. West and North share
+  // second and third place: 0 uma.
   // East -37,000 - 30,000 - 20,000. The scores add up to 0.
   const rows = {
-    1: ['1', '57,000', '+27,000', '+50,000', '+10', '+20,000', '+97,000'],
-    2: ['2', '25,000', '−5,000', '0', '0', '0', '−5,000'],
-    3: ['2', '25,000', '−5,000', '0', '0', '0', '−5,000'],
-    0: ['4', '−7,000', '−37,000', '−30,000', '−10', '−20,000', '−87,000'],
+    1: ['1', '57,000', '+27,000', '+50,000', '30', '+20,000', '+97,000'],
+    2: ['2', '25,000', '−5,000', '0', '20', '0', '−5,000'],
+    3: ['2', '25,000', '−5,000', '0', '20', '0', '−5,000'],
+    0: ['4', '−7,000', '−37,000', '−30,000', '10', '−20,000', '−87,000'],
   };
   for (const page of pages) {
     for (const [seat, cells] of Object.entries(rows)) {
@@ -62,7 +63,7 @@ test('someone else can take the place of a player who leaves after the match', a
   const late = await context.newPage();
   await late.goto(pages[0]!.url());
   await late.getByLabel('Your name').fill('Late');
-  await late.getByRole('button', { name: 'Sit North' }).click();
+  await late.getByRole('button', { name: 'Sit 北' }).click();
   await expect(pages[0]!.getByTestId('rematch-3')).toContainText('Late');
   // The newcomer was not at the table and gets nothing from the old match.
   await expect(late.locator('[data-tile]')).toHaveCount(0);

@@ -3,7 +3,7 @@
  * East holds 234m 678m 234p 56s 88s with a red 3m and waits for 4s and 7s: Pinfu 1, All Simples 1, red 1, 1 chip.
  */
 import { describe, expect, test } from 'vitest';
-import { Game, JUNK, type Deal } from '../../support/deal';
+import { Game, JUNK, chips, type Deal } from '../../support/deal';
 
 const EAST = '24m3mr678m234p56s88s';
 /** Ready for 1m and 4m after one discard. */
@@ -47,7 +47,7 @@ describe('Tsumo: 2 han', () => {
       pointDeltas: [18_000, -6_000, -6_000, -6_000],
       chipDeltas: [3, -1, -1, -1],
       points: [43_000, 19_000, 19_000, 19_000],
-      chipTotals: [3, -1, -1, -1],
+      chipTotals: chips(3, -1, -1, -1),
     });
   });
 
@@ -58,7 +58,7 @@ describe('Tsumo: 2 han', () => {
       pointDeltas: [13_000, -4_000, -4_000, -4_000],
       chipDeltas: [3, -1, -1, -1],
       points: [37_000, 21_000, 21_000, 21_000],
-      chipTotals: [3, -1, -1, -1],
+      chipTotals: chips(3, -1, -1, -1),
     });
   });
 });
@@ -75,7 +75,7 @@ describe('Ron', () => {
       pointDeltas: [13_000, -12_000, 0, 0],
       chipDeltas: [1, -1, 0, 0],
       points: [38_000, 12_000, 25_000, 25_000],
-      chipTotals: [1, -1, 0, 0],
+      chipTotals: chips(1, -1, 0, 0),
     });
   });
 
@@ -84,7 +84,7 @@ describe('Ron', () => {
     g.do(0, 'riichi', '9m', true).pass();
     g.do(1, 'riichi', '9s', true).pass().discards(2, '9p9m9s').discard(1, '4s', true).do(0, 'ron');
     // The same mangan, and no deposit anywhere.
-    expect(summary(g)).toMatchObject({ points: [37_000, 13_000, 25_000, 25_000], chipTotals: [1, -1, 0, 0] });
+    expect(summary(g)).toMatchObject({ points: [37_000, 13_000, 25_000, 25_000], chipTotals: chips(1, -1, 0, 0) });
   });
 
   test('on a player without riichi: a yakuman with its chips', () => {
@@ -96,7 +96,7 @@ describe('Ron', () => {
       pointDeltas: [48_000, -48_000, 0, 0],
       chipDeltas: [12, -12, 0, 0],
       points: [73_000, -23_000, 25_000, 25_000],
-      chipTotals: [12, -12, 0, 0],
+      chipTotals: chips(12, -12, 0, 0),
     });
     expect(g.state.result!.last).toBe(true);
   });
@@ -110,7 +110,7 @@ describe('Ron', () => {
     expect(summary(g)).toMatchObject({
       yaku: { 0: ['open-riichi'] },
       points: [73_000, -23_000, 25_000, 25_000],
-      chipTotals: [12, -12, 0, 0],
+      chipTotals: chips(12, -12, 0, 0),
     });
     expect(g.state.bets).toBe(0);
   });
@@ -143,7 +143,7 @@ describe('two winners', () => {
       pointDeltas: [48_000, -50_000, 0, 2_000],
       chipDeltas: [12, -12, 0, 0],
       points: [73_000, -25_000, 25_000, 27_000],
-      chipTotals: [12, -12, 0, 0],
+      chipTotals: chips(12, -12, 0, 0),
     });
   });
 
@@ -158,7 +158,7 @@ describe('two winners', () => {
       pointDeltas: [12_000, -19_700, 0, 9_700],
       chipDeltas: [1, -2, 0, 1],
       points: [37_000, 4_300, 25_000, 33_700],
-      chipTotals: [1, -2, 0, 1],
+      chipTotals: chips(1, -2, 0, 1),
     });
   });
 

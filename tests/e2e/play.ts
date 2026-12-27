@@ -107,7 +107,8 @@ function expected(state: MatchState, seat: Seat) {
     honba: view.honba,
     points: view.players.map((p) => p.points),
     chips: view.players.map((p) => p.chips),
-    rivers: view.players.map((p) => p.discards.map((d) => d.tile)),
+    // A called tile has left the river.
+    rivers: view.players.map((p) => p.discards.filter((d) => d.calledBy === null).map((d) => d.tile)),
     // Two ordinary tiles of a closed kan lie face down.
     melds: view.players.map((p) =>
       p.seat === seat && view.result

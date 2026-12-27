@@ -4,7 +4,7 @@ import { IllegalAction, applyAction, finalResult } from '../../src/engine/match'
 import { kindOf, type TileId } from '../../src/engine/tiles';
 import type { Discard, MatchState } from '../../src/engine/types';
 import { SEATS, type Seat } from '../../src/shared/seats';
-import { Game, JUNK, type Deal } from '../support/deal';
+import { Game, JUNK, chips, type Deal } from '../support/deal';
 
 type Hands = Deal['hands'];
 const QUIET = [...JUNK] as Hands;
@@ -307,8 +307,9 @@ describe('the match', () => {
 });
 
 describe('the final conversion', () => {
-  const totals = (points: number[], chips: number[], bets = 0) => {
-    const { standings } = finalResult({ points, chips, bets });
+  /** `won` is what each player won or lost since the start with 20 chips. */
+  const totals = (points: number[], won: number[], bets = 0) => {
+    const { standings } = finalResult({ points, chips: chips(...won), bets });
     expect(sum(standings.map((s) => s.total))).toBe(0);
     return standings.map((s) => [s.seat, s.place, s.total]);
   };
@@ -321,6 +322,12 @@ describe('the final conversion', () => {
     expect(totals([18_000, 41_200, 12_000, 28_800], [0, -2, -3, 5])).toEqual([
       ...[[1, 1, 57_200], [3, 2, 18_800], [0, 3, -22_000], [2, 4, -54_000]],
     ]);
+  });
+
+  test('everybody starts with 20 chips, which are worth nothing by themselves, and a stack may go below zero', () => {
+    expect(Game.deal({ hands: [...JUNK] as Deal['hands'] }).state.chips).toEqual([20, 20, 20, 20]);
+    const { standings } = finalResult({ points: [25_000, 25_000, 25_000, 25_000], chips: [20, 45, -5, 20], bets: 0 });
+    expect(standings.map((s) => [s.seat, s.chips, s.chipPoints])).toEqual([[0, 20, 0], [1, 45, 50_000], [2, -5, -50_000], [3, 20, 0]]);
   });
 
   test('bets left on the table go to first place', () => {

@@ -2,7 +2,8 @@
 export const SEATS = [0, 1, 2, 3] as const;
 export type Seat = (typeof SEATS)[number];
 
-export const STARTING_WINDS = ['East', 'South', 'West', 'North'] as const;
+/** What every screen calls the winds. */
+export const STARTING_WINDS = ['东', '南', '西', '北'] as const;
 
 /** Where a seat appears on a viewer's screen. Play passes to the player on the right. */
 export type Position = 'bottom' | 'right' | 'top' | 'left';

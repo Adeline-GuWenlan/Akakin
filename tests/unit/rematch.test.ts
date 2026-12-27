@@ -55,7 +55,7 @@ test('a rematch needs four connected players who agree, and is a new match', () 
   expect(room.epoch).toBe(3);
   const { table } = room.view(0);
   expect(table).toMatchObject({ round: 0, dealer: 0, honba: 0, bets: 0, result: null, final: null });
-  expect(table!.players.map((p) => [p.points, p.chips])).toEqual(SEATS.map(() => [25_000, 0]));
+  expect(table!.players.map((p) => [p.points, p.chips])).toEqual(SEATS.map(() => [25_000, 20]));
   expect(table!.hand).not.toEqual(first);
 });
 

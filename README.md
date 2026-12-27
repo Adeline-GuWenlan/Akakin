@@ -23,7 +23,7 @@ To use another port, run `PORT=8080 npm start`. The server accepts connections f
 
 1. In the first window, enter a name, choose a starting seat and select **Create room**. You are the host.
 2. Copy the join link and open it in three more windows. They can all be in the same browser profile.
-3. In each window, enter a name and choose a free seat. East deals first.
+3. In each window, enter a name and choose a free seat. 东 deals first.
 4. Select **Ready** in all four windows. The host then selects **Start match**.
 
 Good to know:
@@ -42,10 +42,14 @@ Good to know:
 - **Riichi and Open Riichi:** press the button, then choose one of the bright tiles in the same way. **Cancel** or Escape
   takes it back until the second click. Open Riichi costs nothing and shows your wait to everybody.
 - **Calls and wins:** buttons appear when you have a choice. If you could use different copies for a call, you choose them.
+- **Same tiles:** point at any open tile, and every tile of that kind on the table lights up, whatever its color. This works
+  for your own hand, discards, melds, indicators and shown waits, also when it is not your turn.
+- **Rivers:** a discard that somebody calls goes to their meld, and the next discard takes its place.
+- **Chips:** everybody starts with 20. At the end, each chip above or below 20 is worth 2,000 points.
 - **Clock:** "5 + 20" means 5 free seconds for this decision and 20 more for the whole hand. When both are used up, the
   server passes, or discards the tile you drew.
-- **Special tiles:** red tiles have a diamond in the corner, gold tiles a star, and the Prismatic 5p a striped edge
-  ([all of them](docs/ASSETS.md)).
+- **Special tiles:** red tiles are all red, gold tiles are shiny gold, and the Prismatic 5p has a striped edge. A red dot marks
+  the two red tiles that can be wild: Shiro Pocchi and the Aka Chun ([all of them](docs/ASSETS.md)).
 - **Results:** the next hand starts when all four players continue, or after 30 seconds.
 - **Rematch:** after the final standings all four players press **Rematch**, and the host presses **Start rematch**.
 
@@ -62,7 +66,7 @@ The table is made for windows of 1280×720 and larger. It scales to fit any wind
 | `npm test` | Unit and integration tests only |
 
 ```
-src/shared/   seats, message types (protocol.ts), runtime validation (schema.ts, server only)
+src/shared/   seats, names of tiles, message types (protocol.ts), runtime validation (schema.ts, server only)
 src/engine/   pure game rules: no sockets or timers, and all randomness comes from a seed
               match.ts (state + action -> state), legal.ts, shape.ts, view.ts, scoring/, connector.ts
 src/server/   room.ts: room rules without sockets; table.ts and clock.ts: a match and its 20+5 clock

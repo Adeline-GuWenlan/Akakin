@@ -9,7 +9,8 @@
   --aka: #e2574a;
   --kin: #e3b04b;
   --ready: #7fd0a0;
-  font: 16px/1.5 system-ui, sans-serif;
+  /* The named fonts are for the four winds, where the system font has no Chinese. */
+  font: 16px/1.5 system-ui, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif;
   background: var(--ground);
   color: var(--text);
 }

@@ -18,7 +18,8 @@ export function FinalScreen({ session, state, room, table, final }: TableProps &
         <div>
           <h2>Final standings</h2>
           <p>
-            Scores count from {points(RULES.returnPoints)}. Each chip is now worth {points(RULES.chipValue)} points.
+            Scores count from {points(RULES.returnPoints)}. Each chip above {RULES.startingChips} adds {points(RULES.chipValue)} points, and
+            each one below takes as many.
           </p>
         </div>
       </header>
@@ -43,7 +44,7 @@ export function FinalScreen({ session, state, room, table, final }: TableProps &
               <td>{points(row.points)}</td>
               <Change value={row.overReturn} />
               <Change value={row.placeBonus} />
-              <td>{change(row.chips)}</td>
+              <td>{points(row.chips)}</td>
               <Change value={row.chipPoints} />
               <td className="total">{change(row.total)}</td>
             </tr>

@@ -17,8 +17,8 @@ test('each window shows the table from its own side, and only what its player ma
       await expect(page.getByTestId(`area-${other}`)).toHaveAttribute('data-position', position);
       await expect(page.getByTestId(`plate-${other}`)).toContainText(`Player ${other}`);
       await expect(page.getByTestId(`plate-${other}`)).toContainText('25,000');
-      await expect(page.getByTestId(`plate-${other}`)).toContainText('0 chips');
-      await expect(page.getByTestId(`wind-${other}`)).toHaveText(['East', 'South', 'West', 'North'][other]!);
+      await expect(page.getByTestId(`plate-${other}`)).toContainText('20 chips');
+      await expect(page.getByTestId(`wind-${other}`)).toHaveText(['东', '南', '西', '北'][other]!);
       if (other === seat) continue;
       // The hands of the others are really on their sides, and nothing tells what is in them.
       const box = (await page.getByTestId(`concealed-${other}`).boundingBox())!;
@@ -49,6 +49,34 @@ test('rivers have six discards per row', async ({ table }) => {
     await expect(rows).toHaveCount(2);
     await expect(rows.first().locator('[data-tile]')).toHaveCount(6);
   }
+});
+
+test('a called discard leaves its river at once, and the next discard takes its place', async ({ table }) => {
+  // East declares a riichi with 9m, which West calls. The next discard of East then lies sideways.
+  const pages = await table.open([
+    { hands: ['234678m234p56s88s', JUNK[1], '99m28p147s123677z', '147m369p2s123567z'], draws: '9m 1p 9p 1p 4z' },
+  ]);
+  await table.press(0, 'Riichi');
+  await table.discard(0, '9mc');
+  for (const page of pages) await expect(page.getByTestId('area-0').locator('.river .sideways')).toHaveCount(1);
+  await table.press(2, 'Pon');
+  for (const viewer of [0, 1, 2, 3]) {
+    await expect(table.page(viewer).locator('.river [data-tile]')).toHaveCount(0);
+    await expect(table.page(viewer).locator('[data-meld="pon"] [data-tile="9mc"]')).toBeVisible();
+  }
+  await table.discard(2, '2pb');
+  await table.runOutUntil(table.river(0, 0).locator('[data-tile]').nth(1));
+  for (const viewer of [0, 1, 2, 3]) {
+    const river = table.river(viewer, 0);
+    const [first, second] = await tilesIn(river);
+    expect([first, second]).not.toContain('9mc');
+    await expect(river.locator(`[data-tile="${first}"]`)).toHaveClass(/sideways/);
+    await expect(river.locator(`[data-tile="${second}"]`)).not.toHaveClass(/sideways/);
+  }
+  // The tile lies in the very first place, where the called one was.
+  const corner = (await table.river(0, 0).boundingBox())!;
+  const place = (await table.river(0, 0).locator('[data-tile]').first().boundingBox())!;
+  expect(Math.abs(place.x - corner.x)).toBeLessThan(2);
 });
 
 test('one click selects, another tile takes the selection, and the gold 5p goes while the red and prismatic stay', async ({ table }) => {

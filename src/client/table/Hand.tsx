@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { Action } from '../../engine/types';
 import { sortTiles, type TileId } from '../../engine/tiles';
+import { tileLabel } from '../../shared/names';
 import { FREE_MS, type ClockView } from '../../shared/protocol';
 import { decisionKey } from '../session';
 import { Melds, type TableProps } from './Table';
-import { Tile, Tiles, tileLabel, tileSize } from './Tile';
+import { Tile, Tiles, tileSize } from './Tile';
 
 type Of<T extends Action['type']> = Extract<Action, { type: T }>;
 type Meldable = Of<'chi' | 'pon' | 'kan' | 'ankan' | 'kakan'>;
@@ -63,7 +64,9 @@ export function Hand({ session, state, room, table }: TableProps) {
         type="button"
         className={`own-tile${drawn ? ' drawn' : ''}${selected === tile ? ' selected' : ''}${restricted && !legal ? ' barred' : ''}`}
         data-testid={drawn ? 'drawn' : undefined}
-        disabled={!legal}
+        // Not `disabled`: some browsers send no pointer events from there, and these tiles light up at any time.
+        aria-disabled={!legal}
+        tabIndex={legal ? undefined : -1}
         aria-pressed={selected === tile}
         aria-label={tileLabel(tile)}
         onClick={() => click(tile)}

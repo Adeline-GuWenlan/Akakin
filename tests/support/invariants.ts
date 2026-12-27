@@ -25,7 +25,7 @@ export function tilesInPlay(state: MatchState): TileId[] {
 export function checkState(state: MatchState): void {
   if (tilesInPlay(state).sort().join() !== ALL) throw new Error('The 136 tiles are not conserved.');
   if (sum(state.points) + 1000 * state.bets !== 100_000) throw new Error('Points and riichi bets are not conserved.');
-  if (sum(state.chips) !== 0) throw new Error('Chips do not add up to zero.');
+  if (sum(state.chips) !== 4 * 20) throw new Error('Chips are not conserved.');
   if (remaining(state) < 0 || state.kans > 4) throw new Error('The wall is overdrawn.');
 
   const { step } = state;

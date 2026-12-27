@@ -12,6 +12,9 @@ export const tokens = (text: string): string[] =>
     [...ranks!].map((rank) => rank + suit + copy),
   );
 
+/** What the four players have after these changes. Everybody starts with 20 chips. */
+export const chips = (...changes: number[]): number[] => changes.map((change) => 20 + change);
+
 export interface Deal {
   /** East first. Fewer than 13 tiles are filled up from the rest. */
   hands: [string, string, string, string];

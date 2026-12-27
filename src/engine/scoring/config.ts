@@ -11,6 +11,8 @@ export const RULES = {
   /** Points are counted from here at the end. The 5,000 per player above the start is the oka, won by first place. */
   returnPoints: 30_000,
   uma: [30_000, 10_000, -10_000, -30_000],
+  /** Everybody starts with these chips. The final conversion pays for each chip above them and charges for each below. */
+  startingChips: 20,
   /** What one chip is worth at the final conversion. */
   chipValue: 2_000,
 

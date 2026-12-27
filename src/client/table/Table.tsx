@@ -1,20 +1,20 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import type { Discard } from '../../engine/types';
 import type { Meld } from '../../engine/scoring/types';
-import { isSpecial, sortTiles, type TileId } from '../../engine/tiles';
+import { isSpecial, sortTiles, type Kind, type TileId } from '../../engine/tiles';
 import type { PlayerView } from '../../engine/view';
+import { kindLabel, roundLabel } from '../../shared/names';
 import type { RoomView, TableView } from '../../shared/protocol';
 import { SEATS, STARTING_WINDS, positionOf, type Seat } from '../../shared/seats';
 import type { Session, SessionState } from '../session';
 import { FinalScreen } from './Final';
 import { Hand } from './Hand';
 import { ResultScreen } from './Result';
-import { Back, Tile, kindLabel, tileSize } from './Tile';
+import { Back, PointedKind, Tile, kindAt, tileSize } from './Tile';
 import { CALLS, count, points } from './labels';
+import { lying, type RiverTile } from './river';
 
 const WIDTH = 1280;
 const HEIGHT = 720;
-const ROUND_NAMES = ['East–West round', 'South–North round'];
 
 export interface TableProps {
   session: Session;
@@ -24,13 +24,13 @@ export interface TableProps {
 }
 
 export const nameOf = (room: RoomView, seat: Seat): string => room.players?.[seat] ?? STARTING_WINDS[seat];
-export const roundName = (table: TableView): string => `${ROUND_NAMES[table.round]}, hand ${table.dealer + 1}`;
 
 /** The whole table is laid out for 1280×720 and scaled as one piece, so nothing can overlap in a larger window. */
 export function Table(props: TableProps) {
   const { session, state, room, table } = props;
   const scale = useScale();
   useTitle(room, table);
+  const [pointed, setPointed] = useState<Kind | null>(null);
   const latest = table.events.list.findLast((event) => event.type === 'discard');
   return (
     <div className="viewport">
@@ -40,20 +40,24 @@ export function Table(props: TableProps) {
         data-testid={room.phase}
         data-you={table.you}
         aria-label="Mahjong table"
+        onPointerOver={(event) => setPointed(kindAt(event.target))}
+        onPointerLeave={() => setPointed(null)}
       >
-        <HandInfo table={table} />
-        <Centre table={table} />
-        {SEATS.map((seat) => (
-          <SeatArea key={seat} room={room} table={table} seat={seat} latest={latest?.type === 'discard' ? latest.tile : null} />
-        ))}
-        {SEATS.map((seat) => (
-          <Plate key={seat} room={room} table={table} seat={seat} />
-        ))}
-        {!table.result && <Hand session={session} state={state} room={room} table={table} />}
-        <Banners table={table} />
-        {table.result && !table.final && <ResultScreen {...props} result={table.result} />}
-        {table.final && <FinalScreen {...props} final={table.final} />}
-        <Messages session={session} state={state} />
+        <PointedKind value={pointed}>
+          <HandInfo table={table} />
+          <Centre table={table} />
+          {SEATS.map((seat) => (
+            <SeatArea key={seat} room={room} table={table} seat={seat} latest={latest?.type === 'discard' ? latest.tile : null} />
+          ))}
+          {SEATS.map((seat) => (
+            <Plate key={seat} room={room} table={table} seat={seat} />
+          ))}
+          {!table.result && <Hand session={session} state={state} room={room} table={table} />}
+          <Banners table={table} />
+          {table.result && !table.final && <ResultScreen {...props} result={table.result} />}
+          {table.final && <FinalScreen {...props} final={table.final} />}
+          <Messages session={session} state={state} />
+        </PointedKind>
       </section>
     </div>
   );
@@ -82,7 +86,7 @@ function useTitle(room: RoomView, table: TableView): void {
 function HandInfo({ table }: { table: TableView }) {
   return (
     <section className="hand-info" aria-label="Hand">
-      <h2>{roundName(table)}</h2>
+      <h2>{roundLabel(table.round, table.dealer)}</h2>
       <p>
         <span data-testid="honba">{count(table.honba, 'honba', 'honba')}</span>
         <span className="sticks" data-testid="bets">
@@ -134,7 +138,7 @@ function SeatArea({ room, table, seat, latest }: { room: RoomView; table: TableV
   const position = positionOf(table.you, seat);
   return (
     <div className={`seat-area ${position}`} data-testid={`area-${seat}`} data-position={position}>
-      <River discards={player.discards} latest={latest} label={`${nameOf(room, seat)}: discards`} />
+      <River tiles={lying(player.discards)} latest={latest} label={`${nameOf(room, seat)}: discards`} />
       {position !== 'bottom' && (
         <div className="strip">
           <span className="backs" style={tileSize(24)} data-testid={`concealed-${seat}`}>
@@ -150,20 +154,14 @@ function SeatArea({ room, table, seat, latest }: { room: RoomView; table: TableV
   );
 }
 
-export function River({ discards, latest, label }: { discards: readonly Discard[]; latest: TileId | null; label: string }) {
-  const rows = Array.from({ length: Math.ceil(discards.length / 6) }, (_, i) => discards.slice(i * 6, i * 6 + 6));
+export function River({ tiles, latest, label }: { tiles: readonly RiverTile[]; latest: TileId | null; label: string }) {
+  const rows = Array.from({ length: Math.ceil(tiles.length / 6) }, (_, i) => tiles.slice(i * 6, i * 6 + 6));
   return (
     <ol className={`river${rows.length > 4 ? ' long' : ''}`} aria-label={label}>
       {rows.map((row, i) => (
         <li key={i} className="river-row">
-          {row.map(({ tile, riichi, calledBy }) => (
-            <Tile
-              key={tile}
-              tile={tile}
-              className={[riichi && 'sideways', calledBy !== null && 'called', tile === latest && 'latest']
-                .filter(Boolean)
-                .join(' ')}
-            />
+          {row.map(({ tile, sideways }) => (
+            <Tile key={tile} tile={tile} className={[sideways && 'sideways', tile === latest && 'latest'].filter(Boolean).join(' ')} />
           ))}
         </li>
       ))}

@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import type { TileId } from '../../../src/engine/tiles';
 import type { Discard, MatchState } from '../../../src/engine/types';
 import type { Meld } from '../../../src/engine/scoring/types';
-import { Game, JUNK, type Deal } from '../../support/deal';
+import { Game, JUNK, chips, type Deal } from '../../support/deal';
 
 type Hands = Deal['hands'];
 const result = (g: Game) => {
@@ -30,7 +30,7 @@ test('honba, a bet of an earlier hand and the own riichi bet, with ura and ippat
     pointDeltas: [27_000 + 2_000, -9_000, -9_000, -9_000],
     chipDeltas: [12, -4, -4, -4],
     points: [53_000, 16_000, 16_000, 15_000],
-    chipTotals: [12, -4, -4, -4],
+    chipTotals: chips(12, -4, -4, -4),
   });
 });
 
@@ -50,7 +50,7 @@ test('a win with a wild tile is settled once, and the result names the chosen fa
     pointDeltas: [25_000, -8_000, -8_000, -8_000],
     chipDeltas: [15, -5, -5, -5],
     points: [49_000, 17_000, 17_000, 17_000],
-    chipTotals: [15, -5, -5, -5],
+    chipTotals: chips(15, -5, -5, -5),
   });
   // Nothing but leaving the result is possible afterwards.
   expect(g.options(0)).toEqual([{ type: 'continue' }]);
@@ -64,7 +64,7 @@ test('going bust costs no extra chips', () => {
   });
   g.discard(0, '9m').discard(1, '4s', true).do(0, 'ron');
   // Pinfu 1 and All Simples 1: 2 han 30 fu = 2,900.
-  expect(result(g)).toMatchObject({ points: [42_900, -1_900, 29_000, 30_000], chipTotals: [0, 0, 0, 0] });
+  expect(result(g)).toMatchObject({ points: [42_900, -1_900, 29_000, 30_000], chipTotals: chips(0, 0, 0, 0) });
   expect(g.state.result!.last).toBe(true);
 });
 
@@ -100,8 +100,8 @@ describe('the Golden Pei', () => {
   };
 
   test('a pon, from the hand or from the river, takes one chip from the discarder', () => {
-    expect(pon(`4zg4z1z${WEST}`, '4z147m369p258s123z').state.chips).toEqual([-1, 0, 1, 0]);
-    expect(pon(`4z4z1z${WEST}`, '4zg147m369p258s123z').state.chips).toEqual([-1, 0, 1, 0]);
+    expect(pon(`4zg4z1z${WEST}`, '4z147m369p258s123z').state.chips).toEqual(chips(-1, 0, 1, 0));
+    expect(pon(`4z4z1z${WEST}`, '4zg147m369p258s123z').state.chips).toEqual(chips(-1, 0, 1, 0));
   });
 
   test('it is also a gold dora of the open hand, on top of what the pon paid', () => {
@@ -115,21 +115,21 @@ describe('the Golden Pei', () => {
       pointDeltas: [0, 0, 7_700, -7_700],
       chipDeltas: [-1, 0, 4, -3],
       points: [25_000, 25_000, 32_700, 17_300],
-      chipTotals: [-1, 0, 4, -3],
+      chipTotals: chips(-1, 0, 4, -3),
     });
   });
 
   test('a called, an added and a closed kan each pay one chip by everybody', () => {
     const called = Game.deal({ hands: ['4z147m369p258s123z', JUNK[1], `4zg4z4z${WEST}`, JUNK[3]], draws: '9m', ...QUIET });
-    expect(called.discard(0, '4z', true).do(2, 'kan').state.chips).toEqual([-1, -1, 3, -1]);
+    expect(called.discard(0, '4z', true).do(2, 'kan').state.chips).toEqual(chips(-1, -1, 3, -1));
 
     const closed = Game.deal({ hands: [`4zg4z4z4z${WEST.slice(0, -3)}`, JUNK[1], JUNK[2], '147m369p28s23567z'], draws: '9s9s', ...QUIET });
-    expect(closed.do(0, 'ankan', '4444z').state.chips).toEqual([3, -1, -1, -1]);
+    expect(closed.do(0, 'ankan', '4444z').state.chips).toEqual(chips(3, -1, -1, -1));
 
     // The pon with the Golden Pei paid one chip already. Adding the fourth 4z pays again: -1 - 1 for East.
     const added = pon(`4zg4z1z${WEST}`, '4z147m369p258s123z', '9m 8s 8s 1p 4z').discard(2, '1z');
     added.drift((s) => s.step.type === 'turn' && s.step.seat === 2);
-    expect(added.do(2, 'kakan').state.chips).toEqual([-2, -1, 4, -1]);
+    expect(added.do(2, 'kakan').state.chips).toEqual(chips(-2, -1, 4, -1));
   });
 });
 
@@ -188,7 +188,7 @@ describe('Maneman with calls in between', () => {
       pointDeltas: [0, 10_500, -9_500, 0],
       chipDeltas: [0, 0, 0, 0],
       points: [25_000, 35_500, 15_500, 24_000],
-      chipTotals: [0, 0, 0, 0],
+      chipTotals: chips(0, 0, 0, 0),
     });
   });
 
@@ -200,7 +200,7 @@ describe('Maneman with calls in between', () => {
       pointDeltas: [0, 34_500, -33_500, 0],
       chipDeltas: [0, 0, 0, 0],
       points: [25_000, 59_500, -8_500, 24_000],
-      chipTotals: [0, 0, 0, 0],
+      chipTotals: chips(0, 0, 0, 0),
     });
   });
 
@@ -224,6 +224,6 @@ test('Nagashi Mangan after own calls: a Tsumo mangan for the dealer, without chi
     pointDeltas: [12_000, -4_000, -4_000, -4_000],
     chipDeltas: [0, 0, 0, 0],
     points: [37_000, 21_000, 21_000, 21_000],
-    chipTotals: [0, 0, 0, 0],
+    chipTotals: chips(0, 0, 0, 0),
   });
 });

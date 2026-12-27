@@ -45,7 +45,7 @@ export function createMatch({ seed, firstWall }: MatchOptions): MatchState {
     honba: 0,
     bets: 0,
     points: SEATS.map(() => RULES.startingPoints),
-    chips: SEATS.map(() => 0),
+    chips: SEATS.map(() => RULES.startingChips),
     wall: [],
     drawIndex: 0,
     kans: 0,
@@ -474,8 +474,9 @@ function proceed(state: MatchState): void {
 }
 
 /**
- * Convert points and chips. First place wins the oka and any riichi bets still on the table. Tied players share their
- * places' bonuses equally. If that does not divide, the seat that started closer to East gets the odd points.
+ * Convert points and chips. Chips count from the starting stack, so the final scores add up to zero. First place wins the
+ * oka and any riichi bets still on the table. Tied players share their places' bonuses equally. If that does not divide,
+ * the seat that started closer to East gets the odd points.
  */
 export function finalResult({ points, chips, bets }: Pick<MatchState, 'points' | 'chips' | 'bets'>): FinalResult {
   const oka = 4 * (RULES.returnPoints - RULES.startingPoints);
@@ -490,7 +491,7 @@ export function finalResult({ points, chips, bets }: Pick<MatchState, 'points' |
       const even = Math.floor(shared / tied);
       const placeBonus = index === first ? shared - even * (tied - 1) : even;
       const overReturn = points[seat]! - RULES.returnPoints;
-      const chipPoints = chips[seat]! * RULES.chipValue;
+      const chipPoints = (chips[seat]! - RULES.startingChips) * RULES.chipValue;
       return {
         seat,
         place: first + 1,

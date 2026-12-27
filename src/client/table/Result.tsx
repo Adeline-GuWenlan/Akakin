@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { HandResult } from '../../engine/types';
 import { SEATS, type Seat } from '../../shared/seats';
-import { Indicators, Melds, River, nameOf, roundName, type TableProps } from './Table';
-import { Tile, Tiles, kindLabel, tileLabel, tileSize } from './Tile';
+import { kindLabel, roundLabel, tileLabel } from '../../shared/names';
+import { Indicators, Melds, River, nameOf, type TableProps } from './Table';
+import { Tile, Tiles, tileSize } from './Tile';
 import { ENDINGS, bonusLabel, change, count, limitLabel, points, yakuLabel } from './labels';
+import { discarded } from './river';
 
 type Props = TableProps & { result: HandResult };
 type Win = HandResult['wins'][number];
@@ -19,7 +21,7 @@ export function ResultScreen(props: Props) {
         <div>
           <h2>{ENDINGS[result.reason]}</h2>
           <p>
-            {roundName(table)} · {count(result.honba, 'honba', 'honba')} · {count(result.bets, 'riichi stick')}
+            {roundLabel(table.round, table.dealer)} · {count(result.honba, 'honba', 'honba')} · {count(result.bets, 'riichi stick')}
           </p>
         </div>
         <Indicators tiles={table.doraIndicators} label="Dora indicators" />
@@ -187,7 +189,7 @@ function NoWin({ room, table, result }: Props) {
 const Rows = ({ room, table, seat, most }: Pick<TableProps, 'room' | 'table'> & { seat: Seat; most: number }) => (
   <div className="row-of-discards">
     <h4>{nameOf(room, seat)}</h4>
-    <River discards={table.players[seat]!.discards.slice(0, most)} latest={null} label={`${nameOf(room, seat)}: discards`} />
+    <River tiles={discarded(table.players[seat]!.discards.slice(0, most))} latest={null} label={`${nameOf(room, seat)}: discards`} />
   </div>
 );
 

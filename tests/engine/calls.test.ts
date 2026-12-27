@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { remaining, swapKinds, timeoutAction } from '../../src/engine/legal';
 import { IllegalAction, applyAction } from '../../src/engine/match';
 import { kindName } from '../../src/engine/tiles';
-import { Game, JUNK, type Deal } from '../support/deal';
+import { Game, JUNK, chips, type Deal } from '../support/deal';
 
 type Hands = Deal['hands'];
 
@@ -218,35 +218,35 @@ describe('the Golden Pei', () => {
 
   test('a pon with it takes one chip from the discarder, wherever the tile came from', () => {
     const held = Game.deal({ hands: hands('4zg4z369m28p147s123z'), draws: '9p' });
-    expect(held.discard(0, '4z', true).do(2, 'pon').state.chips).toEqual([-1, 0, 1, 0]);
+    expect(held.discard(0, '4z', true).do(2, 'pon').state.chips).toEqual(chips(-1, 0, 1, 0));
     const called = Game.deal({ hands: ['4zg147m369p258s123z', JUNK[1], '44z369m28p147s123z', JUNK[3]], draws: '9p' });
-    expect(called.discard(0, '4zg', true).do(2, 'pon').state.chips).toEqual([-1, 0, 1, 0]);
+    expect(called.discard(0, '4zg', true).do(2, 'pon').state.chips).toEqual(chips(-1, 0, 1, 0));
   });
 
   test('a pon without it pays nothing, and an added Golden Pei then pays one chip each', () => {
     const g = Game.deal({ hands: hands('44z369m28p147s123z'), draws: '9p 9s 9m', replacements: '1p' });
     g.discard(0, '4z', true).do(2, 'pon');
-    expect(g.state.chips).toEqual([0, 0, 0, 0]);
+    expect(g.state.chips).toEqual(chips(0, 0, 0, 0));
     // Put the Golden Pei on top of the wall for the next draw of West.
     const { wall, drawIndex } = g.state;
     const at = drawIndex + 3;
     wall[wall.indexOf('4zg')] = wall[at]!;
     wall[at] = '4zg';
     g.discard(2, '1z').drift((s) => s.step.type === 'turn' && s.step.seat === 2);
-    expect(g.do(2, 'kakan').state.chips).toEqual([-1, -1, 3, -1]);
+    expect(g.do(2, 'kakan').state.chips).toEqual(chips(-1, -1, 3, -1));
   });
 
   test('any kan with it pays one chip each, once', () => {
     const open = Game.deal({ hands: hands('4zg44z369m28p147s12z'), draws: '9p' });
-    expect(open.discard(0, '4z', true).do(2, 'kan').state.chips).toEqual([-1, -1, 3, -1]);
+    expect(open.discard(0, '4z', true).do(2, 'kan').state.chips).toEqual(chips(-1, -1, 3, -1));
     const closed = Game.deal({
       hands: ['4zg444z1111m369p25s', JUNK[1], JUNK[2], '258m469p28s23567z'],
       draws: '9s 9s',
       replacements: '9s',
     });
     closed.do(0, 'ankan', '4444z');
-    expect(closed.state.chips).toEqual([3, -1, -1, -1]);
-    expect(closed.do(0, 'ankan', '1111m').state.chips).toEqual([3, -1, -1, -1]);
+    expect(closed.state.chips).toEqual(chips(3, -1, -1, -1));
+    expect(closed.do(0, 'ankan', '1111m').state.chips).toEqual(chips(3, -1, -1, -1));
   });
 });
 

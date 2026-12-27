@@ -21,7 +21,7 @@ test('four windows of one browser profile take four seats and start', async ({ c
   await expect(pages[0]!.getByRole('button', { name: 'Start match' })).toBeDisabled();
   await startMatch(pages);
   // The claimed seat is the starting wind, and East deals first.
-  await expect(pages[2]!.getByTestId('wind-2')).toHaveText('West');
+  await expect(pages[2]!.getByTestId('wind-2')).toHaveText('西');
   await expect(pages[2]!.getByTestId('wind-0')).toHaveAttribute('data-active', 'true');
 
   // Nothing about seats is in storage that the windows share.
@@ -38,7 +38,7 @@ test('a fifth window sees a full room and can take a seat that someone leaves', 
 
   await pages[3]!.getByRole('button', { name: 'Leave seat' }).click();
   await fifth.getByLabel('Your name').fill('Late');
-  await fifth.getByRole('button', { name: 'Sit North' }).click();
+  await fifth.getByRole('button', { name: 'Sit 北' }).click();
   await expect(seatCard(pages[0]!, 3)).toContainText('Late');
 });
 

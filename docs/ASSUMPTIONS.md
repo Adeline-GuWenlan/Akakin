@@ -9,6 +9,7 @@ These choices change results or habits at the table, and no source settles them.
 
 | Question | Now | If you want it differently | Entry |
 | --- | --- | --- | --- |
+| Everybody starts with 20 chips. What happens to a player who has none left? | Nothing: the count goes below zero and is paid at the end | Needs a code change in `match.ts` | E17 |
 | Which rulebook decides standard Riichi? `riichi.wiki` refuses automated requests, so nobody compared the game with it. | Wikipedia for payments, EMA 2025 for play | Read the entries below against the wiki, or tell the next developer what it says | [RULES.md](RULES.md) |
 | Is Shiro Pocchi wild without a riichi? | Yes, in every closed tenpai hand | `shiroPocchiNeedsRiichi: true` | E5 |
 | Do Shiro Pocchi and the Aka Chun pay anything in an open hand? The ruleset says "regardless" about the first, but lists it under tiles for closed hands. | No | Needs a code change in `score.ts` | P12 |
@@ -59,6 +60,7 @@ Config keys are in `src/engine/scoring/config.ts`. Tests are in `tests/engine/` 
 | E14 | "2 Aborts are available" | Four riichi, three winners and four kans do not abort. Three winners are all paid. After the fourth kan no more kans are possible. After an abort the dealer stays, and one honba is added. | Only the two named aborts exist. EMA 3.3.5 for the kans. | "aborted hands"; `calls.test.ts`: "no fifth kan" |
 | E15 | Not covered | Tenpai hands are shown and paid without asking at an exhaustive draw. | EMA lets players hide a tenpai hand, but that would need one more decision for hardly any use. | "an exhaustive draw" |
 | E16 | "Chombo is 3 Chips all" | There is no chombo. | The server offers legal actions only, so the offence cannot happen. | `calls.test.ts`: "an action that was not offered" |
+| E17 | "Everybody should start with 20 chips" (the owner, 2026-12-27) | Only the difference to 20 is converted at the end, at 2,000 points each. A stack may go below zero and does not end the match. | The 20 chips are the same for everybody, so counting them all would add 40,000 points to each score, and the scores would no longer add up to zero. | `startingChips`; `endings.test.ts`: "everybody starts with 20 chips" |
 
 ## Scoring
 
@@ -88,10 +90,11 @@ Tests are in `tests/engine/scoring/`. Values are in `RULES` and `YAKU_HAN`.
 | --- | --- | --- | --- | --- |
 | T1 | "offer a rematch" | All four players agree, then the host starts it, as in the lobby. Everybody keeps their seat, and points and chips start again. | The first start works in the same way. | `tests/unit/rematch.test.ts`; `tests/e2e/rematch.spec.ts` |
 | T2 | Not covered | After the match a seat can be left, freed if its player is offline, and taken by somebody new. A newcomer does not see the finished match. | Otherwise one closed window would make a rematch impossible. | "a newcomer gets the seat but nothing from the match before" |
-| T3 | "Keep each river at six discards per row" | A discard that was called stays in its place, dimmed. | The rows stay true for Maneman and Nagashi Mangan, which count called discards. | `tests/e2e/clicked-hands.spec.ts` |
+| T3 | "Keep each river at six discards per row" and "下一个Tile就放在它原本的位置上" (the owner, 2026-12-27) | A called discard leaves the river, and the next one takes its place. If it was the sideways tile of a riichi, the next one lies sideways instead. **Called discards still count** for Maneman and Nagashi Mangan, so a row on the table may show fewer than the rules count. The result of a Maneman lists them all. | As at a real table. | `tests/unit/river.test.ts`; `tests/e2e/table.spec.ts`: "a called discard leaves its river" |
 | T4 | "Make all 17 special tiles recognizable" | A closed kan shows two tiles face down, as usual, but never a special one. | Its special tiles matter to everybody, for dora, chips and All Stars. | `MeldTiles` in `src/client/table/Table.tsx` |
 | T5 | "Click a tile to select it and click again to discard" | This also holds after a riichi. The drawn tile is not discarded automatically. | The task names one way to discard and no exception. | `tests/e2e/clicked-hands.spec.ts` |
 | T6 | "Allow cancellation until the discard is committed" | Choosing Riichi or Open Riichi, and selecting a tile for it, happens in the window only. The server hears of it with the second click. A timeout before that discards the drawn tile without a riichi. | Nothing has to be taken back, and the others learn nothing from a cancelled riichi. | `tests/e2e/riichi.spec.ts` |
+| T7 | "highlight all similar tiles that are visible on the board" (the owner, 2026-12-27) | Tiles are similar if they are of the same kind. Red, gold, prismatic and ordinary copies light up together. Only the window with the pointer shows it. | This is what counts for waits and for what is left. | `tests/e2e/highlight.spec.ts` |
 
 ## Clock and privacy
 

@@ -36,7 +36,7 @@ Constants and provisional rules are in `src/engine/scoring/config.ts`. Interpret
 | 17 special tiles, each replacing an ordinary copy; 136 tiles in all | Akakin |
 | Aka Chun, Shiro Pocchi and Golden Hatsu as wild tiles; Golden Pei chips | Akakin |
 | Riichi and Open Riichi: no bet, only the wait is shown | House rules, Akakin |
-| 25,000 start, 30,000 return, uma 30/10, busting, honba 1,500, chips at 2,000 | House rules, Akakin |
+| 25,000 start, 30,000 return, uma 30/10, busting, honba 1,500, 20 chips to start with, chips at 2,000 | House rules, Akakin |
 | Two rounds, East-West and South-North, with two round winds each | Akakin; Tonshaba source |
 | Four equal winds and nine terminals; no other aborts | Akakin; conditions from Wikipedia |
 | Maneman after 6 and 12 discards; Nagashi Mangan with an open hand | Akakin; details from the sources above |

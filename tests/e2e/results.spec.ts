@@ -33,7 +33,7 @@ test('Tsumo with a wild tile, dora, ura dora and chips; all four must continue',
   // baiman: 8,000 from each, and the own bet of 1,000 back. Chips from each: red 1, ippatsu 1, ura 3.
   await expectResult(table, 'win', ['+25,000', '−8,000', '−8,000', '−8,000'], ['+15', '−5', '−5', '−5'], async (page) => {
     await expect(page.getByTestId('value')).toHaveText(/^Baiman: 10 han, \d0 fu$/);
-    await expect(page.getByTestId('wilds')).toContainText('Shiro Pocchi counts as North');
+    await expect(page.getByTestId('wilds')).toContainText('Shiro Pocchi counts as 北');
     expect(await tilesIn(page.getByRole('group', { name: 'Winning tile' }))).toEqual(['5zr']);
     for (const line of ['Riichi1 han', 'Double Riichi (extra)1 han', 'Ippatsu1 han', 'Menzen Tsumo1 han']) {
       await expect(page.getByTestId('yaku')).toContainText(line);
@@ -51,7 +51,7 @@ test('Tsumo with a wild tile, dora, ura dora and chips; all four must continue',
     await expect(page.getByTestId('result')).toHaveCount(0);
     await expect(page.getByTestId('honba')).toHaveText('1 honba');
     await expect(page.getByTestId('plate-0')).toContainText('49,000');
-    await expect(page.getByTestId('plate-0')).toContainText('15 chips');
+    await expect(page.getByTestId('plate-0')).toContainText('35 chips');
   }
 });
 
@@ -188,8 +188,8 @@ test('chips for the Golden Pei are part of the settlement', async ({ table }) =>
   await table.press(2, 'Pon');
   // Paid at once, before the hand ends.
   for (const page of pages) {
-    await expect(page.getByTestId('plate-2')).toContainText('1 chip');
-    await expect(page.getByTestId('plate-0')).toContainText('−1 chip');
+    await expect(page.getByTestId('plate-2')).toContainText('21 chips');
+    await expect(page.getByTestId('plate-0')).toContainText('19 chips');
   }
   await table.runOutUntil(pages[0]!.getByTestId('result'));
   for (const page of pages) await expect(page.getByTestId('chip-lines')).toContainText('Golden Pei, pon−10+10');

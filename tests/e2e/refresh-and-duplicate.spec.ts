@@ -52,7 +52,7 @@ test('a duplicated tab can join as a new player instead', async ({ context, orig
   const copy = await duplicate(pages[1]!);
   await copy.getByRole('button', { name: 'Join as a new player' }).click();
   await copy.getByLabel('Your name').fill('Newcomer');
-  await copy.getByRole('button', { name: 'Sit North' }).click();
+  await copy.getByRole('button', { name: 'Sit 北' }).click();
   await expect(copy.getByTestId('lobby')).toHaveAttribute('data-you', '3');
   await expect(pages[1]!.getByTestId('lobby')).toHaveAttribute('data-you', '1');
 });
