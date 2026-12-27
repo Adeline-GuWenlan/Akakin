@@ -91,4 +91,4 @@ export const CALLS = { chi: 'Chi', pon: 'Pon', ankan: 'Kan', kakan: 'Kan', daimi
 const number = new Intl.NumberFormat('en-US');
 export const points = (value: number): string => number.format(value).replace('-', '−');
 export const change = (value: number): string => (value > 0 ? `+${points(value)}` : value === 0 ? '0' : points(value));
-export const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+export const count = (n: number, one: string, many = `${one}s`): string => `${points(n)} ${Math.abs(n) === 1 ? one : many}`;

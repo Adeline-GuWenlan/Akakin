@@ -42,25 +42,15 @@ export class RiggedTable {
 
   page = (seat: number): Page => this.pages[seat]!;
 
-  /** Everybody lets the time run out until `seat` is asked: turns discard the drawn tile, and claims are passed. */
-  async waitUntilAsked(seat: number, limit = 80): Promise<void> {
-    const asked = this.page(seat).getByRole('timer', { name: 'Time left' });
+  /** Let everybody's time run out until `sight` can be seen: turns discard the drawn tile, and claims are passed. */
+  async runOutUntil(sight: Locator, limit = 250): Promise<void> {
     for (let i = 0; i < limit; i++) {
       await this.settle();
-      if (await asked.isVisible()) return;
-      this.time.advance(25_000);
+      if (await sight.isVisible()) return;
+      // The free time of one decision: once a reserve is used up, a longer step would skip decisions.
+      this.time.advance(5_000);
     }
-    throw new Error(`Seat ${seat} was never asked.`);
-  }
-
-  /** Let everybody's time run out until the result of the hand is on the screen. */
-  async runOut(): Promise<void> {
-    for (let i = 0; i < 90; i++) {
-      this.time.advance(25_000);
-      await this.settle();
-      if (await this.page(0).getByTestId('result').isVisible()) return;
-    }
-    throw new Error('The hand did not end.');
+    throw new Error('It never came into sight.');
   }
 
   /** Every message sent so far has reached the pages: a round trip through each page's own connection order. */

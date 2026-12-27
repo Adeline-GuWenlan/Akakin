@@ -22,7 +22,7 @@ test('refreshing keeps the seat and the ready mark, in the lobby and at the tabl
   await startMatch(pages);
   await page.reload();
   await expect(page.getByTestId('table')).toHaveAttribute('data-you', '2');
-  await expect(seatCard(pages[0]!, 2)).not.toContainText('Offline');
+  await expect(pages[0]!.getByTestId('plate-2')).not.toContainText('Offline');
 });
 
 test('a duplicated tab does not control the seat, and says so', async ({ context, origin }) => {

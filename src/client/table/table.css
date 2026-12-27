@@ -109,8 +109,8 @@
   transform: translate(-50%, -50%); animation: banner 1.6s forwards; pointer-events: none; z-index: 2; }
 .banner.bottom { left: 640px; top: 612px; }
 .banner.top { left: 640px; top: 30px; }
-.banner.left { left: 340px; top: 328px; }
-.banner.right { left: 940px; top: 328px; }
+.banner.left { left: 340px; top: 480px; }
+.banner.right { left: 940px; top: 480px; }
 @keyframes banner { 0% { opacity: 0; } 10%, 75% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
 .messages { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 6; display: grid; gap: 6px; }
 .messages p { background: #3a2220; border: 1px solid var(--aka); border-radius: 8px; padding: 6px 16px; }

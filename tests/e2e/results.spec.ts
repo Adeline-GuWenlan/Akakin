@@ -1,0 +1,156 @@
+/** Every kind of settlement screen, in all four windows. Amounts are worked out by hand in the comments. */
+import type { Page } from '@playwright/test';
+import { JUNK, type Deal } from '../support/deal';
+import { expect, test, tilesIn, type RiggedTable } from './rigged';
+
+type Four = [string, string, string, string];
+
+/** The same result is on all four screens, with these changes of points and chips per seat. */
+async function expectResult(table: RiggedTable, reason: string, points: Four, chips: Four, more: (page: Page) => Promise<void>) {
+  for (const page of table.pages) {
+    await expect(page.getByTestId('result')).toHaveAttribute('data-reason', reason);
+    for (const seat of [0, 1, 2, 3]) {
+      const cells = page.getByTestId(`settlement-${seat}`).getByRole('cell');
+      await expect(cells.nth(0)).toHaveText(points[seat]!);
+      await expect(cells.nth(2)).toHaveText(chips[seat]!);
+    }
+    await more(page);
+    // The table waits: nobody can discard or call behind the result.
+    await expect(page.getByTestId('hand')).toHaveCount(0);
+  }
+}
+const NO_CHIPS: Four = ['0', '0', '0', '0'];
+
+test('Tsumo with a wild tile, dora, ura dora and chips; all four must continue', async ({ table }) => {
+  const pages = await table.open([
+    { hands: ['234m567m345s9p9p4z4z', JUNK[1], JUNK[2], JUNK[3]], draws: '9ma 1p 9s 9s 5zr', dora: '8p', ura: '3za' },
+  ]);
+  await table.press(0, 'Riichi');
+  await table.discard(0, '9ma');
+  await table.runOutUntil(table.action(0, 'Tsumo'));
+  await table.press(0, 'Tsumo');
+  // Riichi 1 and 1 more in the first go-around, Ippatsu 1, Tsumo 1, red 1, dora 2 (9p 9p), ura 3 (three 4z) = 10 han, a
+  // baiman: 8,000 from each, and the own bet of 1,000 back. Chips from each: red 1, ippatsu 1, ura 3.
+  await expectResult(table, 'win', ['+25,000', '−8,000', '−8,000', '−8,000'], ['+15', '−5', '−5', '−5'], async (page) => {
+    await expect(page.getByTestId('value')).toHaveText(/^Baiman: 10 han, \d0 fu$/);
+    await expect(page.getByTestId('wilds')).toContainText('Shiro Pocchi counts as North');
+    expect(await tilesIn(page.getByRole('group', { name: 'Winning tile' }))).toEqual(['5zr']);
+    for (const line of ['Riichi1 han', 'Double Riichi (extra)1 han', 'Ippatsu1 han', 'Menzen Tsumo1 han']) {
+      await expect(page.getByTestId('yaku')).toContainText(line);
+    }
+    await expect(page.getByTestId('dora')).toHaveText('Dora2 hanUra dora3 hanRed tiles1 han');
+    await expect(page.getByTestId('win-chips')).toHaveText('Red tiles3 chipsIppatsu3 chipsUra dora9 chips');
+    expect(await tilesIn(page.getByRole('group', { name: 'Ura dora indicators' }))).toEqual(['3za']);
+  });
+
+  for (const page of pages.slice(0, 3)) await page.getByRole('button', { name: 'Next hand' }).click();
+  await expect(pages[0]!.getByText('Waiting for the other players')).toBeVisible();
+  await expect(pages[3]!.getByTestId('result')).toBeVisible();
+  await pages[3]!.getByRole('button', { name: 'Next hand' }).click();
+  for (const page of pages) {
+    await expect(page.getByTestId('result')).toHaveCount(0);
+    await expect(page.getByTestId('honba')).toHaveText('1 honba');
+    await expect(page.getByTestId('plate-0')).toContainText('49,000');
+    await expect(page.getByTestId('plate-0')).toContainText('15 chips');
+  }
+});
+
+test('two winners on one discard', async ({ table }) => {
+  await table.open([
+    { hands: ['4s147m369p28s1235z', '234678m234p56s88s', '345m567m345p5s6s22s', '19m169p19s123467z'], draws: '9p', dora: '4z' },
+  ]);
+  await table.own(0, '4sa').click();
+  await table.own(0, '4sa').click();
+  await table.press(1, 'Ron');
+  await table.press(2, 'Ron');
+  // Both have Pinfu and All Simples: 2 han 30 fu, 2,000 each. The indicator 4z makes 1z the dora, which neither holds.
+  await expectResult(table, 'win', ['−4,000', '+2,000', '+2,000', '0'], NO_CHIPS, async (page) => {
+    for (const seat of [1, 2]) {
+      const win = page.getByTestId(`win-${seat}`);
+      await expect(win).toContainText('Ron from Player 0');
+      await expect(win.getByTestId('value')).toHaveText('2 han, 30 fu');
+      expect(await tilesIn(win.getByRole('group', { name: 'Winning tile' }))).toEqual(['4sa']);
+      await expect(win.getByRole('group', { name: 'Concealed tiles' }).getByRole('img')).toHaveCount(13);
+    }
+  });
+});
+
+test('Maneman', async ({ table }) => {
+  // East and South draw the same six kinds, and everybody discards what they draw.
+  const draws = '8m8m6s5s 9m9m6s7s 1p1p4s4s 4z4z3s3s 9p9p2s1s 8p8p';
+  await table.open([{ hands: [...JUNK] as Deal['hands'], draws }]);
+  await table.runOutUntil(table.action(1, 'Maneman'));
+  await table.press(1, 'Maneman');
+  // A mangan of a player who is not the dealer, paid by one: 8,000.
+  await expectResult(table, 'maneman', ['−8,000', '+8,000', '0', '0'], NO_CHIPS, async (page) => {
+    await expect(page.getByTestId('special-1')).toContainText('The first 6 discards are the same as Player 0’s');
+    await expect(page.getByTestId('special-1').locator('[data-tile]')).toHaveCount(12);
+  });
+});
+
+/** 70 draws in which every tile of `seat` is a terminal, and every other tile is a simple. */
+function terminalsFor(seat: number): string {
+  const three = (kinds: string[]) => kinds.flatMap((kind) => [kind, kind, kind]);
+  const suits = ['m', 'p', 's'];
+  const terminals = three(suits.flatMap((s) => [`1${s}`, `9${s}`]));
+  const simples = three(suits.flatMap((s) => ['2', '4', '6', '8', '3', '7'].map((rank) => rank + s)));
+  return Array.from({ length: 70 }, (_, i) => (i % 4 === seat ? terminals.shift() : simples.shift())).join('');
+}
+
+test('Nagashi Mangan', async ({ table }) => {
+  test.setTimeout(60_000);
+  await table.open([{ hands: ['', '', '', ''], draws: terminalsFor(1) }]);
+  await table.runOutUntil(table.page(0).getByTestId('result'));
+  // Like a mangan Tsumo of South: 4,000 from the dealer, 2,000 from the others.
+  await expectResult(table, 'nagashi-mangan', ['−4,000', '+8,000', '−2,000', '−2,000'], NO_CHIPS, async (page) => {
+    await expect(page.getByTestId('special-1')).toContainText('Mangan');
+    await expect(page.getByTestId('special-1').locator('[data-tile]')).toHaveCount(18);
+  });
+});
+
+test('an exhaustive draw shows the tenpai hands', async ({ table }) => {
+  test.setTimeout(60_000);
+  await table.open([{ hands: [JUNK[0], '345m567m345p56s22s', JUNK[2], JUNK[3]] }]);
+  await table.runOutUntil(table.page(0).getByTestId('result'));
+  await expectResult(table, 'exhaustive', ['−1,000', '+3,000', '−1,000', '−1,000'], NO_CHIPS, async (page) => {
+    await expect(page.getByTestId('shown-1')).toContainText('Tenpai');
+    await expect(page.getByTestId('shown-1').locator('[data-tile]')).toHaveCount(13);
+    await expect(page.getByTestId('shown-0')).toHaveCount(0);
+  });
+});
+
+test('four equal winds', async ({ table }) => {
+  await table.open([
+    { hands: ['4z147m369p258s123z', '4z258m147p369s123z', '4z369m28p147s1267z', '4zg147m369p28s2356z'], draws: '9p 9p 8s 8s' },
+  ]);
+  for (const [seat, tile] of (['4za', '4zb', '4zc', '4zg'] as const).entries()) {
+    await table.own(seat, tile).click();
+    await table.own(seat, tile).click();
+  }
+  await expectResult(table, 'four-winds', NO_CHIPS, NO_CHIPS, async (page) => {
+    await expect(page.getByTestId('result').getByRole('heading', { name: 'Aborted: four equal winds' })).toBeVisible();
+    await expect(page.getByTestId('result').getByRole('img', { name: 'Golden Pei' })).toBeVisible();
+  });
+});
+
+test('nine terminals and honors', async ({ table }) => {
+  await table.open([{ hands: ['19m19p19s1234z258m', JUNK[1], JUNK[2], JUNK[3]], draws: '8p' }]);
+  await table.press(0, 'Abort: nine terminals');
+  await expectResult(table, 'nine-terminals', NO_CHIPS, NO_CHIPS, async (page) => {
+    await expect(page.getByTestId('shown-0').locator('[data-tile]')).toHaveCount(14);
+  });
+});
+
+test('chips for the Golden Pei are part of the settlement', async ({ table }) => {
+  test.setTimeout(60_000);
+  const pages = await table.open([{ hands: ['4z147m369p258s123z', JUNK[1], '4zg4z567m789p99s24s', '147m369p28s23567z'], draws: '9m' }]);
+  await table.discard(0, '4za');
+  await table.press(2, 'Pon');
+  // Paid at once, before the hand ends.
+  for (const page of pages) {
+    await expect(page.getByTestId('plate-2')).toContainText('1 chip');
+    await expect(page.getByTestId('plate-0')).toContainText('−1 chip');
+  }
+  await table.runOutUntil(pages[0]!.getByTestId('result'));
+  for (const page of pages) await expect(page.getByTestId('chip-lines')).toContainText('Golden Pei, pon−10+10');
+});

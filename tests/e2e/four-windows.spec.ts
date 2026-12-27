@@ -20,8 +20,9 @@ test('four windows of one browser profile take four seats and start', async ({ c
 
   await expect(pages[0]!.getByRole('button', { name: 'Start match' })).toBeDisabled();
   await startMatch(pages);
-  await expect(pages[2]!.getByText('Placeholder table')).toBeVisible();
-  await expect(pages[2]!.getByText('You are West.')).toBeVisible();
+  // The claimed seat is the starting wind, and East deals first.
+  await expect(pages[2]!.getByTestId('wind-2')).toHaveText('West');
+  await expect(pages[2]!.getByTestId('wind-0')).toHaveAttribute('data-active', 'true');
 
   // Nothing about seats is in storage that the windows share.
   expect(await context.cookies()).toEqual([]);

@@ -7,6 +7,7 @@ const ready = { v: 1, type: 'set_ready', seat: 0, epoch: 0, seq: 1, ready: true 
 
 test('accepts a well-formed message', () => {
   expect(ok(ready)).toBe(true);
+  expect(ok({ v: 1, type: 'start_match', seat: 0, epoch: 0, seq: 1 })).toBe(true);
 });
 
 test.each([
@@ -15,6 +16,8 @@ test.each([
   ['a fractional sequence number', { ...ready, seq: 1.5 }],
   ['a zero sequence number', { ...ready, seq: 0 }],
   ['an unknown field', { ...ready, admin: true }],
+  ['a seed for a new room', { v: 1, type: 'create_room', seat: 0, name: 'A', seed: 'x' }],
+  ['a seed for a match', { v: 1, type: 'start_match', seat: 0, epoch: 0, seq: 1, seed: 'x' }],
   ['a wrong type for a field', { ...ready, ready: 'yes' }],
   ['an unknown message type', { ...ready, type: 'win_now' }],
   ['an empty name', { v: 1, type: 'create_room', seat: 0, name: '   ' }],

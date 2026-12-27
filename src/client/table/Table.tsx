@@ -232,7 +232,7 @@ function Plate({ room, table, seat }: { room: RoomView; table: TableView; seat: 
       <p>
         <strong className="points">{points(player.points)}</strong>
         <span className="chips">
-          <i className="chip" aria-hidden /> {count(player.chips, 'chip').replace('-', '−')}
+          <i className="chip" aria-hidden /> {count(player.chips, 'chip')}
         </span>
       </p>
       {player.riichi && (

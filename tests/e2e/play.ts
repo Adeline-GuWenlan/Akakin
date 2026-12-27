@@ -1,0 +1,133 @@
+/** Plays a seeded match by clicking, next to a copy of the engine that says what every window has to show. */
+import { expect, type Page } from '@playwright/test';
+import { pendingSeats } from '../../src/engine/legal';
+import { applyAction, createMatch } from '../../src/engine/match';
+import { sortTiles } from '../../src/engine/tiles';
+import type { Action, MatchState } from '../../src/engine/types';
+import { viewFor } from '../../src/engine/view';
+import { SEATS, type Seat } from '../../src/shared/seats';
+import { seededRandom, type Style } from '../support/players';
+
+const SIMPLE: Partial<Record<Action['type'], string>> = {
+  tsumo: 'Tsumo',
+  ron: 'Ron',
+  maneman: 'Maneman',
+  'nine-terminals': 'Abort: nine terminals',
+  pass: 'Pass',
+};
+const CALLS: Partial<Record<Action['type'], string>> = { chi: 'Chi', pon: 'Pon', kan: 'Kan', ankan: 'Kan', kakan: 'Kan' };
+
+export class ClickedMatch {
+  truth: MatchState;
+  /** How often each kind of action was clicked. */
+  readonly clicked: Record<string, number> = {};
+
+  constructor(
+    private readonly pages: Page[],
+    seed: string,
+  ) {
+    this.truth = createMatch({ seed });
+  }
+
+  async play(style: Style, seed: number, stop: (state: MatchState) => boolean = () => false): Promise<void> {
+    const random = seededRandom(seed);
+    await this.check();
+    while (this.truth.step.type !== 'over' && !stop(this.truth)) {
+      const seats = pendingSeats(this.truth);
+      const seat = seats[Math.floor(random() * seats.length)]!;
+      const action = style(viewFor(this.truth, seat), random);
+      await this.click(seat, action);
+      this.truth = applyAction(this.truth, seat, action);
+      await this.check();
+    }
+  }
+
+  private async click(seat: Seat, action: Action): Promise<void> {
+    const page = this.pages[seat]!;
+    const button = (name: string) => page.getByRole('group', { name: 'Actions' }).getByRole('button', { name, exact: true });
+    const own = (tile: string) => page.getByTestId('hand').locator(`button:has([data-tile="${tile}"])`);
+    const key = 'open' in action && action.open ? 'open riichi' : action.type;
+    this.clicked[key] = (this.clicked[key] ?? 0) + 1;
+
+    if (action.type === 'continue') return page.getByTestId('result').getByRole('button').click();
+    if (SIMPLE[action.type]) return button(SIMPLE[action.type]!).click();
+    if (action.type === 'riichi') await button(action.open ? 'Open Riichi' : 'Riichi').click();
+    if (action.type === 'riichi' || action.type === 'discard') {
+      await own(action.tile).click();
+      return own(action.tile).click();
+    }
+    const name = CALLS[action.type]!;
+    await button(name).click();
+    const variants = this.truth.step.options[seat]!.filter((option) => CALLS[option.type] === name);
+    if (variants.length === 1) return;
+    const wanted = 'tiles' in action ? sortTiles(action.tiles) : [(action as { tile: string }).tile];
+    await page
+      .getByRole('group', { name: `Tiles for ${name}` })
+      .locator('button' + wanted.map((tile) => `:has([data-tile="${tile}"])`).join(''))
+      .click();
+  }
+
+  /** What the windows show is what the engine says each seat may see. */
+  private async check(): Promise<void> {
+    await Promise.all(SEATS.map((seat) => expect.poll(() => shown(this.pages[seat]!), { intervals: [5, 10, 20, 50] }).toEqual(expected(this.truth, seat))));
+  }
+}
+
+const sorted = (tiles: readonly string[]) => [...tiles].sort();
+
+function expected(state: MatchState, seat: Seat) {
+  const view = viewFor(state, seat);
+  if (view.final) return { final: view.final.standings.map((s) => s.total) };
+  const own = view.drawn ? [...view.hand, view.drawn] : view.hand;
+  return {
+    result: view.result ? { reason: view.result.reason, deltas: view.result.pointDeltas, chips: view.result.chipDeltas } : null,
+    hand: view.result ? [] : own,
+    asked: view.decision !== null,
+    active: SEATS.filter((s) => s === view.active),
+    remaining: view.remaining,
+    honba: view.honba,
+    points: view.players.map((p) => p.points),
+    chips: view.players.map((p) => p.chips),
+    rivers: view.players.map((p) => p.discards.map((d) => d.tile)),
+    // Two ordinary tiles of a closed kan lie face down.
+    melds: view.players.map((p) =>
+      p.seat === seat && view.result
+        ? []
+        : sorted(p.melds.flatMap((m) => (m.type === 'ankan' ? [...m.tiles].filter((t) => !'abcd'.includes(t[2]!)) : m.tiles))),
+    ),
+    concealed: view.players.map((p) => (p.seat === seat ? 0 : p.concealedCount + (p.hasDrawn ? 1 : 0))),
+  };
+}
+
+/** The same facts, read from the page. */
+function shown(page: Page): Promise<unknown> {
+  return page.evaluate(() => {
+    const all = (selector: string, root: ParentNode = document) => [...root.querySelectorAll<HTMLElement>(selector)];
+    const number = (text: string | null | undefined) => Number((text ?? '').replace('−', '-').replace(/[^\d-]/g, ''));
+    const id = (name: string) => document.querySelector<HTMLElement>(`[data-testid="${name}"]`);
+    const tiles = (root: ParentNode | null) => (root ? all('[data-tile]', root).map((t) => t.dataset.tile!) : []);
+    const seats = [0, 1, 2, 3];
+    if (id('final')) return { final: all('[data-testid^="standing-"] .total').map((cell) => number(cell.textContent)) };
+    const result = id('result');
+    const cell = (seat: number, n: number) => number(id(`settlement-${seat}`)!.querySelectorAll('td')[n]!.textContent);
+    const you = id('table')?.dataset.you;
+    return {
+      result: result && { reason: result.dataset.reason, deltas: seats.map((s) => cell(s, 0)), chips: seats.map((s) => cell(s, 2)) },
+      hand: tiles(id('hand')),
+      asked: result ? result.querySelector('footer button') !== null : document.querySelector('.clock') !== null,
+      active: seats.filter((s) => id(`wind-${s}`)?.dataset.active === 'true'),
+      remaining: number(id('remaining')?.textContent),
+      honba: number(id('honba')?.textContent),
+      points: seats.map((s) => number(id(`plate-${s}`)?.querySelector('.points')?.textContent)),
+      chips: seats.map((s) => number(id(`plate-${s}`)?.querySelector('.chips')?.textContent)),
+      rivers: seats.map((s) => tiles(id(`area-${s}`)?.querySelector('.river') ?? null)),
+      melds: seats.map((s) => {
+        const melds = String(s) === you ? document.querySelector('.own-melds') : id(`area-${s}`)?.querySelector('.melds');
+        const closed = melds ? all('[data-meld="ankan"] [data-tile]', melds).map((t) => t.dataset.tile!) : [];
+        const hidden = closed.filter((t) => 'abcd'.includes(t[2]!));
+        return tiles(melds ?? null).filter((t) => !hidden.includes(t)).sort();
+      }),
+      concealed: seats.map((s) => id(`concealed-${s}`)?.children.length ?? 0),
+    };
+  });
+}
