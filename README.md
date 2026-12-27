@@ -2,8 +2,10 @@
 
 A four-player Akakin Mahjong client for one laptop. One local server, four ordinary browser windows.
 
-**Status:** the room and the rules engine work. The server plays complete matches with every call, riichi, draw and the
-clock. Hands are scored completely, but the browser still shows a marked placeholder instead of the table.
+It plays complete matches: every call, Riichi and Open Riichi, the 20+5 clock, full scoring with chips, final placements
+and a rematch.
+
+![The table during a hand](docs/table.png)
 
 ## Set up and start
 
@@ -30,8 +32,24 @@ Good to know:
 - **Duplicated tab:** only one window controls a seat. The copy says so, and lets you move the seat there or join as a
   new player.
 - **Someone closed their window before the start:** another seated player can select **Free this seat**.
-- **Closed window during a match:** its seat credential is gone with it, unless the browser can reopen the closed tab.
+- **Closed window during a match:** its seat credential is gone with it, unless the browser can reopen the closed tab. The
+  clock plays for that seat until the match ends. Then the seat can be freed for somebody else.
 - Rooms live in the server's memory. They end when the server stops.
+
+## Play
+
+- **Discard:** click a tile to select it, and click it again to discard it. Clicking another tile moves the selection.
+- **Riichi and Open Riichi:** press the button, then choose one of the bright tiles in the same way. **Cancel** or Escape
+  takes it back until the second click. Open Riichi costs nothing and shows your wait to everybody.
+- **Calls and wins:** buttons appear when you have a choice. If you could use different copies for a call, you choose them.
+- **Clock:** "5 + 20" means 5 free seconds for this decision and 20 more for the whole hand. When both are used up, the
+  server passes, or discards the tile you drew.
+- **Special tiles:** red tiles have a diamond in the corner, gold tiles a star, and the Prismatic 5p a striped edge
+  ([all of them](docs/ASSETS.md)).
+- **Results:** the next hand starts when all four players continue, or after 30 seconds.
+- **Rematch:** after the final standings all four players press **Rematch**, and the host presses **Start rematch**.
+
+The table is made for windows of 1280×720 and larger. It scales to fit any window.
 
 ## Development
 
@@ -48,7 +66,8 @@ src/engine/   pure game rules: no sockets or timers, and all randomness comes fr
               match.ts (state + action -> state), legal.ts, shape.ts, view.ts, scoring/, connector.ts
 src/server/   room.ts: room rules without sockets; table.ts and clock.ts: a match and its 20+5 clock
               hub.ts: connections, seat control and timers; http.ts; main.ts
-src/client/   session.ts: this window's connection; the rest is React
+src/client/   session.ts: this window's connection; the rest is React. table/: the table, results and final standings
+              tiles/: tile images, made by scripts/make-tiles.mjs (docs/ASSETS.md)
 tests/        engine, unit, integration (real sockets), e2e (four pages of one browser context)
 ```
 
@@ -67,6 +86,10 @@ How seats and messages work:
 - The server's clock plays for a seat when its time is up, whether or not any window is awake.
 
 A future AI would use the contract in [docs/AI_CONNECTOR.md](docs/AI_CONNECTOR.md). It is not connected.
+
+Tests that need a certain deal start the server in their own process and pass it a seed or a wall (`newMatch` in
+`src/server/room.ts`). `npm start` passes nothing, so its deals are always random. No message, address or environment
+variable can change that.
 
 Sources for the rules are in [docs/RULES.md](docs/RULES.md). Choices made where the rules are silent are in
 [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md).

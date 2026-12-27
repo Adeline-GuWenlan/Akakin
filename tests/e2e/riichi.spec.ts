@@ -71,3 +71,18 @@ test('Open Riichi: free, shows only the wait, and a Ron on a player without riic
     await expect(page.getByTestId('settlement-0')).toContainText('+12');
   }
 });
+
+test('a timeout while choosing the riichi discard discards the drawn tile without a riichi', async ({ table }) => {
+  const pages = await table.open([DEAL]);
+  await table.press(0, 'Riichi');
+  await table.own(0, '6ma').click();
+  table.time.advance(25_000);
+  for (const page of pages) {
+    await expect(page.getByTestId('area-0').locator('.river [data-tile="9ma"]')).toBeVisible();
+    await expect(page.getByTestId('area-0').locator('.river .sideways')).toHaveCount(0);
+    await expect(page.getByTestId('plate-0').getByText('Riichi')).toHaveCount(0);
+  }
+  // The unfinished choice is gone too.
+  await expect(table.own(0, '6ma')).toHaveAttribute('aria-pressed', 'false');
+  await expect(table.action(0, 'Cancel')).toHaveCount(0);
+});

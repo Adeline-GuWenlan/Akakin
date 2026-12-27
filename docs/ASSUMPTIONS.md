@@ -58,6 +58,17 @@ Tests are in `tests/engine/scoring/`. Values are in `RULES` and `YAKU_HAN`.
 | P14 | "Ryuuiisou can still use red 3s, golden hatsu" | Only the kind of a tile matters, also for wild tiles. A Hatsu is not needed. Seven pairs of green tiles count. | Literal reading, and EMA: "composed entirely of green tiles". | `akakin.test.ts`: "Ryuuiisou" |
 | P15 | Not covered | Liability: on a Tsumo the liable player pays the whole yakuman, its 15 chips and all honba. On a Ron they share points and chips equally with the discarder, who pays the honba alone. It covers that yakuman only. A closed kan on the table counts as one of the sets, but the last set must have been fed. | EMA 3.3.7 for the points. It does not mention chips, or honba on a Tsumo, so these follow the points. | `liability`; `liability.test.ts` |
 
+## Table
+
+| # | Source | Choice | Why | Fixed by |
+| --- | --- | --- | --- | --- |
+| T1 | "offer a rematch" | All four players agree, then the host starts it, as in the lobby. Everybody keeps their seat, and points and chips start again. | The first start works in the same way. | `tests/unit/rematch.test.ts`; `tests/e2e/rematch.spec.ts` |
+| T2 | Not covered | After the match a seat can be left, freed if its player is offline, and taken by somebody new. A newcomer does not see the finished match. | Otherwise one closed window would make a rematch impossible. | "a newcomer gets the seat but nothing from the match before" |
+| T3 | "Keep each river at six discards per row" | A discard that was called stays in its place, dimmed. | The rows stay true for Maneman and Nagashi Mangan, which count called discards. | `tests/e2e/clicked-hands.spec.ts` |
+| T4 | "Make all 17 special tiles recognizable" | A closed kan shows two tiles face down, as usual, but never a special one. | Its special tiles matter to everybody, for dora, chips and All Stars. | `MeldTiles` in `src/client/table/Table.tsx` |
+| T5 | "Click a tile to select it and click again to discard" | This also holds after a riichi. The drawn tile is not discarded automatically. | The task names one way to discard and no exception. | `tests/e2e/clicked-hands.spec.ts` |
+| T6 | "Allow cancellation until the discard is committed" | Choosing Riichi or Open Riichi, and selecting a tile for it, happens in the window only. The server hears of it with the second click. A timeout before that discards the drawn tile without a riichi. | Nothing has to be taken back, and the others learn nothing from a cancelled riichi. | `tests/e2e/riichi.spec.ts` |
+
 ## Clock and privacy
 
 | # | Source | Choice | Why | Fixed by |
