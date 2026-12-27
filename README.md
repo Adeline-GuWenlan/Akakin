@@ -1,6 +1,7 @@
 # Akakin Mahjong
 
-A four-player Akakin Mahjong client for one laptop. One local server, four ordinary browser windows.
+A four-player Akakin Mahjong client. One local server, four ordinary browser windows, on one laptop or
+[on four computers](docs/PLAY_TOGETHER.md).
 
 It plays complete matches: every call, Riichi and Open Riichi, the 20+5 clock, full scoring with chips, final placements
 and a rematch.
