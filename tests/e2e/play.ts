@@ -3,8 +3,9 @@ import { expect, type Page } from '@playwright/test';
 import { pendingSeats } from '../../src/engine/legal';
 import { applyAction, createMatch } from '../../src/engine/match';
 import { sortTiles } from '../../src/engine/tiles';
-import type { Action, MatchState } from '../../src/engine/types';
+import type { Action, HandResult, MatchState } from '../../src/engine/types';
 import { viewFor } from '../../src/engine/view';
+import { bonusLabel, limitLabel, yakuLabel } from '../../src/client/table/labels';
 import { SEATS, type Seat } from '../../src/shared/seats';
 import { seededRandom, type Style } from '../support/players';
 
@@ -21,24 +22,37 @@ export class ClickedMatch {
   truth: MatchState;
   /** How often each kind of action was clicked. */
   readonly clicked: Record<string, number> = {};
+  /** Every state of the match so far, for checking what was sent to the windows. */
+  readonly states: MatchState[];
 
   constructor(
     private readonly pages: Page[],
     seed: string,
   ) {
     this.truth = createMatch({ seed });
+    this.states = [this.truth];
   }
 
-  async play(style: Style, seed: number, stop: (state: MatchState) => boolean = () => false): Promise<void> {
+  /** `before` runs ahead of every click, with the seat that is about to act. */
+  async play(
+    style: Style,
+    seed: number,
+    stop: (state: MatchState) => boolean = () => false,
+    before: (seat: Seat, action: number) => Promise<void> = async () => {},
+  ): Promise<void> {
     const random = seededRandom(seed);
     await this.check();
     while (this.truth.step.type !== 'over' && !stop(this.truth)) {
       const seats = pendingSeats(this.truth);
       const seat = seats[Math.floor(random() * seats.length)]!;
       const action = style(viewFor(this.truth, seat), random);
+      await before(seat, this.states.length);
       await this.click(seat, action);
+      const settled = this.truth.result;
       this.truth = applyAction(this.truth, seat, action);
+      this.states.push(this.truth);
       await this.check();
+      if (this.truth.result && !settled) await this.checkSettlement(this.truth.result);
     }
   }
 
@@ -67,8 +81,13 @@ export class ClickedMatch {
       .click();
   }
 
+  /** Every window shows the whole settlement: hands, winning tiles, yaku, wild tiles, dora, values and all totals. */
+  private async checkSettlement(result: HandResult): Promise<void> {
+    await Promise.all(this.pages.map(async (page) => expect(await settlementOn(page)).toEqual(settlementOf(result))));
+  }
+
   /** What the windows show is what the engine says each seat may see. */
-  private async check(): Promise<void> {
+  async check(): Promise<void> {
     await Promise.all(SEATS.map((seat) => expect.poll(() => shown(this.pages[seat]!), { intervals: [5, 10, 20, 50] }).toEqual(expected(this.truth, seat))));
   }
 }
@@ -128,6 +147,61 @@ function shown(page: Page): Promise<unknown> {
         return tiles(melds ?? null).filter((t) => !hidden.includes(t)).sort();
       }),
       concealed: seats.map((s) => id(`concealed-${s}`)?.children.length ?? 0),
+    };
+  });
+}
+
+const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
+
+function settlementOf(result: HandResult) {
+  return {
+    wins: result.wins.map(({ seat, concealed, melds, winningTile, uraIndicators, result: win }) => ({
+      seat,
+      concealed,
+      melds: melds.length,
+      winningTile,
+      value:
+        win.yakuman > 0
+          ? win.yakuman === 1 ? 'Yakuman' : `${win.yakuman} yakuman`
+          : `${win.limit ? `${limitLabel(win.limit)}: ` : ''}${win.han} han, ${win.fu} fu`,
+      yaku: win.yaku.map(({ id, han, yakuman }) => `${yakuLabel(id)}: ${yakuman > 0 ? 'Yakuman' : `${han} han`}`),
+      dora: win.dora.length > 0 || win.yakuman > 0 ? win.dora.map(({ id, han }) => `${bonusLabel(id)}: ${han} han`) : ['No dora: 0 han'],
+      wilds: win.wilds.map(({ tile }) => tile),
+      ura: uraIndicators,
+    })),
+    shown: result.reason === 'exhaustive' || result.reason === 'nine-terminals' ? result.shown.flatMap(({ tiles }) => tiles) : [],
+    table: SEATS.map((seat) => [
+      signed(result.pointDeltas[seat]!),
+      `${result.points[seat]!}`,
+      signed(result.chipDeltas[seat]!),
+      `${result.chipTotals[seat]!}`,
+    ]),
+    chips: result.chips.map(({ id, deltas }) => [bonusLabel(id), ...deltas.map(signed)]),
+  };
+}
+
+function settlementOn(page: Page): Promise<unknown> {
+  return page.evaluate(() => {
+    const all = (selector: string, root: ParentNode = document) => [...root.querySelectorAll<HTMLElement>(selector)];
+    const plain = (cell: Element | null) => (cell?.textContent ?? '').replaceAll('−', '-').replaceAll(',', '');
+    const tiles = (selector: string, root: ParentNode) => all(`${selector} [data-tile]`, root).map((t) => t.dataset.tile!);
+    const lines = (name: string, root: ParentNode) =>
+      all(`[data-testid="${name}"] > div`, root).map((row) => `${row.querySelector('dt')!.textContent}: ${row.querySelector('dd')!.textContent}`);
+    return {
+      wins: all('[data-testid^="win-"]:not([data-testid="win-chips"])').map((win) => ({
+        seat: Number(win.dataset.testid!.slice(4)),
+        concealed: tiles('[aria-label="Concealed tiles"]', win),
+        melds: all('[data-meld]', win).length,
+        winningTile: tiles('[aria-label="Winning tile"]', win)[0],
+        value: win.querySelector('[data-testid="value"]')!.textContent,
+        yaku: lines('yaku', win),
+        dora: lines('dora', win),
+        wilds: tiles('[data-testid="wilds"]', win),
+        ura: tiles('.ura', win),
+      })),
+      shown: all('[data-testid^="shown-"]').flatMap((hand) => tiles('[aria-label="Concealed tiles"]', hand)),
+      table: [0, 1, 2, 3].map((seat) => all(`[data-testid="settlement-${seat}"] td`).map(plain)),
+      chips: all('[data-testid="chip-lines"] tbody tr').map((row) => [row.querySelector('th')!.textContent, ...all('td', row).map(plain)]),
     };
   });
 }

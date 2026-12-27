@@ -165,6 +165,35 @@ describe('time', () => {
   });
 });
 
+test('a second window during a decision: refused at first, and after a takeover it alone can answer', async () => {
+  const match = await Match.start();
+  const first = match.windows[0]!;
+  const before = first.room!.table!;
+  const answer = { type: 'play', decision: before.decision!.id, action: { type: 'discard', tile: before.drawn! } } as const;
+
+  const second = await server.resume(first);
+  expect((await second.next('rejected')).code).toBe('seat_in_use');
+  // The copy sees the room as a visitor does, and cannot play, although it holds the credential.
+  expect((await second.next('room')).room).toMatchObject({ you: null, table: null });
+  second.send({ v: 1, seat: 0, epoch: 1, seq: first.seated!.nextSeq + 2, ...answer });
+  expect((await second.next('rejected')).code).toBe('not_seated');
+
+  time.advance(3_000);
+  const { roomId, credential } = first.seated!;
+  second.send({ v: 1, type: 'resume_seat', roomId, seat: 0, credential, takeover: true });
+  await second.next('seated');
+  await second.until(() => second.room?.you === 0, 'the table');
+  // The same decision with the same deadline.
+  expect(second.room!.table).toEqual(before);
+  await first.until(() => first.closeCode !== null, 'the close');
+  expect(first.log.at(-1)).toEqual({ v: 1, type: 'superseded' });
+
+  second.act(answer);
+  await second.until(() => second.room!.table!.players[0]!.discards.length === 1, 'the discard');
+  // Nothing that the seat sees afterwards reaches the first window.
+  expect(first.log.at(-1)).toEqual({ v: 1, type: 'superseded' });
+});
+
 test('an action that was not offered is refused without a reason, and changes nothing', async () => {
   const match = await Match.start();
   const [east, south] = match.windows;
