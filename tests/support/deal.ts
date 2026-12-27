@@ -1,7 +1,7 @@
 /** Rigged deals. Tiles are written like `123m 5pr 77z`: digits, suit, and optionally the exact copy. */
 import { applyAction, createMatch } from '../../src/engine/match';
 import { heldTiles, pendingSeats } from '../../src/engine/legal';
-import { TILES, isSpecial, kindName, kindOf, type TileId } from '../../src/engine/tiles';
+import { TILES, isSpecial, type TileId } from '../../src/engine/tiles';
 import type { Action, MatchState } from '../../src/engine/types';
 import { DEAD_WALL, FIRST_DRAW, HAND_SIZE, shuffledWall } from '../../src/engine/wall';
 import type { Seat } from '../../src/shared/seats';
@@ -24,8 +24,8 @@ export interface Deal {
   bury?: string;
 }
 
-/** Nothing to call or win with for most discards: no pairs and no neighbours. */
-export const JUNK = ['147m258p369s1234z', '258m369p147s1235z', '369m147p258s1236z', '147m258p369s2357z'] as const;
+/** One quiet hand per seat: no pairs, no neighbours, and never close to a win. */
+export const JUNK = ['147m369p258s1234z', '258m147p369s1235z', '369m28p147s12367z', '147m369p28s23567z'] as const;
 
 export function rig(deal: Deal): TileId[] {
   const wall = new Array<string | null>(TILES.length).fill(null);
@@ -68,12 +68,19 @@ export class Game {
 
   /** Take the only option of this type, or the only one that uses exactly these tiles. */
   do(seat: Seat, type: Action['type'], tiles?: string, open?: boolean): this {
-    const wanted = tiles && tokens(tiles).sort().join();
+    // Longer tokens name exact copies, so they choose first.
+    const wanted = tiles && tokens(tiles).sort((a, b) => b.length - a.length);
     const found = this.options(seat, type).filter((action) => {
       if (open !== undefined && 'open' in action && action.open !== open) return false;
       if (!wanted) return true;
       const used = 'tiles' in action ? action.tiles : 'tile' in action ? [action.tile] : [];
-      return used.map(String).sort().join() === wanted || used.map((t) => kindName(kindOf(t))).sort().join() === wanted;
+      const left = [...used];
+      for (const token of wanted) {
+        const at = left.findIndex((tile) => tile.startsWith(token));
+        if (at < 0) return false;
+        left.splice(at, 1);
+      }
+      return left.length === 0;
     });
     if (found.length === 0) throw new Error(`Seat ${seat} cannot ${type} ${tiles ?? ''}`);
     this.state = applyAction(this.state, seat, found[0]!);
@@ -98,6 +105,12 @@ export class Game {
   }
   private passing() {
     return this.state.step.type === 'claim' ? pendingSeats(this.state) : [];
+  }
+
+  /** Make the next discard the last one: no tiles are left to draw. */
+  emptyWall(): this {
+    this.state = { ...this.state, drawIndex: DEAD_WALL - this.state.kans };
+    return this;
   }
 
   /** Everybody discards what they draw and passes, until the hand ends or `stop` holds. */

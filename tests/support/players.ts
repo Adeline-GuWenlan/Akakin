@@ -16,13 +16,20 @@ export function seededRandom(seed: number): Random {
   };
 }
 
+export type Style = (view: SeatView, random: Random) => Action;
+
 const pick = <T>(items: readonly T[], random: Random): T => items[Math.floor(random() * items.length)]!;
 
 /** Any legal action. Reaches odd states, but hardly ever a win. */
-export const chaotic = (view: SeatView, random: Random): Action => pick(view.decision!.actions, random);
+export const chaotic: Style = (view, random) => pick(view.decision!.actions, random);
 
 /** Collects pairs and neighbours, so that riichi, wins and calls really happen. */
-export function sensible(view: SeatView, random: Random): Action {
+export const sensible: Style = (view, random) => collect(view, random, 0.6, 0.25);
+
+/** Calls whatever it can, which leads to many kans and very short hands. */
+export const caller: Style = (view, random) => collect(view, random, 1, 0.8);
+
+function collect(view: SeatView, random: Random, kans: number, calls: number): Action {
   const { actions } = view.decision!;
   const of = (...types: Action['type'][]) => actions.filter((action) => types.includes(action.type));
   const chance = (types: Action['type'][], probability: number) => {
@@ -33,8 +40,8 @@ export function sensible(view: SeatView, random: Random): Action {
     chance(['tsumo', 'ron', 'maneman'], 0.95) ??
     chance(['nine-terminals'], 0.5) ??
     chance(['riichi'], 0.8) ??
-    chance(['ankan', 'kakan', 'kan'], 0.6) ??
-    chance(['pon', 'chi'], 0.25);
+    chance(['ankan', 'kakan', 'kan'], kans) ??
+    chance(['pon', 'chi'], calls);
   if (wanted) return wanted;
   const passive = of('pass', 'continue')[0];
   if (passive) return passive;

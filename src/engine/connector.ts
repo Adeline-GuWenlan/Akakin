@@ -36,6 +36,15 @@ export async function consult(
     return { ok: false, reason: 'failed' };
   }
   if (now() >= deadline) return { ok: false, reason: 'late' };
-  const action = legal.find((option) => sameAction(option, answer));
+  const action = findOption(legal, answer);
   return action ? { ok: true, action } : { ok: false, reason: 'illegal' };
+}
+
+/** An agent may answer with anything at all, so an answer that cannot even be compared is simply not an option. */
+function findOption(legal: readonly Action[], answer: Action): Action | undefined {
+  try {
+    return legal.find((option) => sameAction(option, answer));
+  } catch {
+    return undefined;
+  }
 }

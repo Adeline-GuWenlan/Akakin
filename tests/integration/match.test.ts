@@ -1,0 +1,178 @@
+/** Complete matches through real sockets. A copy of the engine, fed with the same actions, says what is true. */
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { pendingSeats, timeoutAction } from '../../src/engine/legal';
+import { applyAction, createMatch } from '../../src/engine/match';
+import type { Action, MatchState } from '../../src/engine/types';
+import { viewFor } from '../../src/engine/view';
+import type { ServerMessage } from '../../src/shared/protocol';
+import { SEATS, type Seat } from '../../src/shared/seats';
+import { checkText } from '../support/leaks';
+import { seededRandom, sensible, type Style } from '../support/players';
+import { FakeTime } from '../support/time';
+import { Server, type Window } from './harness';
+
+let server: Server;
+let time: FakeTime;
+let seed = '';
+beforeAll(async () => {
+  time = new FakeTime();
+  server = await Server.start({ time, newSeed: () => seed });
+});
+afterAll(() => server.stop());
+
+/** Four windows and the true state of their match. Every message to every window is compared with that state. */
+class Match {
+  private readonly read: number[];
+  private readonly shown: string[];
+  messages = 0;
+
+  private constructor(
+    readonly windows: Window[],
+    public truth: MatchState,
+  ) {
+    this.read = windows.map((w) => w.log.length);
+    this.shown = SEATS.map((seat) => JSON.stringify(viewFor(truth, seat)));
+  }
+
+  static async start(matchSeed = 'integration'): Promise<Match> {
+    seed = matchSeed;
+    const windows = await server.fourSeated();
+    await Promise.all(windows.map((w) => w.ready()));
+    await windows[0]!.until(() => windows[0]!.room!.seats.every((s) => s.ready), 'four ready');
+    windows[0]!.act({ type: 'start_match' });
+    for (const w of windows) await w.until(() => w.room!.phase === 'table', 'the table');
+    return new Match(windows, createMatch({ seed }));
+  }
+
+  async play(seat: Seat, action: Action): Promise<void> {
+    this.windows[seat]!.act({ type: 'play', decision: this.truth.decisions[seat]!, action });
+    await this.expect(seat, action);
+  }
+
+  /** Follow one action in the copy, then check what each window was told about it. */
+  async expect(seat: Seat, action: Action): Promise<void> {
+    this.truth = applyAction(this.truth, seat, action);
+    for (const s of SEATS) {
+      const view = viewFor(this.truth, s);
+      const text = JSON.stringify(view);
+      if (text === this.shown[s]) continue;
+      this.shown[s] = text;
+      const window = this.windows[s]!;
+      await window.until(() => window.log.length > this.read[s]!, 'the news');
+      const message = window.log[this.read[s]!++]!;
+      this.messages += 1;
+      if (message.type !== 'room') throw new Error(`Seat ${s} got ${JSON.stringify(message)}`);
+      const { clock, ...table } = message.room.table!;
+      expect(table).toEqual(JSON.parse(text));
+      expect(clock === null).toBe(view.decision === null);
+      this.checkSecrets(message, s);
+    }
+  }
+
+  private checkSecrets(message: ServerMessage, seat: Seat): void {
+    checkText(JSON.stringify(message), this.truth, seat);
+  }
+
+  /** Windows whose view did not change must not have got anything at all. */
+  expectNothingElse(): void {
+    expect(this.windows.map((w) => w.log.length)).toEqual(this.read);
+  }
+
+  async playOut(choose: Style, seed: number): Promise<void> {
+    const random = seededRandom(seed);
+    while (this.truth.step.type !== 'over') {
+      const seats = pendingSeats(this.truth);
+      const seat = seats[Math.floor(random() * seats.length)]!;
+      await this.play(seat, choose(this.windows[seat]!.room!.table!, random));
+    }
+  }
+}
+
+/** Seeds whose matches go through both rounds to the last dealer without a bust. A change in scoring may need others. */
+test.each([12, 9])(
+  'four windows play a complete hanchan (seed %i), and each message holds only what its seat may see',
+  { timeout: 60_000 },
+  async (n) => {
+    const match = await Match.start(`hanchan-${n}`);
+    await match.playOut(sensible, n);
+    match.expectNothingElse();
+    expect(match.truth).toMatchObject({ round: 1, dealer: 3 });
+    expect(match.messages).toBeGreaterThan(500);
+    for (const w of match.windows) {
+      const { final, decision } = w.room!.table!;
+      expect(final).toEqual(match.truth.final);
+      expect(decision).toBeNull();
+    }
+  },
+);
+
+describe('time', () => {
+  test('a timeout plays for the player, and a late or repeated click changes nothing', async () => {
+    const match = await Match.start();
+    const player = match.windows[0]!;
+    const { hand, decision } = player.room!.table!;
+    const click = { type: 'play', decision: decision!.id, action: { type: 'discard', tile: hand[0]! } } as const;
+    const discarded = timeoutAction(match.truth, 0)!;
+
+    // No window does anything, as if all of them were in the background.
+    time.advance(24_999);
+    match.expectNothingElse();
+    time.advance(1);
+    await match.expect(0, discarded);
+
+    for (let i = 0; i < 2; i++) {
+      player.act(click);
+      expect((await player.next('rejected')).code).toBe('stale_decision');
+    }
+    expect(player.room!.table!.hand).toEqual(hand);
+    expect(player.room!.table!.players[0]!.discards).toHaveLength(1);
+  });
+
+  test('a click that arrives after the deadline is late even if the timer has not run', async () => {
+    const match = await Match.start();
+    const player = match.windows[0]!;
+    const { hand, decision } = player.room!.table!;
+    const discarded = timeoutAction(match.truth, 0)!;
+    time.stall(25_000);
+    player.act({ type: 'play', decision: decision!.id, action: { type: 'discard', tile: hand[0]! } });
+    await match.expect(0, discarded);
+    expect((await player.next('rejected')).code).toBe('stale_decision');
+  });
+
+  test('a match goes on to its end when nobody answers at all', { timeout: 30_000 }, async () => {
+    const match = await Match.start();
+    const [w] = match.windows;
+    for (let i = 0; i < 3_000 && !w!.room!.table!.final; i++) {
+      time.advance(30_000);
+      // Give the sockets a turn, so that messages do not pile up.
+      if (i % 20 === 0) await new Promise((resolve) => setImmediate(resolve));
+    }
+    await w!.until(() => w!.room!.table!.final !== null, 'the final result');
+  });
+
+  test('refreshing keeps the open decision and its deadline', async () => {
+    const match = await Match.start();
+    const before = match.windows[0]!.room!.table!;
+    time.advance(8_000);
+    await match.windows[0]!.close();
+    time.advance(4_000);
+    const back = await server.resume(match.windows[0]!);
+    await back.until(() => back.room?.table !== undefined && back.room?.you === 0, 'the table');
+    expect(back.room!.table).toEqual(before);
+    back.act({ type: 'play', decision: before.decision!.id, action: { type: 'discard', tile: before.drawn! } });
+    await back.until(() => back.room!.table!.players[0]!.discards.length === 1, 'the discard');
+  });
+});
+
+test('an action that was not offered is refused without a reason, and changes nothing', async () => {
+  const match = await Match.start();
+  const [east, south] = match.windows;
+  east!.act({ type: 'play', decision: match.truth.decisions[0]!, action: { type: 'ron' } });
+  const refused = await east!.next('rejected');
+  expect(refused).toMatchObject({ code: 'illegal_action', message: 'That action is not available.' });
+  south!.act({ type: 'play', decision: 1, action: { type: 'pass' } });
+  expect((await south!.next('rejected')).code).toBe('stale_decision');
+  east!.send({ v: 1, seat: 0, epoch: 1, seq: refused.nextSeq, type: 'play', decision: 1, action: { type: 'discard', tile: '5pz' } });
+  expect((await east!.next('rejected')).code).toBe('bad_message');
+  expect(east!.room!.table).toMatchObject(JSON.parse(JSON.stringify(viewFor(match.truth, 0))));
+});

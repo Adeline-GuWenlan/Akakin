@@ -1,0 +1,339 @@
+/** How hands and matches end. Expected amounts are worked out by hand in the comments. */
+import { describe, expect, test } from 'vitest';
+import { IllegalAction, applyAction, finalResult } from '../../src/engine/match';
+import { kindOf, type TileId } from '../../src/engine/tiles';
+import type { Discard, MatchState } from '../../src/engine/types';
+import { SEATS, type Seat } from '../../src/shared/seats';
+import { Game, JUNK, type Deal } from '../support/deal';
+
+type Hands = Deal['hands'];
+const QUIET = [...JUNK] as Hands;
+const discards = (...tiles: TileId[]): Discard[] =>
+  tiles.map((tile) => ({ tile, drawn: false, riichi: false, calledBy: null }));
+const sum = (numbers: readonly number[]) => numbers.reduce((a, b) => a + b, 0);
+
+/** South and West both wait for 4s 7s, and the hand is all simples. */
+const TWO_READY: Hands = ['4s147m369p28s1235z', '234678m234p56s88s', '345m567m345p5s6s22s', '19m169p19s123467z'];
+const TSUMO: Hands = ['234678m234p56s88s', '258m147p369s1235z', '369m28p147s12367z', '19m369p28s123567z'];
+
+describe('wins', () => {
+  test('several winners are all paid, each with the honba; the first after the discarder takes the bets', () => {
+    const g = Game.deal({ hands: TWO_READY, draws: '9p' }, (s) => {
+      s.honba = 2;
+      s.bets = 1;
+      s.points = [24_000, 25_000, 25_000, 25_000];
+    });
+    g.discard(0, '4s', true).do(1, 'ron');
+    // The second winner is still being asked, and the first answer is not public.
+    expect(g.state.result).toBeNull();
+    g.do(2, 'ron');
+    const { wins, pointDeltas, honba, bets } = g.state.result!;
+    expect(wins.map((w) => [w.seat, w.from])).toEqual([[1, 0], [2, 0]]);
+    expect([honba, bets]).toEqual([2, 1]);
+    const value = (seat: number) => wins.find((w) => w.seat === seat)!.result.pointDeltas[seat]!;
+    // 2 honba of 1,500 for each winner. The 1,000 on the table goes to South, who is next after East.
+    expect(pointDeltas).toEqual([-value(1) - value(2) - 6_000, value(1) + 3_000 + 1_000, value(2) + 3_000, 0]);
+    expect(sum(g.state.points)).toBe(100_000);
+    expect(g.state.bets).toBe(0);
+  });
+
+  test('with several winners, each gets their own riichi bet back', () => {
+    const g = Game.deal({ hands: TWO_READY, draws: '9p' }, (s) => {
+      // West is in riichi with a bet of this hand. Another bet was left from before.
+      s.seats[2]!.riichi = { open: false, double: false, established: true, paid: true, waits: [21, 24] };
+      s.bets = 2;
+      s.points = [25_000, 25_000, 24_000, 24_000];
+    });
+    g.discard(0, '4s', true).do(1, 'ron').do(2, 'ron');
+    const { wins, pointDeltas } = g.state.result!;
+    const value = (seat: number) => wins.find((w) => w.seat === seat)!.result.pointDeltas[seat]!;
+    expect(pointDeltas[1]).toBe(value(1) + 1_000);
+    expect(pointDeltas[2]).toBe(value(2) + 1_000);
+  });
+
+  test('on a Tsumo each player pays 500 per honba, and the dealer stays', () => {
+    const g = Game.deal({ hands: TSUMO, draws: '4s' }, (s) => {
+      s.honba = 3;
+      s.interrupted = true;
+    });
+    g.do(0, 'tsumo');
+    const { wins, pointDeltas } = g.state.result!;
+    const value = wins[0]!.result.pointDeltas;
+    expect(pointDeltas).toEqual([value[0]! + 4_500, value[1]! - 1_500, value[2]! - 1_500, value[3]! - 1_500]);
+    expect(g.next().state).toMatchObject({ dealer: 0, honba: 4, round: 0, deal: 1 });
+  });
+
+  test('when only others win, the deal moves on and the honba are cleared', () => {
+    const g = Game.deal({ hands: TWO_READY, draws: '9p' }, (s) => (s.honba = 2));
+    g.discard(0, '4s', true).do(1, 'ron').do(2, 'pass');
+    expect(g.state.result!.wins).toHaveLength(1);
+    expect(g.next().state).toMatchObject({ dealer: 1, honba: 0 });
+  });
+
+  test('the same dealt match always plays the same', () => {
+    const run = () => Game.deal({ hands: TSUMO, draws: '4s' }).do(0, 'tsumo').next().state;
+    expect(run()).toEqual(run());
+  });
+});
+
+describe('an exhaustive draw', () => {
+  const READY = ['234678m234p56s88s', '345m567m345p56s22s', '789m789p13s11133z', '123m789s13p99s666z'];
+  /** The last discard is made by East and wins for nobody. */
+  const end = (ready: Seat[]) => {
+    const hands = READY.map((hand, seat) => (ready.includes(seat as Seat) ? hand : '')) as Hands;
+    // A simple tile, or a single discard would already be a Nagashi Mangan.
+    const g = Game.deal({ hands, draws: '8m' });
+    for (const seat of SEATS) if (!ready.includes(seat)) g.state.seats[seat]!.concealed = [];
+    return g.emptyWall().discard(0, g.state.seats[0]!.drawn!).state;
+  };
+
+  test.each([
+    [[], [0, 0, 0, 0]],
+    [[2], [-1_000, -1_000, 3_000, -1_000]],
+    [[0, 3], [1_500, -1_500, -1_500, 1_500]],
+    [[0, 1, 2], [1_000, 1_000, 1_000, -3_000]],
+    [[0, 1, 2, 3], [0, 0, 0, 0]],
+  ] as [Seat[], number[]][])('tenpai %j is paid %j', (ready, deltas) => {
+    const { result } = end(ready);
+    expect(result).toMatchObject({ reason: 'exhaustive', pointDeltas: deltas });
+    expect(result!.shown.map((s) => s.seat)).toEqual(ready);
+  });
+
+  test('the dealer stays when tenpai; the honba rise either way, and the bets stay', () => {
+    const stays = end([0]);
+    expect(stays.next).toEqual({ round: 0, dealer: 0, honba: 1 });
+    expect(end([1]).next).toEqual({ round: 0, dealer: 1, honba: 1 });
+  });
+});
+
+describe('Nagashi Mangan', () => {
+  const start = (change: (state: MatchState) => void = () => {}) => {
+    const g = Game.deal({ hands: QUIET, draws: '9p' }, (s) => {
+      s.seats[1]!.discards = discards('1zb', '7zr', '1sa');
+      s.seats[0]!.discards = discards('2mb');
+      s.seats[2]!.discards = discards('3mr');
+      s.seats[3]!.discards = discards('4sa');
+      change(s);
+    });
+    return g.emptyWall().discard(0, '9p').state;
+  };
+
+  test('pays like a mangan Tsumo, honba and bets included, and without chips', () => {
+    const state = start((s) => {
+      s.honba = 1;
+      s.bets = 2;
+      s.points = [23_000, 25_000, 25_000, 25_000];
+    });
+    // South is no dealer: 4,000 from East, 2,000 from the others, 500 each for one honba, and 2,000 of bets.
+    expect(state.result).toMatchObject({
+      reason: 'nagashi-mangan',
+      special: [{ seat: 1, from: null, limit: 'mangan' }],
+      pointDeltas: [-4_500, 4_000 + 2_000 + 2_000 + 1_500 + 2_000, -2_500, -2_500],
+      chipDeltas: [0, 0, 0, 0],
+    });
+    expect(state.next).toEqual({ round: 0, dealer: 1, honba: 0 });
+  });
+
+  test('the own hand may be open, but no discard may have been called', () => {
+    const pon = { type: 'pon', tiles: ['2za', '2zb', '2zc'], called: '2za', from: 0 } as const;
+    expect(start((s) => s.seats[1]!.melds.push({ ...pon, tiles: [...pon.tiles] })).result!.reason).toBe('nagashi-mangan');
+    expect(start((s) => (s.seats[1]!.discards[1]!.calledBy = 3)).result!.reason).toBe('exhaustive');
+  });
+
+  test('one simple tile is enough to miss it', () => {
+    expect(start((s) => (s.seats[1]!.discards[2] = discards('2sa')[0]!)).result!.reason).toBe('exhaustive');
+  });
+});
+
+describe('Maneman', () => {
+  /** South can copy up to twelve discards of East. The others discard what they draw. */
+  const COPY: Hands = ['147m369p258s1234z', '147m369p258s1235z', '', ''];
+  const ORDER = ['1m', '4m', '7m', '3p', '6p', '9p', '2s', '5s', '8s', '1z', '2z', '3z'];
+  const copy = (turns: number, g = Game.deal({ hands: COPY })) => {
+    for (const [i, tile] of ORDER.slice(0, turns).entries()) {
+      g.drift((s) => s.step.type !== 'turn' || s.step.seat === 0).discard(0, tile);
+      g.discard(1, tile, i === turns - 1);
+    }
+    return g;
+  };
+
+  test('after six equal discards the copied player pays a mangan', () => {
+    const g = copy(6);
+    expect(g.options(1).map((a) => a.type)).toEqual(['maneman', 'pass']);
+    g.do(1, 'maneman').pass();
+    // A mangan by a non-dealer from one payer is 8,000.
+    expect(g.state.result).toMatchObject({
+      reason: 'maneman',
+      special: [{ seat: 1, from: 0, limit: 'mangan' }],
+      pointDeltas: [-8_000, 8_000, 0, 0],
+      chipDeltas: [0, 0, 0, 0],
+    });
+  });
+
+  test('passing goes on towards twelve, which pay a yakuman without chips', () => {
+    expect(copy(7).options(1, 'maneman')).toEqual([]);
+    const g = copy(12).do(1, 'maneman').pass();
+    expect(g.state.result).toMatchObject({ pointDeltas: [-32_000, 32_000, 0, 0], chipDeltas: [0, 0, 0, 0] });
+  });
+
+  const table = (rows: string[][], change: (s: MatchState) => void = () => {}) => {
+    const g = Game.deal({ hands: ['5p147m39p258s1234z', JUNK[1], '369m28p147s12367z', JUNK[3]], draws: '9p' });
+    rows.forEach((row, seat) => (g.state.seats[seat]!.discards = discards(...(row as TileId[]))));
+    change(g.state);
+    return g;
+  };
+  // Physical copies differ. The Prismatic 5p is a 5p, and the Aka Chun is a Chun.
+  const theirs = ['1mb', '7zr', '9sb', '3sr', '4zg', '5px'];
+  const mine = ['1mc', '7zb', '9sc', '3sa', '4zc'];
+
+  test('any player can be copied, copies are compared by face, and called discards still count', () => {
+    const g = table([mine, [], theirs, []], (s) => {
+      s.seats[2]!.discards[1]!.calledBy = 0;
+      s.seats[0]!.discards[2]!.calledBy = 3;
+    });
+    // The dealer copies West: 12,000 from West alone.
+    g.discard(0, '5p', true).do(0, 'maneman').pass();
+    expect(g.state.result).toMatchObject({ reason: 'maneman', pointDeltas: [12_000, 0, -12_000, 0] });
+    expect(g.state.next).toEqual({ round: 0, dealer: 0, honba: 1 });
+  });
+
+  test('the order matters, and so does every single tile', () => {
+    const swapped = [theirs[1]!, theirs[0]!, ...theirs.slice(2)];
+    expect(table([mine, [], swapped, []]).discard(0, '5p', true).options(0)).toEqual([]);
+    expect(table([mine, [], theirs, []]).discard(0, '9p', true).options(0)).toEqual([]);
+    expect(table([mine, [], theirs.slice(0, 5), []]).discard(0, '5p', true).options(0)).toEqual([]);
+  });
+
+  test('a Ron on the same discard goes first', () => {
+    const g = table([mine, [], theirs, []], (s) => {
+      s.seats[3]!.concealed = ['2ma', '3ma', '4ma', '6ma', '7mb', '8ma', '2sb', '3sb', '4sb', '6pc', '7pb', '8pb', '8pc'];
+    });
+    g.discard(0, '5p', true);
+    expect(g.options(3, 'ron')).toHaveLength(1);
+    g.do(0, 'maneman');
+    expect(g.state.result).toBeNull();
+    expect(g.do(3, 'ron').state.result!.reason).toBe('win');
+  });
+});
+
+describe('aborted hands', () => {
+  test('four equal winds in the first go-around: the dealer stays, a honba is added, bets stay', () => {
+    const hands: Hands = ['4z147m369p258s123z', '4z258m147p369s123z', '4z369m28p147s1267z', '4zg147m369p28s2356z'];
+    const g = Game.deal({ hands, draws: '9p 9p 8s 8s' }, (s) => {
+      s.bets = 1;
+      s.points[0] = 24_000;
+    });
+    g.discards(0, '4z4z4z4zg');
+    expect(g.state.result).toMatchObject({ reason: 'four-winds', pointDeltas: [0, 0, 0, 0], bets: 1 });
+    expect(g.next().state).toMatchObject({ dealer: 0, honba: 1, bets: 1 });
+  });
+
+  test('a call in between, or a different wind, does not abort', () => {
+    const hands: Hands = ['4z147m369p258s123z', '4z258m147p369s123z', '4z369m28p147s1267z', '3z147m369p28s2356z'];
+    const g = Game.deal({ hands, draws: '9p 9p 8s 8s' }).discards(0, '4z4z4z3z');
+    expect(g.state.step.type).toBe('turn');
+  });
+
+  test('nine kinds of terminals and honors, with the Aka Chun as a Chun', () => {
+    const nine: Hands = ['19m19p19s12z7zr2345m', '258m147p369s1235z', JUNK[2], JUNK[3]];
+    const g = Game.deal({ hands: nine, draws: '8p' });
+    expect(g.options(0, 'nine-terminals')).toHaveLength(1);
+    g.do(0, 'nine-terminals');
+    expect(g.state.result).toMatchObject({ reason: 'nine-terminals', pointDeltas: [0, 0, 0, 0] });
+    expect(g.state.result!.shown[0]!.tiles).toHaveLength(14);
+    expect(g.next().state).toMatchObject({ dealer: 0, honba: 1 });
+
+    const eight = Game.deal({ hands: ['19m19p19s12z23457m', JUNK[1], JUNK[2], JUNK[3]], draws: '8p' });
+    expect(eight.options(0, 'nine-terminals')).toEqual([]);
+  });
+
+  test('nine kinds only count on the first, uninterrupted draw', () => {
+    const hands: Hands = [JUNK[0], '19m19p19s123z2345m', JUNK[2], JUNK[3]];
+    const g = Game.deal({ hands, draws: '9p 8p' }).discard(0, '9p');
+    expect(g.options(1, 'nine-terminals')).toHaveLength(1);
+    const broken = Game.deal({ hands, draws: '9p 8p' }, (s) => (s.interrupted = true)).discard(0, '9p');
+    expect(broken.options(1, 'nine-terminals')).toEqual([]);
+  });
+});
+
+describe('the match', () => {
+  /** The hand ends in a draw with nobody tenpai, or in a Tsumo by East. */
+  const finish = (change: (state: MatchState) => void, dealerWins = false) => {
+    const g = Game.deal({ hands: TSUMO, draws: dealerWins ? '4s' : '8m' }, change);
+    if (dealerWins) return g.do(0, 'tsumo').state;
+    for (const seat of SEATS) g.state.seats[seat]!.concealed = [];
+    return g.emptyWall().discard(0, g.state.seats[0]!.drawn!).state;
+  };
+
+  test('the first round is East-West, the second South-North, and there is no third', () => {
+    expect(finish((s) => (s.dealer = 3)).next).toEqual({ round: 1, dealer: 0, honba: 1 });
+    expect(finish((s) => Object.assign(s, { dealer: 3, round: 1 })).next).toBeNull();
+    // Even if nobody reached 30,000 points.
+    expect(finish((s) => Object.assign(s, { dealer: 3, round: 1 })).result!.last).toBe(true);
+  });
+
+  test('a player below zero ends the match, but zero does not', () => {
+    const points = (south: number) => (s: MatchState) => (s.points = [75_000 - south, south, 25_000, 0]);
+    expect(finish(points(0)).result!.last).toBe(false);
+    const bust = finish((s) => (s.points = [50_000, 100, 25_000, 24_900]), true);
+    expect(bust.points[1]).toBeLessThan(0);
+    expect(bust.result!.last).toBe(true);
+  });
+
+  test('in the last hand a winning dealer plays on, unless alone in first with 30,000', () => {
+    const last = (points: number[]) => {
+      const hands: Hands = [JUNK[0], '258m147p369s1235z', '369m28p17s123677z', '234678m234p56s88s'];
+      const g = Game.deal({ hands, draws: '4z 9p 9p 4s' }, (s) => {
+        Object.assign(s, { dealer: 3, round: 1, points });
+        s.interrupted = true;
+      });
+      return g.discards(0, '4z9p9p').do(3, 'tsumo').state;
+    };
+    expect(last([45_000, 25_000, 20_000, 10_000]).next).toMatchObject({ dealer: 3, round: 1, honba: 1 });
+    expect(last([25_000, 25_000, 20_000, 30_000]).next).toBeNull();
+  });
+
+  test('everybody has to leave the result before the next hand, and nobody twice', () => {
+    const g = Game.deal({ hands: TSUMO, draws: '4s' }).do(0, 'tsumo');
+    g.do(2, 'continue');
+    expect(() => applyAction(g.state, 2, { type: 'continue' })).toThrow(IllegalAction);
+    g.do(0, 'continue').do(1, 'continue');
+    expect(g.state.deal).toBe(0);
+    g.do(3, 'continue');
+    expect(g.state.deal).toBe(1);
+    expect(g.state.seats.every((hand) => hand.discards.length === 0)).toBe(true);
+    expect(kindOf(g.state.seats[0]!.drawn!)).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('the final conversion', () => {
+  const totals = (points: number[], chips: number[], bets = 0) => {
+    const { standings } = finalResult({ points, chips, bets });
+    expect(sum(standings.map((s) => s.total))).toBe(0);
+    return standings.map((s) => [s.seat, s.place, s.total]);
+  };
+
+  test('uma 30/10, oka 20,000 for first, and 2,000 per chip', () => {
+    // 41,200 - 30,000 + 30,000 + 20,000 - 2 chips of 2,000 = 57,200
+    // 28,800 - 30,000 + 10,000 + 5 chips = 18,800
+    // 18,000 - 30,000 - 10,000 = -22,000
+    // 12,000 - 30,000 - 30,000 - 3 chips = -54,000
+    expect(totals([18_000, 41_200, 12_000, 28_800], [0, -2, -3, 5])).toEqual([
+      ...[[1, 1, 57_200], [3, 2, 18_800], [0, 3, -22_000], [2, 4, -54_000]],
+    ]);
+  });
+
+  test('bets left on the table go to first place', () => {
+    // 38,000 - 30,000 + 50,000 + 2,000 = 60,000
+    expect(totals([38_000, 25_000, 20_000, 15_000], [0, 0, 0, 0], 2)[0]).toEqual([0, 1, 60_000]);
+  });
+
+  test('tied players share the place and its bonuses', () => {
+    // First and second share 50,000 + 10,000: 35,000 - 30,000 + 30,000 = 35,000 each.
+    expect(totals([35_000, 20_000, 35_000, 10_000], [0, 0, 0, 0])).toEqual([
+      ...[[0, 1, 35_000], [2, 1, 35_000], [1, 3, -20_000], [3, 4, -50_000]],
+    ]);
+    // Second to fourth share 10,000 - 10,000 - 30,000 = -30,000: 20,000 - 30,000 - 10,000 = -20,000 each.
+    expect(totals([40_000, 20_000, 20_000, 20_000], [0, 0, 0, 0]).map((t) => t[1])).toEqual([1, 2, 2, 2]);
+  });
+});

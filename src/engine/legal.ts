@@ -26,12 +26,15 @@ export const heldTiles = (hand: SeatHand): TileId[] => (hand.drawn ? [...hand.co
 
 export const seatWind = (state: MatchState, seat: Seat): Kind => EAST + ((seat - state.dealer + 4) % 4);
 
+/** Every field has to match, and a missing field matches nothing. The order of `tiles` does not matter. */
 export function sameAction(a: Action, b: Action): boolean {
-  if (a.type !== b.type) return false;
-  if ('tile' in a && 'tile' in b && a.tile !== b.tile) return false;
-  if ('open' in a && 'open' in b && a.open !== b.open) return false;
-  if ('tiles' in a && 'tiles' in b) return sortTiles(a.tiles).join() === sortTiles(b.tiles).join();
-  return true;
+  const key = (action: Action) => [
+    action.type,
+    'tile' in action ? action.tile : null,
+    'open' in action ? action.open : null,
+    'tiles' in action ? sortTiles(action.tiles).join() : null,
+  ];
+  return JSON.stringify(key(a)) === JSON.stringify(key(b));
 }
 
 // --- On a player's own turn ---
