@@ -40,6 +40,13 @@ export type RejectCode =
   | 'stale_decision'
   | 'illegal_action';
 
+/** Free time for each decision. */
+export const FREE_MS = 5_000;
+/** Extra time per seat for a whole hand. */
+export const RESERVE_MS = 20_000;
+/** A result screen closes by itself after this long, so an absent player cannot stop the match. */
+export const RESULT_MS = 30_000;
+
 /** The clock of one open decision. Times are the server's, in milliseconds since the epoch. */
 export interface ClockView {
   /** Until then the decision is free. After it, the reserve runs. */
@@ -54,7 +61,11 @@ export interface TableView extends SeatView {
   clock: ClockView | null;
 }
 
-export type Phase = 'lobby' | 'table';
+/**
+ * `over`: the match has ended. Its players still see the final result. Seats work as in the lobby again, so that a rematch
+ * can start with the same players or with somebody new.
+ */
+export type Phase = 'lobby' | 'table' | 'over';
 
 export interface SeatSummary {
   seat: Seat;
@@ -70,9 +81,11 @@ export interface RoomView {
   phase: Phase;
   epoch: number;
   seats: SeatSummary[];
+  /** Who plays, or played, the match in `table`. The seats may have new owners after it. Null when `table` is. */
+  players: string[] | null;
   /** The recipient's own seat, or null for a visitor. */
   you: Seat | null;
-  /** This recipient's view of the table. Null in the lobby and for visitors. */
+  /** This recipient's view of the table. Null in the lobby, for visitors, and for players who joined after the match. */
   table: TableView | null;
 }
 

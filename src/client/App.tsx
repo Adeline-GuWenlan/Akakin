@@ -2,9 +2,14 @@ import { useSyncExternalStore } from 'react';
 import { Home } from './Home';
 import { RoomScreen } from './RoomScreen';
 import type { Session } from './session';
+import { Table } from './table/Table';
 
 export function App({ session }: { session: Session }) {
   const state = useSyncExternalStore(session.subscribe, session.snapshot);
+  // The table needs the whole window.
+  if (state.room?.table && state.control === 'seated' && !state.missing) {
+    return <Table session={session} state={state} room={state.room} table={state.room.table} />;
+  }
   return (
     <main>
       <header>

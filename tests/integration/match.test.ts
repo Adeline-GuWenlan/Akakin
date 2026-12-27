@@ -16,7 +16,7 @@ let time: FakeTime;
 let seed = '';
 beforeAll(async () => {
   time = new FakeTime();
-  server = await Server.start({ time, newSeed: () => seed });
+  server = await Server.start({ time, newMatch: () => ({ seed }) });
 });
 afterAll(() => server.stop());
 

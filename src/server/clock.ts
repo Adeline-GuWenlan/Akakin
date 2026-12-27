@@ -1,5 +1,5 @@
 /** The fixed 20+5 clock. It never reads the time itself: every call gets `now`, so tests need no waiting. */
-import type { ClockView } from '../shared/protocol';
+import { FREE_MS, RESERVE_MS, RESULT_MS, type ClockView } from '../shared/protocol';
 import { SEATS, type Seat } from '../shared/seats';
 
 /** Where the server gets the time and its timers from. */
@@ -18,13 +18,6 @@ export const systemTime: TimeSource = {
     return () => clearTimeout(timer);
   },
 };
-
-/** Free time for each decision. */
-export const FREE_MS = 5_000;
-/** Extra time per seat for a whole hand. */
-export const RESERVE_MS = 20_000;
-/** A result screen closes by itself after this long, so an absent player cannot stop the match. */
-export const RESULT_MS = 30_000;
 
 /** One decision that a seat is asked for. `timed` is false for result screens, which use no reserve. */
 export interface Asked {

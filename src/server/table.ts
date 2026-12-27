@@ -44,6 +44,11 @@ export class Table {
     return changed;
   }
 
+  /** The match is finished and everybody has left its last result. */
+  get over(): boolean {
+    return this.state.step.type === 'over';
+  }
+
   nextDeadline(): number | null {
     return this.clock.first()?.deadline ?? null;
   }

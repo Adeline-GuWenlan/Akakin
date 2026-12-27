@@ -8,6 +8,8 @@ export default defineConfig(({ isSsrBuild }) => ({
   build: {
     outDir: isSsrBuild ? 'dist/server' : 'dist/client',
     emptyOutDir: true,
+    // The page's content policy refuses images in data: addresses.
+    assetsInlineLimit: 0,
     target: isSsrBuild ? 'node22' : 'baseline-widely-available',
   },
 }));

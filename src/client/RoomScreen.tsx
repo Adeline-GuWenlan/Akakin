@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { NAME_MAX, type RoomView, type SeatSummary } from '../shared/protocol';
 import { STARTING_WINDS, positionOf } from '../shared/seats';
 import { cleanName } from './name';
+import { ShareLink } from './ShareLink';
 import type { Session, SessionState } from './session';
 
 interface Props {
@@ -10,7 +11,10 @@ interface Props {
   room: RoomView;
 }
 
-/** Four seats around a table, with this window's player at the bottom. Visitors see East at the bottom. */
+/**
+ * Four seats around a table, with this window's player at the bottom. Visitors see East at the bottom. It is used before a
+ * match, and after one for windows that did not play in it.
+ */
 export function RoomScreen({ session, state, room }: Props) {
   const [name, setName] = useState('');
   const visitor = room.you === null;
@@ -21,7 +25,7 @@ export function RoomScreen({ session, state, room }: Props) {
       ))}
       <div className="centre">
         {room.phase === 'table' ? (
-          <TableCentre room={room} />
+          <p role="status">The match is in progress. All four seats are taken.</p>
         ) : (
           <>
             {visitor && (
@@ -41,7 +45,7 @@ export function RoomScreen({ session, state, room }: Props) {
 
 function SeatCard({ seat, session, state, room, name }: Props & { seat: SeatSummary; name: string }) {
   const you = room.you === seat.seat;
-  const lobby = room.phase === 'lobby';
+  const lobby = room.phase !== 'table';
   return (
     <article
       className={`seat ${positionOf(room.you ?? 0, seat.seat)}${you ? ' you' : ''}`}
@@ -99,33 +103,6 @@ function LobbyStatus({ session, state, room }: Props) {
       ) : (
         <p>{ready === 4 ? `Waiting for ${host?.name ?? 'the host'} to start.` : 'The host starts when all are ready.'}</p>
       )}
-    </>
-  );
-}
-
-function ShareLink() {
-  const [copied, setCopied] = useState(false);
-  const link = `${location.origin}${location.pathname}`;
-  return (
-    <div className="share">
-      <label>
-        Join link
-        <input readOnly value={link} onFocus={(e) => e.target.select()} />
-      </label>
-      <button className="quiet" onClick={() => void navigator.clipboard.writeText(link).then(() => setCopied(true))}>
-        {copied ? 'Copied' : 'Copy link'}
-      </button>
-    </div>
-  );
-}
-
-function TableCentre({ room }: { room: RoomView }) {
-  if (!room.table) return <p role="status">The match is in progress. All four seats are taken.</p>;
-  return (
-    <>
-      <h2>The match has started</h2>
-      <p className="placeholder">Placeholder table: the server is playing the match, but the table is not drawn yet.</p>
-      <p>You are {STARTING_WINDS[room.table.you]}. {STARTING_WINDS[room.table.dealer]} deals first.</p>
     </>
   );
 }

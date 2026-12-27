@@ -47,10 +47,10 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .seat { background: var(--card); border: 1px solid var(--edge); border-radius: 12px; padding: 14px 16px; display: grid;
   gap: 8px; justify-items: start; align-content: start; align-self: center; }
 .seat.you { border-color: var(--kin); }
-.bottom { grid-area: bottom; }
-.right { grid-area: right; }
-.top { grid-area: top; }
-.left { grid-area: left; }
+.table > .bottom { grid-area: bottom; }
+.table > .right { grid-area: right; }
+.table > .top { grid-area: top; }
+.table > .left { grid-area: left; }
 .wind { color: var(--kin); font-weight: 600; }
 .tags { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: 0.9rem; }
 .tags .ready { color: var(--ready); }
@@ -58,4 +58,3 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .centre { grid-area: centre; align-self: center; display: grid; gap: 14px; justify-items: center; text-align: center; }
 .centre label { text-align: left; }
 .share { display: grid; gap: 10px; width: 100%; justify-items: center; }
-.placeholder { border: 1px dashed var(--kin); border-radius: 8px; padding: 8px 14px; color: var(--kin); }

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { Session } from './session';
 import './style.css';
+import './table/table.css';
 
 const session = new Session();
 createRoot(document.getElementById('root')!).render(

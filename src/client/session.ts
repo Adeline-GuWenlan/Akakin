@@ -13,6 +13,7 @@ import {
   type SeatedMessage,
   type ServerMessage,
 } from '../shared/protocol';
+import type { Action } from '../engine/types';
 import type { Seat } from '../shared/seats';
 
 /** `in_use`: another window controls our seat. `superseded`: another window took it from us. */
@@ -25,7 +26,15 @@ export interface SessionState {
   online: boolean;
   missing: boolean;
   notice: string | null;
+  /** The server's clock minus this computer's, from the latest message. */
+  clockOffset: number;
+  /** The decision this window has just answered. Its controls stay locked until the server has replied. */
+  answered: string | null;
 }
+
+/** Names one decision of one match: decisions are counted per match, and the epoch changes between matches. */
+export const decisionKey = (room: RoomView): string | null =>
+  room.table?.decision ? `${room.epoch}:${room.table.decision.id}` : null;
 
 interface StoredSeat {
   seat: Seat;
@@ -47,7 +56,16 @@ export class Session {
 
   constructor() {
     const roomId = /^\/r\/([a-z0-9]+)$/.exec(location.pathname)?.[1] ?? null;
-    this.state = { roomId, room: null, control: 'visitor', online: false, missing: false, notice: null };
+    this.state = {
+      roomId,
+      room: null,
+      control: 'visitor',
+      online: false,
+      missing: false,
+      notice: null,
+      clockOffset: 0,
+      answered: null,
+    };
     // Back and forward between the start page and a room: a fresh load is the simplest correct answer.
     addEventListener('popstate', () => location.reload());
     if (roomId) this.connect();
@@ -93,6 +111,19 @@ export class Session {
     this.nextSeq += 1;
   }
 
+  /** Answer the open decision. A second click before the server's reply does nothing. */
+  answer(action: Action): void {
+    const { room, answered, online } = this.state;
+    const key = room && decisionKey(room);
+    if (!online || !key || key === answered) return;
+    this.act({ type: 'play', decision: room.table!.decision!.id, action });
+    this.update({ answered: key });
+  }
+
+  dismissNotice(): void {
+    this.update({ notice: null });
+  }
+
   private connect(opening?: Opening): void {
     const url = new URL(WS_PATH, location.href);
     url.protocol = 'ws:';
@@ -129,13 +160,13 @@ export class Session {
   private receive(message: ServerMessage): void {
     switch (message.type) {
       case 'room':
-        return this.update({ room: message.room });
+        return this.update({ room: message.room, clockOffset: message.now - Date.now() });
       case 'seated': {
         const { roomId, seat, credential } = message;
         sessionStorage.setItem(storageKey(roomId), JSON.stringify({ seat, credential } satisfies StoredSeat));
         this.nextSeq = message.nextSeq;
         if (location.pathname !== `/r/${roomId}`) history.pushState(null, '', `/r/${roomId}`);
-        return this.update({ roomId, control: 'seated', notice: null });
+        return this.update({ roomId, control: 'seated', notice: null, answered: null });
       }
       case 'unseated':
         this.forget();
@@ -144,6 +175,7 @@ export class Session {
         return this.update({ control: 'superseded', notice: null });
       case 'rejected':
         if (message.nextSeq !== undefined) this.nextSeq = message.nextSeq;
+        this.update({ answered: null });
         if (message.code === 'seat_in_use') return this.update({ control: 'in_use', notice: null });
         if (message.code === 'no_such_room') {
           this.forget();

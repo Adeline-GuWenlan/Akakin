@@ -1,0 +1,183 @@
+import { useEffect, useState } from 'react';
+import type { Action } from '../../engine/types';
+import { sortTiles, type TileId } from '../../engine/tiles';
+import { FREE_MS, type ClockView } from '../../shared/protocol';
+import { decisionKey } from '../session';
+import { Melds, type TableProps } from './Table';
+import { Tile, Tiles, tileLabel, tileSize } from './Tile';
+
+type Of<T extends Action['type']> = Extract<Action, { type: T }>;
+type Meldable = Of<'chi' | 'pon' | 'kan' | 'ankan' | 'kakan'>;
+type Riichi = 'riichi' | 'open';
+
+/** What the player has started but not committed. It belongs to one decision and vanishes with it. */
+interface Draft {
+  key: string | null;
+  selected: TileId | null;
+  riichi: Riichi | null;
+  choosing: 'Chi' | 'Pon' | 'Kan' | null;
+}
+const EMPTY = { selected: null, riichi: null, choosing: null };
+
+/** Your own tiles and everything you can do now. It offers what the server listed and knows no other rules. */
+export function Hand({ session, state, room, table }: TableProps) {
+  const key = decisionKey(room);
+  const open = state.online && key !== null && key !== state.answered;
+  const actions = open ? table.decision!.actions : [];
+  const [draft, setDraft] = useState<Draft>({ key, ...EMPTY });
+  const { selected, riichi, choosing } = draft.key === key ? draft : EMPTY;
+  const change = (next: Partial<Draft>) => setDraft({ key, selected, riichi, choosing, ...next });
+
+  const cancellable = riichi !== null || choosing !== null || selected !== null;
+  useEffect(() => {
+    if (!cancellable) return;
+    const cancel = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDraft({ key, ...EMPTY });
+    };
+    addEventListener('keydown', cancel);
+    return () => removeEventListener('keydown', cancel);
+  }, [cancellable, key]);
+
+  const of = <T extends Action['type']>(...types: T[]) =>
+    actions.filter((action): action is Of<T> => (types as string[]).includes(action.type));
+  const discardOf = (tile: TileId): Action | undefined =>
+    riichi
+      ? of('riichi').find((action) => action.tile === tile && action.open === (riichi === 'open'))
+      : of('discard').find((action) => action.tile === tile);
+
+  const click = (tile: TileId) => {
+    const action = discardOf(tile);
+    if (!action) return;
+    if (selected === tile) session.answer(action);
+    else change({ selected: tile, choosing: null });
+  };
+
+  const discarding = of('discard').length > 0;
+  // Dim what cannot be chosen, but only where the player has a real choice among the rest.
+  const restricted = discarding && (riichi !== null || !table.drawn);
+  const button = (tile: TileId, drawn = false) => {
+    const legal = discardOf(tile) !== undefined;
+    return (
+      <button
+        key={tile}
+        type="button"
+        className={`own-tile${drawn ? ' drawn' : ''}${selected === tile ? ' selected' : ''}${restricted && !legal ? ' barred' : ''}`}
+        data-testid={drawn ? 'drawn' : undefined}
+        disabled={!legal}
+        aria-pressed={selected === tile}
+        aria-label={tileLabel(tile)}
+        onClick={() => click(tile)}
+      >
+        <Tile tile={tile} />
+      </button>
+    );
+  };
+
+  const calls: [NonNullable<Draft['choosing']>, Meldable[]][] = [
+    ['Kan', of('ankan', 'kakan', 'kan')],
+    ['Pon', of('pon')],
+    ['Chi', of('chi')],
+  ];
+  const variants = calls.find(([name]) => name === choosing)?.[1] ?? [];
+  const simple = (type: Of<'tsumo' | 'ron' | 'maneman' | 'nine-terminals' | 'pass'>['type'], text: string, style: string) =>
+    of(type).length > 0 && (
+      <button type="button" className={style} onClick={() => session.answer({ type })}>
+        {text}
+      </button>
+    );
+  const declare = (kind: Riichi, text: string) =>
+    of('riichi').some((action) => action.open === (kind === 'open')) && (
+      <button type="button" className={`declare ${kind}`} onClick={() => change({ riichi: kind, selected: null, choosing: null })}>
+        {text}
+      </button>
+    );
+
+  return (
+    <>
+      <div className="own-hand" role="group" aria-label="Your hand" data-testid="hand" style={tileSize(52)}>
+        {table.hand.map((tile) => button(tile))}
+        {table.drawn && button(table.drawn, true)}
+      </div>
+      <div className="own-melds">
+        <Melds player={table.players[table.you]!} width={36} label="Your melds" />
+      </div>
+      <div className="turn-status">
+        {table.clock && table.decision && <Clock clock={table.clock} offset={state.clockOffset} />}
+        {open && <p className="prompt">{prompt()}</p>}
+      </div>
+      {variants.length > 0 && (
+        <div className="chooser" role="group" aria-label={`Tiles for ${choosing}`} style={tileSize(38)}>
+          <p>Which tiles do you use?</p>
+          {variants.map((action) => {
+            const tiles = action.type === 'kakan' ? [action.tile] : sortTiles(action.tiles);
+            return (
+              <button
+                key={`${action.type}${tiles.join()}`}
+                type="button"
+                className="variant"
+                aria-label={`${choosing} with ${tiles.map(tileLabel).join(', ')}`}
+                onClick={() => session.answer(action)}
+              >
+                <Tiles tiles={tiles} />
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <div className="actions" role="group" aria-label="Actions">
+        {riichi || choosing ? (
+          <button type="button" className="quiet" onClick={() => change(EMPTY)}>
+            Cancel
+          </button>
+        ) : (
+          <>
+            {simple('tsumo', 'Tsumo', 'win')}
+            {simple('ron', 'Ron', 'win')}
+            {simple('maneman', 'Maneman', 'win')}
+            {declare('riichi', 'Riichi')}
+            {declare('open', 'Open Riichi')}
+            {calls.map(
+              ([name, options]) =>
+                options.length > 0 && (
+                  <button
+                    key={name}
+                    type="button"
+                    onClick={() => (options.length === 1 ? session.answer(options[0]!) : change({ choosing: name, selected: null }))}
+                  >
+                    {name}
+                  </button>
+                ),
+            )}
+            {simple('nine-terminals', 'Abort: nine terminals', 'quiet')}
+            {simple('pass', 'Pass', 'quiet')}
+          </>
+        )}
+      </div>
+    </>
+  );
+
+  function prompt(): string {
+    if (choosing) return `${choosing}: choose the exact tiles`;
+    if (riichi) return `${riichi === 'open' ? 'Open Riichi' : 'Riichi'}: ${selected ? 'click again to declare' : 'choose a discard'}`;
+    if (selected) return 'Click again to discard';
+    return discarding ? 'Your turn' : 'Your choice';
+  }
+}
+
+/** Free seconds and the reserve, as the server counts them. It decides; this only shows. */
+function Clock({ clock, offset }: { clock: ClockView; offset: number }) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => tick((n) => n + 1), 200);
+    return () => clearInterval(timer);
+  }, []);
+  const now = Date.now() + offset;
+  const seconds = (until: number, most: number) => Math.ceil(Math.min(most, Math.max(0, until - now)) / 1000);
+  const free = seconds(clock.freeUntil, FREE_MS);
+  const reserve = seconds(clock.deadline, clock.reserve);
+  return (
+    <p className={`clock${free + reserve <= 5 ? ' low' : ''}`} role="timer" aria-label="Time left" data-deadline={clock.deadline}>
+      <strong>{free}</strong> + {reserve}
+    </p>
+  );
+}
