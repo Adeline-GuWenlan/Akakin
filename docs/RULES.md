@@ -29,7 +29,7 @@ The two disagree in three places. The common rules that Wikipedia describes appl
 Constants and provisional rules are in `src/engine/scoring/config.ts`. Interpretations are in
 [ASSUMPTIONS.md](ASSUMPTIONS.md).
 
-## Implemented so far
+## What is implemented
 
 | Rule | Source |
 | --- | --- |
@@ -68,6 +68,10 @@ Constants and provisional rules are in `src/engine/scoring/config.ts`. Interpret
 - `tests/engine/scoring/` holds hands with balances worked out by hand, each with its working in a comment.
 - `tests/support/reference.ts` is a second calculator with a different method. It reads payments from the published
   table. Every test run compares both on 60,000 random hands.
+- `tests/engine/random/settlements.test.ts` settles every win of 200 random matches again. It takes the winds, ippatsu, the
+  last tile and the riichi of the discarder from the public course of the match, and adds honba and riichi bets itself.
+- `tests/engine/random/offers.test.ts` finds all waits by brute force and tracks furiten from public events. Ron, Riichi and
+  Open Riichi must be offered exactly when these say so.
 - On 2026-12-27, 50,000 random hands without special tiles were also compared with the Python package `mahjong` 2.3.0
   (open All Simples on, no red dora, no double yakuman, no rounding up to a mangan). All payments that it can judge were
   equal. It knows neither Seven Pairs with four equal tiles nor liability, so 3,368 such hands were left out.

@@ -23,3 +23,17 @@ Color is never the only sign:
 | Prismatic 5p | None | **Striped** edge and five coins of different colors |
 
 Every tile also has its name as a tooltip and for screen readers, for example "Gold 5 pin".
+
+## Software
+
+`npm install` fetches these packages from the npm registry. They are not copied into the repository.
+
+| Used for | Packages | Licence |
+| --- | --- | --- |
+| The game itself | `react`, `react-dom`, `ws`, `zod` | MIT |
+| Building it | `vite`, `@vitejs/plugin-react`; Vite brings `lightningcss` | MIT; `lightningcss` is MPL-2.0 |
+| Tests and type check | `vitest`, the `@types` packages; `typescript`, `@playwright/test` | MIT; Apache-2.0 |
+
+React is part of the page that `npm run build` makes, so its MIT notice has to go with that page if you pass it on.
+
+This project itself has no licence yet. Until its owner adds one, others may not reuse the code or the drawn tiles.

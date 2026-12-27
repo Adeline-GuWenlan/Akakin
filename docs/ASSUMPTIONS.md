@@ -2,6 +2,30 @@
 
 Each entry names the source line, the choice, the reason, and the test that fixes it.
 
+## Decisions for you
+
+These choices change results or habits at the table, and no source settles them. The game works as in "Now". Keys are in
+`src/engine/scoring/config.ts`. After a change, the tests named in the entry fail until their expected values are changed too.
+
+| Question | Now | If you want it differently | Entry |
+| --- | --- | --- | --- |
+| Which rulebook decides standard Riichi? `riichi.wiki` refuses automated requests, so nobody compared the game with it. | Wikipedia for payments, EMA 2025 for play | Read the entries below against the wiki, or tell the next developer what it says | [RULES.md](RULES.md) |
+| Is Shiro Pocchi wild without a riichi? | Yes, in every closed tenpai hand | `shiroPocchiNeedsRiichi: true` | E5 |
+| Do Shiro Pocchi and the Aka Chun pay anything in an open hand? The ruleset says "regardless" about the first, but lists it under tiles for closed hands. | No | Needs a code change in `score.ts` | P12 |
+| Do several yakuman in one hand add up? | Yes, in points and chips | `yakumanStack: false` | P6 |
+| Does a yakuman also pay the chips for red tiles, ippatsu and ura dora? | Yes | Needs a code change in `score.ts` | P5 |
+| Are 4 han 30 fu and 3 han 60 fu a mangan? | No: 7,700, or 11,600 for the dealer | `kiriageMangan: true` | P7 |
+| Fu for a pair that is both seat and round wind? | 4 | `fu.doubleWindPair: 2` | P7 |
+| Does the player who feeds the last dragon or wind set pay for the yakuman, chips included? | Yes | `liability: false` | P15 |
+| Is an Open Riichi in the first go-around worth 1 han more? | Yes, 3 han | `doubleRiichiExtraHan: 0` (also for Riichi) | P3 |
+| Does one All Stars hand get only its highest tier? (provisional in the task) | Yes | `allStars.highestTierOnly: false` | P1 |
+| Who pays Maneman, and may a player go on from 6 to 12 matches? | The copied player alone. The player chooses. | Needs a code change in `match.ts` | E9 to E11 |
+| Does the match go on if nobody has 30,000 after the South-North round? | No | Needs a code change in `match.ts` | E2 |
+| May the leading dealer end the match by winning the last hand? | Yes, if alone in first with 30,000 | `leadingDealerEndsMatch: false` | E3 |
+| How long does a result stay if somebody does not continue? | 30 seconds | `RESULT_MS` in `src/shared/protocol.ts` | C3 |
+| Should the drawn tile be discarded automatically after a riichi? | No, the player clicks it | Needs a change in `Hand.tsx` | T5 |
+| Under which licence is this project published? | None is chosen, so all rights are reserved | Add a `LICENSE` file | [ASSETS.md](ASSETS.md) |
+
 ## Room
 
 | # | Source | Choice | Why | Fixed by |
@@ -22,7 +46,7 @@ Config keys are in `src/engine/scoring/config.ts`. Tests are in `tests/engine/` 
 | E1 | "Tonshaba (East-West round, South-North Round)" | A hanchan has two rounds of four dealers. East and West are both round winds in the first, South and North in the second. | This is what the local rule of that name means. It also explains why the rounds have double names. | `roundWinds`; `endings.test.ts`: "the first round is East-West" |
 | E2 | "Hanchan, 25k start, busting on" | The match ends after the South-North round even if nobody has 30,000. A score below zero ends it at once; exactly zero does not. | All four winds have been used, and the source names no extra round. | `endings.test.ts`: "the match" |
 | E3 | Not covered | In the last hand, a dealer who wins or is tenpai plays on, unless they are alone in first with 30,000 or more. Then the match ends. | Playing on could only hurt that dealer. The common online clients do the same. | `leadingDealerEndsMatch`; "in the last hand a winning dealer" |
-| E4 | "Uma 30/10 with 5k Oka" | First place gets the oka of 20,000 and any riichi bets left on the table. Tied players share the bonuses of their places. | The EMA rulebook shares ties (3.7.1). It does not say who gets leftover bets. | "the final conversion" |
+| E4 | "25k start, busting on, 30/10 with 5k Oka" | First place gets the oka of 20,000 and any riichi bets left on the table. Tied players share the bonuses of their places. | The EMA rulebook shares ties (3.7.1). It does not say who gets leftover bets. | "the final conversion" |
 | E5 | "1 Shiro Pocchi (Aka) - is a chip + dora regardless if used as a haku or as a wild" and "The Golden Hatsu acts as a shiro pocchi if your hand is open. Drawing it while tenpai with an open hand lets you treat it as a wild" | Shiro Pocchi is wild when a **closed** tenpai hand draws it, with or without riichi. The Golden Hatsu is wild when an open tenpai hand draws it. Both are wild only as the winning tile of a Tsumo, and never when kept. | The second sentence describes the first tile's behaviour and asks for no riichi. Elsewhere, Shiro Pocchi often needs riichi. | `shiroPocchiNeedsRiichi`; `shape.test.ts`: "the winning tile" |
 | E6 | "can be wild for any 5 in any suit, but not when melded [...] Counts as a Chun when discarded" | A concealed Aka Chun can be a five at any time, in open hands too, so it widens waits and furiten. In calls, kans and rivers it is a Chun. A Ron on it wins only as a Chun. | Literal reading. | `shape.test.ts`, `riichi.test.ts`: "Aka Chun" |
 | E7 | Not covered | A wild tile cannot be the fifth copy of a kind, and a wait needs a copy that the hand does not hold already. | EMA 3.3.8: "A complete hand cannot contain five of the same tile". | `shape.test.ts`: "a fifth copy is never a wait" |

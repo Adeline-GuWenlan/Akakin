@@ -57,7 +57,8 @@ The table is made for windows of 1280×720 and larger. It scales to fit any wind
 | --- | --- |
 | `npm start` | Build if needed, then serve the UI and the WebSocket |
 | `npm run verify` | Type check, unit and integration tests, and the production build, all at once |
-| `npm run e2e` | Build, then run the browser tests (run `npx playwright install chromium` once first) |
+| `npm run e2e` | Build, then run the browser tests in a few minutes (run `npx playwright install chromium` once first) |
+| `npm run e2e -- hanchan` | Only the release check: four windows click through a full hanchan and start a rematch |
 | `npm test` | Unit and integration tests only |
 
 ```
@@ -91,5 +92,14 @@ Tests that need a certain deal start the server in their own process and pass it
 `src/server/room.ts`). `npm start` passes nothing, so its deals are always random. No message, address or environment
 variable can change that.
 
-Sources for the rules are in [docs/RULES.md](docs/RULES.md). Choices made where the rules are silent are in
-[docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md).
+The release check (`tests/e2e/hanchan.spec.ts`) plays one seeded hanchan, compares all four windows with a copy of the engine
+after every click, and checks every settlement screen. On the way it refreshes windows and sends wrong messages. At the end
+it looks through everything the server sent to each window: only what that seat may see, field by field and tile by tile.
+
+## Rules and licences
+
+- [docs/RULES.md](docs/RULES.md): the sources with their revisions, and what is implemented.
+- [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md): choices made where the rules are silent. **It starts with the decisions that are
+  still yours.**
+- [docs/ASSETS.md](docs/ASSETS.md): where the tile images come from, and the licences of images and packages. This project
+  has no licence of its own yet.
