@@ -124,7 +124,7 @@ function TableCentre({ room }: { room: RoomView }) {
   return (
     <>
       <h2>The match has started</h2>
-      <p className="placeholder">Placeholder table: the game itself is not built yet.</p>
+      <p className="placeholder">Placeholder table: the server is playing the match, but the table is not drawn yet.</p>
       <p>You are {STARTING_WINDS[room.table.you]}. {STARTING_WINDS[room.table.dealer]} deals first.</p>
     </>
   );

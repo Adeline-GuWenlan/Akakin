@@ -2,8 +2,8 @@
 
 A four-player Akakin Mahjong client for one laptop. One local server, four ordinary browser windows.
 
-**Status:** the room works: create, join, choose seats, get ready, start, refresh and reconnect. Starting a match leads to
-a marked placeholder table. The rules engine, scoring and the real table come next.
+**Status:** the room and the rules engine work. The server plays complete matches with every call, riichi, draw and the
+clock. Scoring knows only a few yaku so far, and the browser still shows a marked placeholder instead of the table.
 
 ## Set up and start
 
@@ -44,10 +44,12 @@ Good to know:
 
 ```
 src/shared/   seats, message types (protocol.ts), runtime validation (schema.ts, server only)
-src/engine/   pure game rules: no sockets, timers or randomness (a placeholder for now)
-src/server/   room.ts: room rules without sockets; hub.ts: connections and seat control; http.ts; main.ts
+src/engine/   pure game rules: no sockets or timers, and all randomness comes from a seed
+              match.ts (state + action -> state), legal.ts, shape.ts, view.ts, scoring/, connector.ts
+src/server/   room.ts: room rules without sockets; table.ts and clock.ts: a match and its 20+5 clock
+              hub.ts: connections, seat control and timers; http.ts; main.ts
 src/client/   session.ts: this window's connection; the rest is React
-tests/        unit, integration (real sockets), e2e (four pages of one browser context)
+tests/        engine, unit, integration (real sockets), e2e (four pages of one browser context)
 ```
 
 How seats and messages work:
@@ -59,7 +61,12 @@ How seats and messages work:
 - Every action carries the seat, the room's `epoch` (it rises when the phase changes) and a `seq` that rises by one. The
   server refuses wrong seats, old epochs, repeats and gaps. The count belongs to the credential, so a replay fails after a
   reconnect too.
-- Each outgoing room view is built for one recipient by `Room.view`.
+- Each outgoing room view is built for one recipient by `Room.view`, and is sent only when it changed for that recipient.
+- During a match, a view lists the legal actions of its own seat. A window answers with `play`, the number of the decision
+  and one of these actions. An answer to a closed decision is refused, so a late or repeated click changes nothing.
+- The server's clock plays for a seat when its time is up, whether or not any window is awake.
+
+A future AI would use the contract in [docs/AI_CONNECTOR.md](docs/AI_CONNECTOR.md). It is not connected.
 
 Sources for the rules are in [docs/RULES.md](docs/RULES.md). Choices made where the rules are silent are in
 [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md).
