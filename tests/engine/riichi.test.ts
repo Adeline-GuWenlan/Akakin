@@ -159,8 +159,8 @@ describe('furiten', () => {
   });
 
   test('a win missed for want of a yaku counts as well', () => {
-    // 123m 789m 234p 56s 88s has no yaku without riichi.
-    const g = Game.deal({ hands: hands('123789m234p56s88s'), draws: '4z 9p' }).discard(0, '4z').discard(1, '4s', true);
+    // 123m 789m 234p 35s 88s has no yaku without riichi. A two-sided wait would be Pinfu.
+    const g = Game.deal({ hands: hands('123789m234p35s88s'), draws: '4z 9p' }).discard(0, '4z').discard(1, '4s', true);
     expect(g.options(0)).toEqual([]);
     expect(g.state.seats[0]!.missedWin).toBe(true);
   });

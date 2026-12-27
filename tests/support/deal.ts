@@ -7,7 +7,7 @@ import { DEAD_WALL, FIRST_DRAW, HAND_SIZE, shuffledWall } from '../../src/engine
 import type { Seat } from '../../src/shared/seats';
 
 /** `5pr` stays exact. `5p` is any ordinary copy, taken in order as the deal is built. */
-const tokens = (text: string): string[] =>
+export const tokens = (text: string): string[] =>
   [...text.matchAll(/([1-9]+)([mpsz])([rgxabcd]?)/g)].flatMap(([, ranks, suit, copy]) =>
     [...ranks!].map((rank) => rank + suit + copy),
   );
