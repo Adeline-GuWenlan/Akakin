@@ -27,7 +27,7 @@ export function playMatch(seed: number, choose: Style, visit: (state: MatchState
   return state;
 }
 
-/** `reached` lists events that must occur somewhere, because matches that never get to them would prove little. */
+/** `reached` lists common events. Matches that never get to them would prove little. Rare events have their own tests. */
 export function survey(choose: Style, seeds: { from: number; matches: number }, reached: string[]): void {
   const seen = new Set<string>();
   for (let seed = seeds.from; seed < seeds.from + seeds.matches; seed++) {
@@ -40,7 +40,6 @@ export function survey(choose: Style, seeds: { from: number; matches: number }, 
         // Views take longer to check, so all four are checked in every eighth state and at each result.
         if (visits++ % 8 === 0 || state.step.type === 'result') for (const seat of SEATS) checkView(state, seat);
         for (const event of state.events.list) seen.add(event.type === 'end' ? event.reason : event.type);
-        if (state.result && state.result.wins.length > 1) seen.add('several winners');
       });
       expect(final.final!.standings.reduce((sum, s) => sum + s.total, 0)).toBe(0);
       expect(final.result!.last).toBe(true);
