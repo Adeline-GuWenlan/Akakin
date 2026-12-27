@@ -1,0 +1,180 @@
+/**
+ * This window's connection to the server, as an external store for React.
+ *
+ * The seat credential lives in `sessionStorage`, which belongs to one tab. Local storage and cookies are shared between
+ * windows and are never used. A duplicated tab starts with a copy of the credential; the server then refuses it while
+ * the first window is alive, and this window shows the `in_use` state.
+ */
+import {
+  CLOSE_SUPERSEDED,
+  WS_PATH,
+  type ClientMessage,
+  type RoomView,
+  type SeatedMessage,
+  type ServerMessage,
+} from '../shared/protocol';
+import type { Seat } from '../shared/seats';
+
+/** `in_use`: another window controls our seat. `superseded`: another window took it from us. */
+export type Control = 'visitor' | 'seated' | 'in_use' | 'superseded';
+
+export interface SessionState {
+  roomId: string | null;
+  room: RoomView | null;
+  control: Control;
+  online: boolean;
+  missing: boolean;
+  notice: string | null;
+}
+
+interface StoredSeat {
+  seat: Seat;
+  credential: string;
+}
+
+type Without<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+export type SeatAction = Without<SeatedMessage, 'v' | 'seat' | 'epoch' | 'seq'>;
+type Opening = Extract<ClientMessage, { type: 'create_room' | 'claim_seat' | 'resume_seat' | 'watch_room' }>;
+
+const storageKey = (roomId: string) => `akakin:seat:${roomId}`;
+
+export class Session {
+  private state: SessionState;
+  private readonly listeners = new Set<() => void>();
+  private socket: WebSocket | null = null;
+  private nextSeq = 1;
+  private retryDelay = 250;
+
+  constructor() {
+    const roomId = /^\/r\/([a-z0-9]+)$/.exec(location.pathname)?.[1] ?? null;
+    this.state = { roomId, room: null, control: 'visitor', online: false, missing: false, notice: null };
+    // Back and forward between the start page and a room: a fresh load is the simplest correct answer.
+    addEventListener('popstate', () => location.reload());
+    if (roomId) this.connect();
+  }
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+  readonly snapshot = (): SessionState => this.state;
+
+  createRoom(name: string, seat: Seat): void {
+    this.connect({ v: 1, type: 'create_room', name, seat });
+  }
+
+  claimSeat(seat: Seat, name: string): void {
+    if (this.state.roomId) this.transmit({ v: 1, type: 'claim_seat', roomId: this.state.roomId, seat, name });
+  }
+
+  /** Move the seat into this window. Only ever called from an explicit click. */
+  takeOver(): void {
+    const { roomId } = this.state;
+    const stored = roomId && this.load(roomId);
+    if (!roomId || !stored) return;
+    const message = { v: 1, type: 'resume_seat', roomId, ...stored, takeover: true } as const;
+    if (this.state.online) this.transmit(message);
+    else this.connect(message);
+  }
+
+  /** Give up this window's copy of the credential and pick another seat. */
+  joinAsNewPlayer(): void {
+    const { roomId } = this.state;
+    if (!roomId) return;
+    sessionStorage.removeItem(storageKey(roomId));
+    this.update({ control: 'visitor', notice: null });
+    if (!this.state.online) this.connect();
+  }
+
+  act(action: SeatAction): void {
+    const { room, control, online } = this.state;
+    if (!online || control !== 'seated' || !room || room.you === null) return;
+    this.transmit({ v: 1, seat: room.you, epoch: room.epoch, seq: this.nextSeq, ...action });
+    this.nextSeq += 1;
+  }
+
+  private connect(opening?: Opening): void {
+    const url = new URL(WS_PATH, location.href);
+    url.protocol = 'ws:';
+    const socket = new WebSocket(url);
+    this.socket = socket;
+    socket.onopen = () => {
+      this.retryDelay = 250;
+      this.update({ online: true });
+      const first = opening ?? this.returning();
+      if (first) this.transmit(first);
+    };
+    socket.onmessage = (event) => this.receive(JSON.parse(event.data as string) as ServerMessage);
+    socket.onclose = (event) => {
+      if (this.socket !== socket) return;
+      this.socket = null;
+      this.update({ online: false });
+      if (event.code === CLOSE_SUPERSEDED || this.state.missing) return;
+      // Reconnecting never repeats a player's action. It only asks for the seat, or for the room.
+      if (!this.state.roomId) return this.update({ notice: 'The server cannot be reached. Is it running?' });
+      setTimeout(() => this.connect(), this.retryDelay);
+      this.retryDelay = Math.min(this.retryDelay * 2, 3000);
+    };
+  }
+
+  private returning(): Opening | null {
+    const { roomId, control } = this.state;
+    if (!roomId) return null;
+    const stored = this.load(roomId);
+    // A window that was told the seat is in use only watches, until the player asks for the seat.
+    if (!stored || control === 'in_use') return { v: 1, type: 'watch_room', roomId };
+    return { v: 1, type: 'resume_seat', roomId, ...stored, takeover: false };
+  }
+
+  private receive(message: ServerMessage): void {
+    switch (message.type) {
+      case 'room':
+        return this.update({ room: message.room });
+      case 'seated': {
+        const { roomId, seat, credential } = message;
+        sessionStorage.setItem(storageKey(roomId), JSON.stringify({ seat, credential } satisfies StoredSeat));
+        this.nextSeq = message.nextSeq;
+        if (location.pathname !== `/r/${roomId}`) history.pushState(null, '', `/r/${roomId}`);
+        return this.update({ roomId, control: 'seated', notice: null });
+      }
+      case 'unseated':
+        this.forget();
+        return this.update({ control: 'visitor', notice: message.reason === 'freed' ? 'Your seat was freed.' : null });
+      case 'superseded':
+        return this.update({ control: 'superseded', notice: null });
+      case 'rejected':
+        if (message.nextSeq !== undefined) this.nextSeq = message.nextSeq;
+        if (message.code === 'seat_in_use') return this.update({ control: 'in_use', notice: null });
+        if (message.code === 'no_such_room') {
+          this.forget();
+          return this.update({ missing: true });
+        }
+        if (message.code === 'bad_credential') {
+          this.forget();
+          this.update({ control: 'visitor' });
+        }
+        return this.update({ notice: message.message });
+    }
+  }
+
+  private load(roomId: string): StoredSeat | null {
+    try {
+      return JSON.parse(sessionStorage.getItem(storageKey(roomId)) ?? 'null') as StoredSeat | null;
+    } catch {
+      return null;
+    }
+  }
+
+  private forget(): void {
+    if (this.state.roomId) sessionStorage.removeItem(storageKey(this.state.roomId));
+  }
+
+  private transmit(message: ClientMessage): void {
+    if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(message));
+  }
+
+  private update(change: Partial<SessionState>): void {
+    this.state = { ...this.state, ...change };
+    for (const listener of this.listeners) listener();
+  }
+}

@@ -1,0 +1,311 @@
+/** Connects sockets to rooms: which connection controls which seat, and who is told about each change. */
+import { randomInt } from 'node:crypto';
+import type { WebSocket } from 'ws';
+import {
+  CLOSE_SUPERSEDED,
+  PROTOCOL_VERSION,
+  type ClientMessage,
+  type RejectCode,
+  type ServerMessage,
+} from '../shared/protocol';
+import { clientMessageSchema } from '../shared/schema';
+import { SEATS, type Seat } from '../shared/seats';
+import { Rejection, Room } from './room';
+
+export interface HubOptions {
+  /** How long the window that controls a seat has to answer a ping before another window may have the seat. */
+  probeTimeoutMs?: number;
+  /** How often idle connections are checked. */
+  heartbeatMs?: number;
+  maxRooms?: number;
+}
+
+interface Connection {
+  socket: WebSocket;
+  entry: RoomEntry | null;
+  seat: Seat | null;
+  alive: boolean;
+}
+
+interface RoomEntry {
+  room: Room;
+  connections: Set<Connection>;
+  /** At most one controlling connection per seat. This array is the single source of truth for control. */
+  controllers: (Connection | null)[];
+}
+
+const ROOM_ID_ALPHABET = 'abcdefghijkmnpqrstuvwxyz23456789';
+
+export class Hub {
+  private readonly rooms = new Map<string, RoomEntry>();
+  private readonly connections = new Set<Connection>();
+  private readonly heartbeat: NodeJS.Timeout;
+  private readonly probeTimeoutMs: number;
+  private readonly maxRooms: number;
+
+  constructor(options: HubOptions = {}) {
+    this.probeTimeoutMs = options.probeTimeoutMs ?? 1500;
+    this.maxRooms = options.maxRooms ?? 200;
+    this.heartbeat = setInterval(() => this.checkConnections(), options.heartbeatMs ?? 10_000);
+    this.heartbeat.unref();
+  }
+
+  close(): void {
+    clearInterval(this.heartbeat);
+    for (const c of this.connections) c.socket.terminate();
+  }
+
+  accept(socket: WebSocket): void {
+    const connection: Connection = { socket, entry: null, seat: null, alive: true };
+    this.connections.add(connection);
+    socket.on('message', (data, isBinary) => this.receive(connection, isBinary ? null : data.toString()));
+    socket.on('pong', () => (connection.alive = true));
+    socket.on('error', () => socket.terminate());
+    socket.on('close', () => this.drop(connection));
+  }
+
+  private receive(connection: Connection, text: string | null): void {
+    try {
+      this.handle(connection, parse(text));
+    } catch (error) {
+      if (error instanceof Rejection) this.reject(connection, error.code, error.message);
+      else this.fail(connection, error);
+    }
+  }
+
+  private handle(connection: Connection, message: ClientMessage): void {
+    switch (message.type) {
+      case 'create_room': {
+        requireUnseated(connection);
+        const entry = this.createRoom();
+        this.claim(connection, entry, message.seat, message.name);
+        return;
+      }
+      case 'watch_room': {
+        requireUnseated(connection);
+        const entry = this.find(message.roomId);
+        this.enter(connection, entry);
+        this.sendRoom(connection);
+        return;
+      }
+      case 'claim_seat':
+        requireUnseated(connection);
+        this.claim(connection, this.find(message.roomId), message.seat, message.name);
+        return;
+      case 'resume_seat': {
+        requireUnseated(connection);
+        const entry = this.find(message.roomId);
+        this.enter(connection, entry);
+        this.resume(connection, entry, message.seat, message.credential, message.takeover).catch((error: unknown) =>
+          this.fail(connection, error),
+        );
+        return;
+      }
+      default: {
+        const { entry, seat } = connection;
+        if (!entry || seat === null) throw new Rejection('not_seated', 'This window has no seat.');
+        const effect = entry.room.apply(seat, message);
+        if (effect) this.unseat(entry, effect.unseat, effect.reason);
+        this.broadcast(entry);
+      }
+    }
+  }
+
+  private claim(connection: Connection, entry: RoomEntry, seat: Seat, name: string): void {
+    const credential = entry.room.claim(seat, name);
+    this.enter(connection, entry);
+    this.control(connection, entry, seat, credential);
+  }
+
+  /**
+   * Give a returning window its seat, unless another live window controls it. A duplicated tab carries a copy of the
+   * credential, so holding the credential is not enough. The current controller is pinged: a browser answers even for a
+   * background tab, while a window that was closed, refreshed or lost its network does not.
+   */
+  private async resume(
+    connection: Connection,
+    entry: RoomEntry,
+    seat: Seat,
+    credential: string,
+    takeover: boolean,
+  ): Promise<void> {
+    for (;;) {
+      if (!this.connections.has(connection) || connection.entry !== entry || connection.seat !== null) return;
+      if (!entry.room.holdsCredential(seat, credential)) {
+        this.reject(connection, 'bad_credential', 'This seat is no longer yours.');
+        this.sendRoom(connection);
+        return;
+      }
+      const holder = entry.controllers[seat];
+      if (!holder) break;
+      if (takeover) {
+        this.supersede(holder);
+        break;
+      }
+      if (await this.answersPing(holder)) {
+        // The holder may have given up the seat while it was being checked.
+        if (entry.controllers[seat] !== holder) continue;
+        this.reject(connection, 'seat_in_use', 'Another window controls this seat.');
+        this.sendRoom(connection);
+        return;
+      }
+      if (entry.controllers[seat] === holder) {
+        this.drop(holder);
+        holder.socket.terminate();
+      }
+    }
+    this.control(connection, entry, seat, credential);
+  }
+
+  /** Bind the seat to this connection. Callers have made sure that nobody else controls it. */
+  private control(connection: Connection, entry: RoomEntry, seat: Seat, credential: string): void {
+    connection.seat = seat;
+    entry.controllers[seat] = connection;
+    entry.room.setConnected(seat, true);
+    this.send(connection, {
+      v: PROTOCOL_VERSION,
+      type: 'seated',
+      roomId: entry.room.id,
+      seat,
+      credential,
+      nextSeq: entry.room.nextSeq(seat),
+    });
+    this.broadcast(entry);
+  }
+
+  private supersede(holder: Connection): void {
+    this.send(holder, { v: PROTOCOL_VERSION, type: 'superseded' });
+    this.drop(holder);
+    holder.socket.close(CLOSE_SUPERSEDED, 'seat moved to another window');
+  }
+
+  private unseat(entry: RoomEntry, seat: Seat, reason: 'left' | 'freed'): void {
+    const controller = entry.controllers[seat];
+    entry.controllers[seat] = null;
+    if (!controller) return;
+    controller.seat = null;
+    this.send(controller, { v: PROTOCOL_VERSION, type: 'unseated', reason });
+  }
+
+  /** Forget a connection. Safe to call twice: the socket's own close event may follow. */
+  private drop(connection: Connection): void {
+    this.connections.delete(connection);
+    const { entry, seat } = connection;
+    connection.entry = null;
+    connection.seat = null;
+    if (!entry) return;
+    entry.connections.delete(connection);
+    if (seat !== null && entry.controllers[seat] === connection) {
+      entry.controllers[seat] = null;
+      entry.room.setConnected(seat, false);
+      this.broadcast(entry);
+    }
+  }
+
+  private enter(connection: Connection, entry: RoomEntry): void {
+    connection.entry?.connections.delete(connection);
+    connection.entry = entry;
+    entry.connections.add(connection);
+  }
+
+  private find(roomId: string): RoomEntry {
+    const entry = this.rooms.get(roomId);
+    if (!entry) throw new Rejection('no_such_room', 'This room does not exist. Rooms end when the server stops.');
+    return entry;
+  }
+
+  private createRoom(): RoomEntry {
+    if (this.rooms.size >= this.maxRooms) {
+      const abandoned = [...this.rooms.values()].find((e) => e.connections.size === 0);
+      if (!abandoned) throw new Rejection('room_limit', 'Too many rooms are open on this server.');
+      this.rooms.delete(abandoned.room.id);
+    }
+    const id = Array.from({ length: 12 }, () => ROOM_ID_ALPHABET[randomInt(ROOM_ID_ALPHABET.length)]).join('');
+    const entry: RoomEntry = { room: new Room(id), connections: new Set(), controllers: SEATS.map(() => null) };
+    this.rooms.set(id, entry);
+    return entry;
+  }
+
+  private answersPing(connection: Connection): Promise<boolean> {
+    const { socket } = connection;
+    if (socket.readyState !== socket.OPEN) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      const finish = (answered: boolean) => {
+        clearTimeout(timer);
+        socket.off('pong', onPong);
+        socket.off('close', onClose);
+        resolve(answered);
+      };
+      const onPong = () => finish(true);
+      const onClose = () => finish(false);
+      const timer = setTimeout(onClose, this.probeTimeoutMs);
+      socket.on('pong', onPong);
+      socket.on('close', onClose);
+      socket.ping();
+    });
+  }
+
+  private checkConnections(): void {
+    for (const connection of this.connections) {
+      if (!connection.alive) {
+        connection.socket.terminate();
+        continue;
+      }
+      connection.alive = false;
+      connection.socket.ping();
+    }
+  }
+
+  private broadcast(entry: RoomEntry): void {
+    for (const connection of entry.connections) this.sendRoom(connection);
+  }
+
+  private sendRoom(connection: Connection): void {
+    if (!connection.entry) return;
+    this.send(connection, {
+      v: PROTOCOL_VERSION,
+      type: 'room',
+      room: connection.entry.room.view(connection.seat),
+    });
+  }
+
+  private reject(connection: Connection, code: RejectCode, message: string): void {
+    const { entry, seat } = connection;
+    this.send(connection, {
+      v: PROTOCOL_VERSION,
+      type: 'rejected',
+      code,
+      message,
+      ...(entry && seat !== null ? { nextSeq: entry.room.nextSeq(seat) } : {}),
+    });
+  }
+
+  /** A bug, not a player's mistake: log it and drop this window, which reconnects, but keep the server running. */
+  private fail(connection: Connection, error: unknown): void {
+    console.error('Unexpected error while handling a message:', error);
+    connection.socket.close(1011, 'internal error');
+  }
+
+  private send(connection: Connection, message: ServerMessage): void {
+    if (connection.socket.readyState === connection.socket.OPEN) connection.socket.send(JSON.stringify(message));
+  }
+}
+
+function requireUnseated(connection: Connection): void {
+  if (connection.seat !== null) throw new Rejection('already_seated', 'This window already has a seat.');
+}
+
+function parse(text: string | null): ClientMessage {
+  let json: unknown;
+  try {
+    json = JSON.parse(text ?? '');
+  } catch {
+    throw new Rejection('bad_message', 'The message is not valid JSON.');
+  }
+  if (typeof json === 'object' && json !== null && 'v' in json && json.v !== PROTOCOL_VERSION) {
+    throw new Rejection('bad_version', 'This page is out of date. Refresh it.');
+  }
+  const result = clientMessageSchema.safeParse(json);
+  if (!result.success) throw new Rejection('bad_message', 'The message does not match the protocol.');
+  return result.data;
+}

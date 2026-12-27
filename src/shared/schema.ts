@@ -1,0 +1,41 @@
+/** Runtime validation of client messages. Imported by the server only, so the browser bundle stays free of zod. */
+import { z } from 'zod';
+import { NAME_MAX, PROTOCOL_VERSION } from './protocol';
+
+const v = z.literal(PROTOCOL_VERSION);
+const seat = z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]);
+const roomId = z.string().regex(/^[a-z0-9]{12}$/);
+const name = z
+  .string()
+  .trim()
+  .min(1)
+  .max(NAME_MAX)
+  // No control, bidi-override or zero-width characters: names are shown to the other players.
+  .regex(/^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]*$/u);
+
+/**
+ * Every message sent by a seated window carries this header.
+ * - `seat` must be the seat this connection controls.
+ * - `epoch` counts phase changes, so a message meant for an earlier phase is stale.
+ * - `seq` increases by exactly one per message for the life of a credential, so a replay is never applied twice.
+ */
+const seated = { v, seat, epoch: z.int().nonnegative(), seq: z.int().positive() };
+
+export const clientMessageSchema = z.discriminatedUnion('type', [
+  z.strictObject({ v, type: z.literal('create_room'), name, seat }),
+  z.strictObject({ v, type: z.literal('watch_room'), roomId }),
+  z.strictObject({ v, type: z.literal('claim_seat'), roomId, seat, name }),
+  z.strictObject({
+    v,
+    type: z.literal('resume_seat'),
+    roomId,
+    seat,
+    credential: z.string().min(1).max(128),
+    /** Set only by an explicit click: move the seat here from the window that controls it now. */
+    takeover: z.boolean(),
+  }),
+  z.strictObject({ ...seated, type: z.literal('set_ready'), ready: z.boolean() }),
+  z.strictObject({ ...seated, type: z.literal('leave_seat') }),
+  z.strictObject({ ...seated, type: z.literal('free_seat'), target: seat }),
+  z.strictObject({ ...seated, type: z.literal('start_match') }),
+]);
