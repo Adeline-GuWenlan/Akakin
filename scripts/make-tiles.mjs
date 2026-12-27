@@ -3,8 +3,8 @@
 //   git clone https://github.com/FluffyStuff/riichi-mahjong-tiles.git
 //   node scripts/make-tiles.mjs riichi-mahjong-tiles/Regular
 //
-// The faces are cut down to plain shapes. The 17 special tiles get their own colors, ground and corner mark, so that each
-// can be told apart by shape as well as by color.
+// The faces are cut down to plain shapes. Red and gold tiles have the ordinary ground, and only their pattern is red or gold.
+// A red dot marks the two red tiles that can be wild.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -59,26 +59,39 @@ const file = (name, content) =>
     `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 300 400">${content}</svg>\n`,
   );
 
+/** The ordinary ground and the ordinary size. Special tiles differ in the color of their pattern only. */
+const GROUND = '<path fill="#fbf6e7" d="M0 0H300V400H0Z"/>';
+const placed = (drawing) => `<g transform="translate(17 24) scale(.88)">${drawing}</g>`;
+const plain = (drawing) => GROUND + placed(drawing);
+
 /** Every color becomes one ink. White stays, because it draws the lines inside coins and bamboo. */
 const inked = (drawing, ink) => drawing.replace(/#(?!ffffff)[0-9a-f]{6}/g, ink);
-/** Special faces are a little smaller, which leaves the corner for the mark. */
-const lowered = (drawing) => `<g transform="translate(16 66) scale(.82)">${drawing}</g>`;
 
-const STAR = 'M0-34 9-11 33-11 14 4 21 28 0 14-21 28-14 4-33-11-9-11Z';
-const corner = (fill, mark) =>
-  `<path fill="${fill}" d="M140 0H300V160Z"/><g transform="translate(247 53)">${mark}</g>`;
+const RED = '#e30613';
+const red = (drawing) => plain(inked(drawing, RED));
+/** The sign of the two red tiles that can be wild, which their color alone would not tell apart. */
+const dot = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${RED}"/>`;
 
-const red = (drawing) =>
-  '<path fill="#ffe1d9" d="M0 0H300V400H0Z"/>' +
-  lowered(inked(drawing, '#cf1020')) +
-  corner('#cf1020', '<path fill="#fff" d="M0-36 28 0 0 36-28 0Z"/>');
-
+/**
+ * Polished gold: one sheet of metal with bands of light, cut out by the drawing. The drawing is a mask, so the bands run
+ * across the whole face and not across each shape. A thin dark edge keeps the bright metal readable on the light ground.
+ */
+const BANDS = [
+  [0, '#ffc400'], [0.17, '#ffd21f'], [0.25, '#fff6b0'], [0.32, '#ffd21f'], [0.45, '#f7ae00'], [0.58, '#ffd21f'],
+  [0.67, '#fff6b0'], [0.74, '#ffd21f'], [1, '#f2a100'],
+];
 const gold = (drawing) =>
-  '<defs><linearGradient id="gold" x2="1" y2="1"><stop stop-color="#fff0a8"/><stop offset=".5" stop-color="#f0c040"/>' +
-  '<stop offset="1" stop-color="#d99b1c"/></linearGradient></defs>' +
-  '<path fill="url(#gold)" d="M0 0H300V400H0Z"/><path fill="none" stroke="#7a4d00" stroke-width="12" d="M14 14H286V386H14Z"/>' +
-  lowered(inked(drawing, '#4d2f00').replaceAll('#ffffff', '#ffe795')) +
-  corner('#4d2f00', `<path fill="#ffe27a" transform="scale(1.15)" d="${STAR}"/>`);
+  '<defs><linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="20" y1="20" x2="280" y2="380">' +
+  BANDS.map(([offset, color]) => `<stop offset="${offset}" stop-color="${color}"/>`).join('') +
+  '</linearGradient>' +
+  `<mask id="face" maskUnits="userSpaceOnUse" x="0" y="0" width="300" height="400">${placed(inked(drawing, '#fffffe').replaceAll('#ffffff', '#000000'))}</mask>` +
+  '<filter id="edge" filterUnits="userSpaceOnUse" x="0" y="0" width="300" height="400" color-interpolation-filters="sRGB">' +
+  // A blur made hard again. feMorphology would round its radius to whole pixels, and small tiles would lose their edge.
+  '<feGaussianBlur in="SourceAlpha" stdDeviation="5.5"/><feComponentTransfer result="wide"><feFuncA type="linear" slope="8" intercept="-.4"/></feComponentTransfer>' +
+  '<feFlood flood-color="#7a4a00"/><feComposite in2="wide" operator="in"/>' +
+  '<feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>' +
+  GROUND +
+  '<g filter="url(#edge)"><path fill="url(#gold)" mask="url(#face)" d="M0 0H300V400H0Z"/></g>';
 
 const RAINBOW = ['#e23b3b', '#f08a1d', '#e8c400', '#2fa84f', '#2b7de0', '#8a45d6'];
 /** Striped edges and five coins of different colors: no other tile looks like this, not even in grey. */
@@ -104,11 +117,11 @@ const faces = { ...Object.fromEntries(HONORS.map((name, i) => [`${i + 1}z`, shap
 for (const [suit, name] of [['m', 'Man'], ['p', 'Pin'], ['s', 'Sou']]) {
   for (let rank = 1; rank <= 9; rank++) faces[rank + suit] = shapes(name + rank);
 }
-faces['5z'] = '<path fill="none" stroke="#2a56a8" stroke-width="14" d="M44 44H256V356H44Z"/><path fill="none" stroke="#2a56a8" stroke-width="5" d="M68 68H232V332H68Z"/>';
+faces['5z'] = '';
 
-const plain = (drawing) => `<path fill="#fbf6e7" d="M0 0H300V400H0Z"/><g transform="translate(17 24) scale(.88)">${drawing}</g>`;
 for (const [name, drawing] of Object.entries(faces)) file(name, plain(drawing));
-for (const name of ['3m', '3p', '3s', '5m', '5p', '5s', '7z']) file(`${name}r`, red(faces[name]));
-file('5zr', red('<circle cx="150" cy="190" r="104" fill="#cf1020"/><circle cx="150" cy="190" r="132" fill="none" stroke="#cf1020" stroke-width="10"/>'));
+for (const name of ['3m', '3p', '3s', '5m', '5p', '5s']) file(`${name}r`, red(faces[name]));
+file('7zr', red(faces['7z']) + dot(256, 46, 24));
+file('5zr', GROUND + dot(150, 200, 46));
 for (const name of ['5m', '5p', '5s', '7m', '7p', '7s', '4z', '6z']) file(`${name}g`, gold(faces[name]));
 file('5px', prismatic());
