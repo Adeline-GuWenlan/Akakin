@@ -1,0 +1,120 @@
+/** Rigged deals. Tiles are written like `123m 5pr 77z`: digits, suit, and optionally the exact copy. */
+import { applyAction, createMatch } from '../../src/engine/match';
+import { heldTiles, pendingSeats } from '../../src/engine/legal';
+import { TILES, isSpecial, kindName, kindOf, type TileId } from '../../src/engine/tiles';
+import type { Action, MatchState } from '../../src/engine/types';
+import { DEAD_WALL, FIRST_DRAW, HAND_SIZE, shuffledWall } from '../../src/engine/wall';
+import type { Seat } from '../../src/shared/seats';
+
+/** `5pr` stays exact. `5p` is any ordinary copy, taken in order as the deal is built. */
+const tokens = (text: string): string[] =>
+  [...text.matchAll(/([1-9]+)([mpsz])([rgxabcd]?)/g)].flatMap(([, ranks, suit, copy]) =>
+    [...ranks!].map((rank) => rank + suit + copy),
+  );
+
+export interface Deal {
+  /** East first. Fewer than 13 tiles are filled up from the rest. */
+  hands: [string, string, string, string];
+  /** The live wall from the dealer's first draw on. */
+  draws?: string;
+  replacements?: string;
+  dora?: string;
+  ura?: string;
+  /** Tiles that must not turn up by chance: they go to the end of the live wall. */
+  bury?: string;
+}
+
+/** Nothing to call or win with for most discards: no pairs and no neighbours. */
+export const JUNK = ['147m258p369s1234z', '258m369p147s1235z', '369m147p258s1236z', '147m258p369s2357z'] as const;
+
+export function rig(deal: Deal): TileId[] {
+  const wall = new Array<string | null>(TILES.length).fill(null);
+  const place = (text: string | undefined, at: (i: number) => number) =>
+    tokens(text ?? '').forEach((token, i) => (wall[at(i)] = token));
+  deal.hands.forEach((hand, seat) => place(hand, (i) => seat * HAND_SIZE + i));
+  place(deal.draws, (i) => FIRST_DRAW + i);
+  place(deal.replacements, (i) => DEAD_WALL + i);
+  place(deal.dora, (i) => DEAD_WALL + 4 + 2 * i);
+  place(deal.ura, (i) => DEAD_WALL + 5 + 2 * i);
+  place(deal.bury, (i) => DEAD_WALL - 1 - i);
+
+  const free = new Set<TileId>(shuffledWall('filler', 0));
+  const take = (tile: TileId | undefined, token: string) => {
+    if (!tile || !free.delete(tile)) throw new Error(`There is no ${token} left for this deal.`);
+    return tile;
+  };
+  const exact = wall.map((token) => (token?.length === 3 ? take(token as TileId, token) : token));
+  const named = exact.map((token) =>
+    token?.length === 2 ? take(TILES.find((t) => free.has(t) && t.startsWith(token) && !isSpecial(t)), token) : token,
+  );
+  const rest = [...free];
+  return named.map((token) => (token as TileId | null) ?? rest.pop()!);
+}
+
+/** Drives a match by naming actions. Everything goes through the legal options. */
+export class Game {
+  constructor(public state: MatchState) {}
+
+  static deal(deal: Deal, change: (state: MatchState) => void = () => {}): Game {
+    const state = createMatch({ seed: 'test', firstWall: rig(deal) });
+    change(state);
+    return new Game(state);
+  }
+
+  options(seat: Seat, type?: Action['type']): Action[] {
+    if (!pendingSeats(this.state).includes(seat)) return [];
+    return this.state.step.options[seat]!.filter((action) => !type || action.type === type);
+  }
+
+  /** Take the only option of this type, or the only one that uses exactly these tiles. */
+  do(seat: Seat, type: Action['type'], tiles?: string, open?: boolean): this {
+    const wanted = tiles && tokens(tiles).sort().join();
+    const found = this.options(seat, type).filter((action) => {
+      if (open !== undefined && 'open' in action && action.open !== open) return false;
+      if (!wanted) return true;
+      const used = 'tiles' in action ? action.tiles : 'tile' in action ? [action.tile] : [];
+      return used.map(String).sort().join() === wanted || used.map((t) => kindName(kindOf(t))).sort().join() === wanted;
+    });
+    if (found.length === 0) throw new Error(`Seat ${seat} cannot ${type} ${tiles ?? ''}`);
+    this.state = applyAction(this.state, seat, found[0]!);
+    return this;
+  }
+
+  /** Discard, and let everybody pass unless `claims` is set. */
+  discard(seat: Seat, tile: string, claims = false): this {
+    this.do(seat, 'discard', tile);
+    return claims ? this : this.pass();
+  }
+
+  /** The seats discard in turn order, each naming a tile. Everybody passes. */
+  discards(first: Seat, text: string): this {
+    tokens(text).forEach((tile, i) => this.discard(((first + i) % 4) as Seat, tile));
+    return this;
+  }
+
+  pass(): this {
+    for (let seats = this.passing(); seats.length > 0; seats = this.passing()) this.do(seats[0]!, 'pass');
+    return this;
+  }
+  private passing() {
+    return this.state.step.type === 'claim' ? pendingSeats(this.state) : [];
+  }
+
+  /** Everybody discards what they draw and passes, until the hand ends or `stop` holds. */
+  drift(stop: (state: MatchState) => boolean = () => false): this {
+    while (this.state.step.type === 'turn' && !stop(this.state)) {
+      const { seat } = this.state.step;
+      this.do(seat, 'discard', this.state.seats[seat]!.drawn!).pass();
+    }
+    return this;
+  }
+
+  next(): this {
+    for (const seat of [0, 1, 2, 3] as const) this.do(seat, 'continue');
+    return this;
+  }
+
+  held(seat: Seat): TileId[] {
+    return heldTiles(this.state.seats[seat]!);
+  }
+}

@@ -1,8 +1,9 @@
 /** One room's rules: seats, readiness, host and phase. No sockets and no timers, so tests can drive it directly. */
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { createTable, viewTable, type TableState } from '../engine/table';
 import type { Phase, RejectCode, RoomView, SeatedMessage } from '../shared/protocol';
 import { SEATS, type Seat } from '../shared/seats';
+import { systemTime } from './clock';
+import { Table } from './table';
 
 export class Rejection extends Error {
   constructor(
@@ -24,14 +25,39 @@ interface Occupant {
 /** What the caller must do to connections after a message was applied. */
 export type Effect = { unseat: Seat; reason: 'left' | 'freed' } | null;
 
+export interface RoomOptions {
+  now?: () => number;
+  /** Where each match gets its secret seed from. Tests pass a fixed one. */
+  newSeed?: () => string;
+}
+
 export class Room {
   phase: Phase = 'lobby';
   epoch = 0;
   private host: Seat | null = null;
-  private table: TableState | null = null;
+  private table: Table | null = null;
   private readonly occupants: (Occupant | null)[] = [null, null, null, null];
 
-  constructor(readonly id: string) {}
+  private readonly now: () => number;
+  private readonly newSeed: () => string;
+
+  constructor(
+    readonly id: string,
+    options: RoomOptions = {},
+  ) {
+    this.now = options.now ?? systemTime.now;
+    this.newSeed = options.newSeed ?? (() => randomBytes(32).toString('hex'));
+  }
+
+  /** When the next seat runs out of time, or null while nobody is on the clock. */
+  nextDeadline(): number | null {
+    return this.table?.nextDeadline() ?? null;
+  }
+
+  /** Act for the seats whose time is up. Returns whether anything changed. */
+  expire(): boolean {
+    return this.table?.expire(this.now()) ?? false;
+  }
 
   claim(seat: Seat, name: string): string {
     if (this.phase !== 'lobby') throw new Rejection('wrong_phase', 'The match has already started.');
@@ -71,6 +97,14 @@ export class Room {
     if (message.seq !== me.lastSeq + 1) throw new Rejection('seq_gap', 'An earlier action is missing.');
     me.lastSeq = message.seq;
     if (message.epoch !== this.epoch) throw new Rejection('stale_epoch', 'The room has moved on since that action.');
+    if (message.type === 'play') {
+      if (!this.table) throw new Rejection('wrong_phase', 'The match has not started.');
+      const outcome = this.table.play(seat, message.decision, message.action, this.now());
+      if (outcome === 'stale') throw new Rejection('stale_decision', 'That decision is already closed.');
+      // Never say why: a reason could tell a player that they are furiten.
+      if (outcome === 'illegal') throw new Rejection('illegal_action', 'That action is not available.');
+      return null;
+    }
     if (this.phase !== 'lobby') throw new Rejection('wrong_phase', 'That is only possible before the match starts.');
 
     switch (message.type) {
@@ -94,7 +128,7 @@ export class Room {
         }
         this.phase = 'table';
         this.epoch += 1;
-        this.table = createTable();
+        this.table = new Table({ seed: this.newSeed() }, this.now());
         return null;
     }
   }
@@ -116,7 +150,7 @@ export class Room {
         };
       }),
       you,
-      table: this.table && you !== null ? viewTable(this.table, you) : null,
+      table: this.table && you !== null ? this.table.view(you) : null,
     };
   }
 

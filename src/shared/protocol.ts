@@ -5,7 +5,7 @@
  * the client trusts the server that served it.
  */
 import type { z } from 'zod';
-import type { TableView } from '../engine/table';
+import type { SeatView } from '../engine/view';
 import type { clientMessageSchema } from './schema';
 import type { Seat } from './seats';
 
@@ -35,7 +35,24 @@ export type RejectCode =
   | 'wrong_phase'
   | 'not_host'
   | 'not_ready'
-  | 'seat_connected';
+  | 'seat_connected'
+  /** The answer is not for the decision that is open now: it came too late, or twice. */
+  | 'stale_decision'
+  | 'illegal_action';
+
+/** The clock of one open decision. Times are the server's, in milliseconds since the epoch. */
+export interface ClockView {
+  /** Until then the decision is free. After it, the reserve runs. */
+  freeUntil: number;
+  deadline: number;
+  /** The reserve when the decision was opened. */
+  reserve: number;
+}
+
+/** What one seat sees of the match, and its own clock. Nobody sees another seat's clock: it would show who may call. */
+export interface TableView extends SeatView {
+  clock: ClockView | null;
+}
 
 export type Phase = 'lobby' | 'table';
 
@@ -60,7 +77,8 @@ export interface RoomView {
 }
 
 export type ServerMessage =
-  | { v: 1; type: 'room'; room: RoomView }
+  /** Sent when this recipient's view changed. `now` is the server's time, for showing the clock. */
+  | { v: 1; type: 'room'; now: number; room: RoomView }
   /** Sent only to the window that just claimed or resumed the seat. `nextSeq` is the next sequence number to use. */
   | { v: 1; type: 'seated'; roomId: string; seat: Seat; credential: string; nextSeq: number }
   /** The seat was given up; the credential is dead and the window is a visitor again. */

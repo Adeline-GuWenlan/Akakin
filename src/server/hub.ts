@@ -10,9 +10,12 @@ import {
 } from '../shared/protocol';
 import { clientMessageSchema } from '../shared/schema';
 import { SEATS, type Seat } from '../shared/seats';
-import { Rejection, Room } from './room';
+import { systemTime, type TimeSource } from './clock';
+import { Rejection, Room, type RoomOptions } from './room';
 
-export interface HubOptions {
+export interface HubOptions extends Pick<RoomOptions, 'newSeed'> {
+  /** The time behind the game clock. Connection checks always use real time. */
+  time?: TimeSource;
   /** How long the window that controls a seat has to answer a ping before another window may have the seat. */
   probeTimeoutMs?: number;
   /** How often idle connections are checked. */
@@ -25,6 +28,8 @@ interface Connection {
   entry: RoomEntry | null;
   seat: Seat | null;
   alive: boolean;
+  /** The last room view that was sent, as JSON. */
+  shown: string | null;
 }
 
 interface RoomEntry {
@@ -32,6 +37,7 @@ interface RoomEntry {
   connections: Set<Connection>;
   /** At most one controlling connection per seat. This array is the single source of truth for control. */
   controllers: (Connection | null)[];
+  cancelTimer: (() => void) | null;
 }
 
 const ROOM_ID_ALPHABET = 'abcdefghijkmnpqrstuvwxyz23456789';
@@ -42,8 +48,10 @@ export class Hub {
   private readonly heartbeat: NodeJS.Timeout;
   private readonly probeTimeoutMs: number;
   private readonly maxRooms: number;
+  private readonly time: TimeSource;
 
-  constructor(options: HubOptions = {}) {
+  constructor(private readonly options: HubOptions = {}) {
+    this.time = options.time ?? systemTime;
     this.probeTimeoutMs = options.probeTimeoutMs ?? 1500;
     this.maxRooms = options.maxRooms ?? 200;
     this.heartbeat = setInterval(() => this.checkConnections(), options.heartbeatMs ?? 10_000);
@@ -52,11 +60,12 @@ export class Hub {
 
   close(): void {
     clearInterval(this.heartbeat);
+    for (const entry of this.rooms.values()) entry.cancelTimer?.();
     for (const c of this.connections) c.socket.terminate();
   }
 
   accept(socket: WebSocket): void {
-    const connection: Connection = { socket, entry: null, seat: null, alive: true };
+    const connection: Connection = { socket, entry: null, seat: null, alive: true, shown: null };
     this.connections.add(connection);
     socket.on('message', (data, isBinary) => this.receive(connection, isBinary ? null : data.toString()));
     socket.on('pong', () => (connection.alive = true));
@@ -104,11 +113,36 @@ export class Hub {
       default: {
         const { entry, seat } = connection;
         if (!entry || seat === null) throw new Rejection('not_seated', 'This window has no seat.');
+        // Time that ran out before this message counts first, even if its timer has not fired yet.
+        this.expire(entry);
         const effect = entry.room.apply(seat, message);
         if (effect) this.unseat(entry, effect.unseat, effect.reason);
         this.broadcast(entry);
+        this.schedule(entry);
       }
     }
+  }
+
+  private expire(entry: RoomEntry): void {
+    if (entry.room.expire()) this.broadcast(entry);
+  }
+
+  /** Wake up when the next seat runs out of time, whether or not any window is awake. */
+  private schedule(entry: RoomEntry): void {
+    entry.cancelTimer?.();
+    entry.cancelTimer = null;
+    const deadline = entry.room.nextDeadline();
+    if (deadline === null) return;
+    const wake = () => {
+      try {
+        this.expire(entry);
+      } catch (error) {
+        console.error('Unexpected error while handling a timeout:', error);
+        return;
+      }
+      this.schedule(entry);
+    };
+    entry.cancelTimer = this.time.schedule(wake, Math.max(0, deadline - this.time.now()));
   }
 
   private claim(connection: Connection, entry: RoomEntry, seat: Seat, name: string): void {
@@ -218,10 +252,17 @@ export class Hub {
     if (this.rooms.size >= this.maxRooms) {
       const abandoned = [...this.rooms.values()].find((e) => e.connections.size === 0);
       if (!abandoned) throw new Rejection('room_limit', 'Too many rooms are open on this server.');
+      abandoned.cancelTimer?.();
       this.rooms.delete(abandoned.room.id);
     }
     const id = Array.from({ length: 12 }, () => ROOM_ID_ALPHABET[randomInt(ROOM_ID_ALPHABET.length)]).join('');
-    const entry: RoomEntry = { room: new Room(id), connections: new Set(), controllers: SEATS.map(() => null) };
+    const { newSeed } = this.options;
+    const entry: RoomEntry = {
+      room: new Room(id, { now: () => this.time.now(), ...(newSeed ? { newSeed } : {}) }),
+      connections: new Set(),
+      controllers: SEATS.map(() => null),
+      cancelTimer: null,
+    };
     this.rooms.set(id, entry);
     return entry;
   }
@@ -256,17 +297,21 @@ export class Hub {
     }
   }
 
+  /**
+   * Tell every window whose view changed. The others hear nothing: a message without news would show, for example, that
+   * another player has just passed on a tile.
+   */
   private broadcast(entry: RoomEntry): void {
-    for (const connection of entry.connections) this.sendRoom(connection);
+    for (const connection of entry.connections) this.sendRoom(connection, true);
   }
 
-  private sendRoom(connection: Connection): void {
+  private sendRoom(connection: Connection, onlyNews = false): void {
     if (!connection.entry) return;
-    this.send(connection, {
-      v: PROTOCOL_VERSION,
-      type: 'room',
-      room: connection.entry.room.view(connection.seat),
-    });
+    const room = connection.entry.room.view(connection.seat);
+    const shown = JSON.stringify(room);
+    if (onlyNews && connection.shown === shown) return;
+    connection.shown = shown;
+    this.send(connection, { v: PROTOCOL_VERSION, type: 'room', now: this.time.now(), room });
   }
 
   private reject(connection: Connection, code: RejectCode, message: string): void {

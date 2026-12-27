@@ -1,0 +1,216 @@
+/** Hand shapes: complete hands, waits, and the faces a wild tile may stand for. */
+import { RULES } from './scoring/config';
+import type { Meld } from './scoring/types';
+import {
+  AKA_CHUN,
+  CHUN,
+  FIVES,
+  GOLDEN_HATSU,
+  KINDS,
+  SHIRO_POCCHI,
+  isTerminalOrHonor,
+  kindOf,
+  type Kind,
+  type TileId,
+} from './tiles';
+
+/** The number of tiles of each kind. */
+export type Counts = number[];
+
+const ALL_KINDS: readonly Kind[] = Array.from({ length: KINDS }, (_, kind) => kind);
+const TERMINALS_AND_HONORS = ALL_KINDS.filter(isTerminalOrHonor);
+const AKA_CHUN_FACES: readonly Kind[] = [CHUN, ...FIVES];
+
+export function countKinds(tiles: readonly TileId[]): Counts {
+  const counts = new Array<number>(KINDS).fill(0);
+  for (const tile of tiles) counts[kindOf(tile)]! += 1;
+  return counts;
+}
+
+export const isClosed = (melds: readonly Meld[]): boolean => melds.every((meld) => meld.type === 'ankan');
+
+// --- Complete hands ---
+
+const SETS = 1;
+const SETS_AND_PAIR = 2;
+const KNOWN = 4;
+/** For each way to hold up to four copies of nine ranks: does it split into sets, or into sets and one pair? */
+const suitCache = new Uint8Array(5 ** 9);
+
+function suitShape(counts: Counts, start: number): number {
+  let key = 0;
+  for (let i = start; i < start + 9; i++) key = key * 5 + counts[i]!;
+  if (!suitCache[key]) suitCache[key] = KNOWN | solveSuit(counts.slice(start, start + 9));
+  return suitCache[key]!;
+}
+
+function solveSuit(c: number[]): number {
+  const total = c.reduce((sum, n) => sum + n, 0);
+  if (total % 3 === 0) return splitsIntoSets(c) ? SETS : 0;
+  if (total % 3 === 1) return 0;
+  for (let i = 0; i < 9; i++) {
+    if (c[i]! < 2) continue;
+    c[i]! -= 2;
+    const complete = splitsIntoSets(c);
+    c[i]! += 2;
+    if (complete) return SETS_AND_PAIR;
+  }
+  return 0;
+}
+
+function splitsIntoSets(c: readonly number[]): boolean {
+  const rest = [...c];
+  for (let i = 0; i < 9; i++) {
+    // Three copies are a triplet or three equal sequences, which use the same tiles.
+    const sequences = rest[i]! % 3;
+    if (sequences === 0) continue;
+    if (i > 6 || rest[i + 1]! < sequences || rest[i + 2]! < sequences) return false;
+    rest[i + 1]! -= sequences;
+    rest[i + 2]! -= sequences;
+  }
+  return true;
+}
+
+/** Sets and one pair. The number of sets follows from the number of tiles. */
+export function isStandardShape(counts: Counts): boolean {
+  let pairs = 0;
+  for (const start of [0, 9, 18]) {
+    const shape = suitShape(counts, start);
+    if (shape & SETS_AND_PAIR) pairs += 1;
+    else if (!(shape & SETS)) return false;
+  }
+  for (let kind = 27; kind < KINDS; kind++) {
+    if (counts[kind] === 2) pairs += 1;
+    else if (counts[kind] !== 0 && counts[kind] !== 3) return false;
+  }
+  return pairs === 1;
+}
+
+export function isSevenPairs(counts: Counts): boolean {
+  let pairs = 0;
+  for (const n of counts) {
+    if (n % 2 === 1 || (n === 4 && !RULES.kansaiChiitoi)) return false;
+    pairs += n / 2;
+  }
+  return pairs === 7;
+}
+
+export function isThirteenOrphans(counts: Counts): boolean {
+  let total = 0;
+  for (const kind of TERMINALS_AND_HONORS) {
+    if (counts[kind] === 0) return false;
+    total += counts[kind]!;
+  }
+  return total === 14;
+}
+
+/** `counts` holds the 14 tiles less three for each meld. */
+export const isComplete = (counts: Counts, melds: readonly Meld[]): boolean =>
+  isStandardShape(counts) || (melds.length === 0 && (isSevenPairs(counts) || isThirteenOrphans(counts)));
+
+// --- Waits and wild tiles ---
+
+/** One reading of the concealed tiles. Only a held Aka Chun can be read in more than one way. */
+export interface Reading {
+  counts: Counts;
+  /** The face of a held Aka Chun, or null if the hand does not hold it. */
+  akaChunAs: Kind | null;
+}
+
+export function readings(concealed: readonly TileId[]): Reading[] {
+  const counts = countKinds(concealed);
+  if (!concealed.includes(AKA_CHUN)) return [{ counts, akaChunAs: null }];
+  return AKA_CHUN_FACES.map((face) => {
+    const read = [...counts];
+    read[CHUN]! -= 1;
+    read[face]! += 1;
+    return { counts: read, akaChunAs: face };
+  });
+}
+
+/** A way to complete the hand: the reading of the held tiles, and the face of the winning tile. */
+export interface Completion {
+  akaChunAs: Kind | null;
+  winAs: Kind;
+  /** The concealed part including the winning tile. */
+  counts: Counts;
+}
+
+/**
+ * Every completion by one of `faces`. A complete hand never has five tiles of one kind, whether by wild tiles or by
+ * waiting for a fifth copy.
+ */
+function completions(concealed: readonly TileId[], melds: readonly Meld[], faces: readonly Kind[]): Completion[] {
+  const melded = countKinds(melds.flatMap((meld) => meld.tiles));
+  const physical = countKinds(concealed);
+  const found: Completion[] = [];
+  for (const { counts, akaChunAs } of readings(concealed)) {
+    if (akaChunAs !== null && counts[akaChunAs]! + melded[akaChunAs]! > 4) continue;
+    for (const winAs of faces) {
+      if (counts[winAs]! + melded[winAs]! >= 4 || physical[winAs]! + melded[winAs]! >= 4) continue;
+      counts[winAs]! += 1;
+      if (isComplete(counts, melds)) found.push({ akaChunAs, winAs, counts: [...counts] });
+      counts[winAs]! -= 1;
+    }
+  }
+  return found;
+}
+
+/** Every kind that completes the hand, whether or not the result has a yaku. Empty when the hand is not tenpai. */
+export function waits(concealed: readonly TileId[], melds: readonly Meld[]): Kind[] {
+  const found = new Set(completions(concealed, melds, ALL_KINDS).map((c) => c.winAs));
+  return [...found].sort((a, b) => a - b);
+}
+
+export const waitsFor = (concealed: readonly TileId[], melds: readonly Meld[], kind: Kind): boolean =>
+  completions(concealed, melds, [kind]).length > 0;
+
+/** The faces a tile can win as. A tile taken from another player only ever has its own face. */
+function winningFaces(tile: TileId, method: 'tsumo' | 'ron', closed: boolean, riichi: boolean): readonly Kind[] {
+  if (method === 'tsumo') {
+    if (tile === AKA_CHUN) return AKA_CHUN_FACES;
+    if (tile === SHIRO_POCCHI && closed && (riichi || !RULES.shiroPocchiNeedsRiichi)) return ALL_KINDS;
+    if (tile === GOLDEN_HATSU && !closed) return ALL_KINDS;
+  }
+  return [kindOf(tile)];
+}
+
+/** Every legal way in which `winningTile` completes the hand. Scoring picks the best one. */
+export function winningCompletions(win: {
+  concealed: readonly TileId[];
+  melds: readonly Meld[];
+  winningTile: TileId;
+  method: 'tsumo' | 'ron';
+  riichi: object | null;
+}): Completion[] {
+  const faces = winningFaces(win.winningTile, win.method, isClosed(win.melds), win.riichi !== null);
+  return completions(win.concealed, win.melds, faces);
+}
+
+/**
+ * After riichi, a closed kan must leave the waits alone, and its three held tiles must be a triplet in every completed
+ * hand. `concealed` is the hand without the drawn fourth tile.
+ */
+export function kanKeepsRiichiHand(concealed: readonly TileId[], melds: readonly Meld[], kan: Meld): boolean {
+  const kind = kindOf(kan.tiles[0]!);
+  const before = completions(concealed, melds, ALL_KINDS);
+  for (const { counts, akaChunAs } of before) {
+    if (kind === CHUN && akaChunAs !== null && akaChunAs !== CHUN) return false;
+    if (counts[kind] !== 3 || sequenceFits(counts, kind)) return false;
+  }
+  const after = waits(concealed.filter((tile) => !kan.tiles.includes(tile)), [...melds, kan]);
+  const waitsBefore = new Set(before.map((c) => c.winAs));
+  return after.length === waitsBefore.size && after.every((wait) => waitsBefore.has(wait));
+}
+
+/** Whether some split of the complete hand uses `kind` in a sequence. */
+function sequenceFits(counts: Counts, kind: Kind): boolean {
+  if (kind >= 27) return false;
+  for (let first = kind - 2; first <= kind; first++) {
+    if (first < 0 || Math.floor(first / 9) !== Math.floor(kind / 9) || first % 9 > 6) continue;
+    const rest = [...counts];
+    for (const k of [first, first + 1, first + 2]) rest[k]! -= 1;
+    if (rest.every((n) => n >= 0) && isStandardShape(rest)) return true;
+  }
+  return false;
+}

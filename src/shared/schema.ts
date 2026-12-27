@@ -1,5 +1,6 @@
 /** Runtime validation of client messages. Imported by the server only, so the browser bundle stays free of zod. */
 import { z } from 'zod';
+import { isTileId } from '../engine/tiles';
 import { NAME_MAX, PROTOCOL_VERSION } from './protocol';
 
 const v = z.literal(PROTOCOL_VERSION);
@@ -12,6 +13,16 @@ const name = z
   .max(NAME_MAX)
   // No control, bidi-override or zero-width characters: names are shown to the other players.
   .regex(/^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]*$/u);
+
+const tile = z.string().refine(isTileId);
+const simple = z.enum(['tsumo', 'nine-terminals', 'ron', 'maneman', 'pass', 'continue']);
+const action = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('discard'), tile }),
+  z.strictObject({ type: z.literal('riichi'), tile, open: z.boolean() }),
+  z.strictObject({ type: z.literal('kakan'), tile }),
+  z.strictObject({ type: z.enum(['ankan', 'chi', 'pon', 'kan']), tiles: z.array(tile).min(2).max(4) }),
+  z.strictObject({ type: simple }),
+]);
 
 /**
  * Every message sent by a seated window carries this header.
@@ -38,4 +49,6 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   z.strictObject({ ...seated, type: z.literal('leave_seat') }),
   z.strictObject({ ...seated, type: z.literal('free_seat'), target: seat }),
   z.strictObject({ ...seated, type: z.literal('start_match') }),
+  /** Answer the decision with this number by taking one of the actions that the server offered. */
+  z.strictObject({ ...seated, type: z.literal('play'), decision: z.int().positive(), action }),
 ]);
