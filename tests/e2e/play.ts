@@ -107,6 +107,7 @@ function expected(state: MatchState, seat: Seat) {
     honba: view.honba,
     points: view.players.map((p) => p.points),
     chips: view.players.map((p) => p.chips),
+    shuffle: view.shuffleId,
     // A called tile has left the river.
     rivers: view.players.map((p) => p.discards.filter((d) => d.calledBy === null).map((d) => d.tile)),
     // Two ordinary tiles of a closed kan lie face down.
@@ -140,6 +141,7 @@ function shown(page: Page): Promise<unknown> {
       honba: number(id('honba')?.textContent),
       points: seats.map((s) => number(id(`plate-${s}`)?.querySelector('.points')?.textContent)),
       chips: seats.map((s) => number(id(`plate-${s}`)?.querySelector('.chips')?.textContent)),
+      shuffle: id('shuffle-id')?.textContent,
       rivers: seats.map((s) => tiles(id(`area-${s}`)?.querySelector('.river') ?? null)),
       melds: seats.map((s) => {
         const melds = String(s) === you ? document.querySelector('.own-melds') : id(`area-${s}`)?.querySelector('.melds');

@@ -5,10 +5,12 @@ import { RULES } from './scoring/config';
 import type { Meld } from './scoring/types';
 import type { Kind, TileId } from './tiles';
 import type { Action, Discard, FinalResult, HandResult, MatchState, PublicEvents } from './types';
-import { doraIndicators } from './wall';
+import { doraIndicators, shuffleId } from './wall';
 
 export interface SeatView {
   you: Seat;
+  /** Names the order of the tiles without telling anything about it. The server's shuffle log has the order under it. */
+  shuffleId: string;
   /** 0 is the East-West round, 1 the South-North round. */
   round: number;
   roundWinds: readonly Kind[];
@@ -50,6 +52,7 @@ export function viewFor(state: MatchState, you: Seat): SeatView {
   const { step } = state;
   return {
     you,
+    shuffleId: shuffleId(state.wall),
     round: state.round,
     roundWinds: RULES.roundWinds[state.round]!,
     dealer: state.dealer,

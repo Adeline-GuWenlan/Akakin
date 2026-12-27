@@ -12,9 +12,17 @@ export type PlayOutcome = 'applied' | 'stale' | 'illegal';
 export class Table {
   private state: MatchState;
   private readonly clock = new DecisionClock();
+  private dealtAt: number;
+  private reported = false;
 
-  constructor(options: MatchOptions, now: number) {
+  /** `onDealOver` hears of each deal once: when its hand ends, or when the table closes before that. */
+  constructor(
+    options: MatchOptions,
+    now: number,
+    private readonly onDealOver: (state: MatchState, dealtAt: number) => void = () => {},
+  ) {
     this.state = createMatch(options);
+    this.dealtAt = now;
     this.clock.update(this.asked(), now);
   }
 
@@ -60,8 +68,24 @@ export class Table {
   private advance(seat: Seat, action: Action, now: number): void {
     const { deal } = this.state;
     this.state = applyAction(this.state, seat, action);
-    if (this.state.deal !== deal) this.clock.newHand();
+    if (this.state.deal !== deal) {
+      this.clock.newHand();
+      this.dealtAt = now;
+      this.reported = false;
+    }
+    if (this.state.result) this.report();
     this.clock.update(this.asked(), now);
+  }
+
+  /** The table is given up, perhaps in the middle of a hand. */
+  close(): void {
+    this.report();
+  }
+
+  private report(): void {
+    if (this.reported) return;
+    this.reported = true;
+    this.onDealOver(this.state, this.dealtAt);
   }
 
   private asked() {

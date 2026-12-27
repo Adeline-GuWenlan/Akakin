@@ -33,6 +33,8 @@
 .chip { width: 13px; height: 13px; border-radius: 50%; background: #e3b04b; border: 3px dotted #6e4a0b; }
 .indicators { display: grid; gap: 4px; justify-items: start; }
 .indicators .tiles { gap: 3px; }
+.shuffle-id { color: var(--muted); font-size: 12px; }
+.shuffle-id code { user-select: all; }
 .caption { color: var(--muted); font-size: 13px; }
 
 .centre-box { position: absolute; left: 545px; top: 233px; width: 190px; height: 190px; border-radius: 14px; background: #0f2220;

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { HandResult } from '../../engine/types';
 import { SEATS, type Seat } from '../../shared/seats';
 import { kindLabel, roundLabel, tileLabel } from '../../shared/names';
-import { Indicators, Melds, River, nameOf, type TableProps } from './Table';
+import { Indicators, Melds, River, ShuffleId, nameOf, type TableProps } from './Table';
 import { Tile, Tiles, tileSize } from './Tile';
 import { ENDINGS, bonusLabel, change, count, limitLabel, points, yakuLabel } from './labels';
 import { discarded } from './river';
@@ -21,7 +21,8 @@ export function ResultScreen(props: Props) {
         <div>
           <h2>{ENDINGS[result.reason]}</h2>
           <p>
-            {roundLabel(table.round, table.dealer)} · {count(result.honba, 'honba', 'honba')} · {count(result.bets, 'riichi stick')}
+            {roundLabel(table.round, table.dealer)} · {count(result.honba, 'honba', 'honba')} · {count(result.bets, 'riichi stick')} ·{' '}
+            <ShuffleId table={table} />
           </p>
         </div>
         <Indicators tiles={table.doraIndicators} label="Dora indicators" />

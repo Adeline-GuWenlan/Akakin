@@ -93,10 +93,18 @@ function HandInfo({ table }: { table: TableView }) {
           <i className="stick" aria-hidden /> {count(table.bets, 'riichi stick')}
         </span>
       </p>
+      <ShuffleId table={table} />
       <Indicators tiles={table.doraIndicators} label="Dora indicators" />
     </section>
   );
 }
+
+/** Names the order of this hand's tiles. `npm run shuffles -- <id>` prints that order once the hand is over. */
+export const ShuffleId = ({ table }: { table: TableView }) => (
+  <span className="shuffle-id" title="npm run shuffles -- <id> prints the order of these tiles after the hand">
+    Shuffle <code data-testid="shuffle-id">{table.shuffleId}</code>
+  </span>
+);
 
 /** Five places, as in the dead wall. The ones not turned over yet stay face down. */
 export function Indicators({ tiles, label }: { tiles: readonly TileId[]; label: string }) {

@@ -4,6 +4,7 @@ import type { Phase, RejectCode, RoomView, SeatedMessage } from '../shared/proto
 import type { MatchOptions } from '../engine/match';
 import { SEATS, type Seat } from '../shared/seats';
 import { systemTime } from './clock';
+import { recordOf, type RecordDeal } from './shuffle-log';
 import { Table } from './table';
 
 export class Rejection extends Error {
@@ -35,6 +36,8 @@ export interface RoomOptions {
    * that starts a server can set this: `main.ts` does not, and no message, address or environment variable reaches it.
    */
   newMatch?: () => MatchOptions;
+  /** Gets each deal when its hand is over, or when the room closes. */
+  recordDeal?: RecordDeal;
 }
 
 export class Room {
@@ -43,10 +46,12 @@ export class Room {
   private host: Seat | null = null;
   private table: Table | null = null;
   private players: string[] = [];
+  private matches = 0;
   private readonly occupants: (Occupant | null)[] = [null, null, null, null];
 
   private readonly now: () => number;
   private readonly newMatch: () => MatchOptions;
+  private readonly recordDeal: RecordDeal | undefined;
 
   constructor(
     readonly id: string,
@@ -54,6 +59,12 @@ export class Room {
   ) {
     this.now = options.now ?? systemTime.now;
     this.newMatch = options.newMatch ?? (() => ({ seed: randomBytes(32).toString('hex') }));
+    this.recordDeal = options.recordDeal;
+  }
+
+  /** The room ends. A hand that is still being played is recorded now. */
+  close(): void {
+    this.table?.close();
   }
 
   /** When the next seat runs out of time, or null while nobody is on the clock. */
@@ -146,11 +157,16 @@ export class Room {
         }
         this.phase = 'table';
         this.epoch += 1;
-        this.table = new Table(this.newMatch(), this.now());
+        this.table = this.newTable();
         for (const occupant of this.occupants) occupant!.played = true;
         this.players = this.occupants.map((occupant) => occupant!.name);
         return null;
     }
+  }
+
+  private newTable(): Table {
+    const match = (this.matches += 1);
+    return new Table(this.newMatch(), this.now(), (state, dealtAt) => this.recordDeal?.(recordOf(state, dealtAt, this.id, match)));
   }
 
   /** The only way room data leaves the server. Built field by field for one recipient. */

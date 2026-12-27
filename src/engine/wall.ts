@@ -25,6 +25,15 @@ export function shuffledWall(seed: string, deal: number): TileId[] {
   return wall;
 }
 
+/**
+ * The name of one shuffle, made from the order itself: the same 136 places always give the same id, and another order gives
+ * another one. Players see it while they play. It cannot be turned back into tiles: far too many orders are possible.
+ */
+export function shuffleId(wall: readonly TileId[]): string {
+  const digest = createHash('sha256').update(wall.join(' ')).digest('hex');
+  return digest.slice(0, 12).replace(/(.{4})(?=.)/g, '$1-');
+}
+
 /** An unbiased number from 0 to `limit - 1`. */
 function below(limit: number, random: Iterator<number, never>): number {
   const usable = 2 ** 32 - (2 ** 32 % limit);

@@ -33,7 +33,8 @@ export async function build() {
   rmSync(stamp, { force: true });
   await Promise.all([
     viteBuild({ root, logLevel: 'warn' }),
-    viteBuild({ root, logLevel: 'warn', build: { ssr: 'src/server/main.ts' } }),
+    // Two programs: the server, and the report about its shuffles.
+    viteBuild({ root, logLevel: 'warn', build: { ssr: true, rolldownOptions: { input: ['src/server/main.ts', 'src/server/shuffles.ts'] } } }),
   ]);
   writeFileSync(stamp, hash);
 }

@@ -34,6 +34,7 @@ test('Tsumo with a wild tile, dora, ura dora and chips; all four must continue',
   await expectResult(table, 'win', ['+25,000', '−8,000', '−8,000', '−8,000'], ['+15', '−5', '−5', '−5'], async (page) => {
     await expect(page.getByTestId('value')).toHaveText(/^Baiman: 10 han, \d0 fu$/);
     await expect(page.getByTestId('wilds')).toContainText('Shiro Pocchi counts as 北');
+    await expect(page.getByTestId('result').getByTestId('shuffle-id')).toHaveText(/^[0-9a-f-]{14}$/);
     expect(await tilesIn(page.getByRole('group', { name: 'Winning tile' }))).toEqual(['5zr']);
     for (const line of ['Riichi1 han', 'Double Riichi (extra)1 han', 'Ippatsu1 han', 'Menzen Tsumo1 han']) {
       await expect(page.getByTestId('yaku')).toContainText(line);

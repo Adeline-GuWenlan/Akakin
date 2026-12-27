@@ -13,7 +13,7 @@ import { SEATS, type Seat } from '../shared/seats';
 import { systemTime, type TimeSource } from './clock';
 import { Rejection, Room, type RoomOptions } from './room';
 
-export interface HubOptions extends Pick<RoomOptions, 'newMatch'> {
+export interface HubOptions extends Pick<RoomOptions, 'newMatch' | 'recordDeal'> {
   /** The time behind the game clock. Connection checks always use real time. */
   time?: TimeSource;
   /** How long the window that controls a seat has to answer a ping before another window may have the seat. */
@@ -60,7 +60,7 @@ export class Hub {
 
   close(): void {
     clearInterval(this.heartbeat);
-    for (const entry of this.rooms.values()) entry.cancelTimer?.();
+    for (const entry of this.rooms.values()) this.end(entry);
     for (const c of this.connections) c.socket.terminate();
   }
 
@@ -252,19 +252,24 @@ export class Hub {
     if (this.rooms.size >= this.maxRooms) {
       const abandoned = [...this.rooms.values()].find((e) => e.connections.size === 0);
       if (!abandoned) throw new Rejection('room_limit', 'Too many rooms are open on this server.');
-      abandoned.cancelTimer?.();
+      this.end(abandoned);
       this.rooms.delete(abandoned.room.id);
     }
     const id = Array.from({ length: 12 }, () => ROOM_ID_ALPHABET[randomInt(ROOM_ID_ALPHABET.length)]).join('');
-    const { newMatch } = this.options;
+    const { newMatch, recordDeal } = this.options;
     const entry: RoomEntry = {
-      room: new Room(id, { now: () => this.time.now(), ...(newMatch ? { newMatch } : {}) }),
+      room: new Room(id, { now: () => this.time.now(), ...(newMatch ? { newMatch } : {}), ...(recordDeal ? { recordDeal } : {}) }),
       connections: new Set(),
       controllers: SEATS.map(() => null),
       cancelTimer: null,
     };
     this.rooms.set(id, entry);
     return entry;
+  }
+
+  private end(entry: RoomEntry): void {
+    entry.cancelTimer?.();
+    entry.room.close();
   }
 
   private answersPing(connection: Connection): Promise<boolean> {

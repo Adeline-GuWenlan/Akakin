@@ -1,4 +1,4 @@
-/** Names of tiles and rounds. */
+/** Names of tiles and rounds, for the screens and for the shuffle report. */
 import { kindName, kindOf, type Kind, type TileId } from '../engine/tiles';
 import { STARTING_WINDS } from './seats';
 

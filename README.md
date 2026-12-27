@@ -55,6 +55,27 @@ Good to know:
 
 The table is made for windows of 1280×720 and larger. It scales to fit any window.
 
+## Shuffles
+
+Each deal starts from 136 tiles in a fixed order and mixes them with a
+[Fisher-Yates shuffle](https://en.wikipedia.org/wiki/Fisher%E2%80%93Yates_shuffle), which gives every tile the same chance for
+every place. Its random numbers come from SHA-256 of a secret 256-bit seed and the number of the deal. Every match gets a new
+random seed from the operating system. Red, gold and prismatic tiles are shuffled like all others (`src/engine/wall.ts`).
+
+Every shuffle has a fixed id such as `6302-58e6-714e`, shown on the table and on the result screen. It is made from the order
+of the tiles, so the same id means the same order. When a hand ends, or the server stops, the server adds the whole order to
+`logs/shuffles.jsonl`. It never does so while the hand is played, because players may have access to that file.
+
+```sh
+npm run shuffles                         # the latest deals, and statistics over all of them
+npm run shuffles -- 6302-58e6-714e       # one deal: hands, draws, dead wall, and where each special tile was
+npm run shuffles -- --simulate 100000    # the same statistics for new random deals
+```
+
+The statistics count repeated orders, compare each deal with the one before it, and show how often each special tile was in
+each hand, in the live wall and in the dead wall. They name what chance would give, and judge only with enough deals (53 for
+the special tiles). To keep the log somewhere else, set `SHUFFLE_LOG` to a file name. Delete the file to start again.
+
 ## Development
 
 | Command | What it does |
@@ -64,6 +85,7 @@ The table is made for windows of 1280×720 and larger. It scales to fit any wind
 | `npm run e2e` | Build, then run the browser tests in a few minutes (run `npx playwright install chromium` once first) |
 | `npm run e2e -- hanchan` | Only the release check: four windows click through a full hanchan and start a rematch |
 | `npm test` | Unit and integration tests only |
+| `npm run shuffles` | Trace a shuffle or check many of them (see above) |
 
 ```
 src/shared/   seats, names of tiles, message types (protocol.ts), runtime validation (schema.ts, server only)
@@ -71,6 +93,7 @@ src/engine/   pure game rules: no sockets or timers, and all randomness comes fr
               match.ts (state + action -> state), legal.ts, shape.ts, view.ts, scoring/, connector.ts
 src/server/   room.ts: room rules without sockets; table.ts and clock.ts: a match and its 20+5 clock
               hub.ts: connections, seat control and timers; http.ts; main.ts
+              shuffle-log.ts writes the log of all deals; shuffles.ts and shuffle-report.ts read it
 src/client/   session.ts: this window's connection; the rest is React. table/: the table, results and final standings
               tiles/: tile images, made by scripts/make-tiles.mjs (docs/ASSETS.md)
 tests/        engine, unit, integration (real sockets), e2e (four pages of one browser context)

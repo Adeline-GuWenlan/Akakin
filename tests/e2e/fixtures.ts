@@ -1,28 +1,40 @@
 import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test as base, expect, type BrowserContext, type Page } from '@playwright/test';
 
 export { expect };
 
-/** Each worker runs its own server, started with the real startup command on a free port. */
+/** The real startup command, on a free port and with its shuffle log in a folder of its own. */
+export async function startServer() {
+  const folder = mkdtempSync(join(tmpdir(), 'akakin-e2e-'));
+  const env = { ...process.env, PORT: '0', SHUFFLE_LOG: join(folder, 'logs', 'shuffles.jsonl') };
+  const child = spawn(process.execPath, ['scripts/start.mjs'], { env });
+  const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()));
+  const origin = await new Promise<string>((resolve, reject) => {
+    let output = '';
+    const onData = (data: Buffer) => {
+      output += data.toString();
+      const match = /http:\/\/localhost:\d+/.exec(output);
+      if (match) resolve(match[0]);
+    };
+    child.stdout.on('data', onData);
+    child.stderr.on('data', onData);
+    child.once('exit', () => reject(new Error(`The server stopped: ${output}`)));
+  });
+  const stop = () => (child.kill(), exited);
+  return { origin, env, stop, remove: () => rmSync(folder, { recursive: true, force: true }) };
+}
+
+/** Each worker runs its own server. */
 export const test = base.extend<object, { origin: string }>({
   origin: [
     async ({}, use) => {
-      const child = spawn(process.execPath, ['scripts/start.mjs'], { env: { ...process.env, PORT: '0' } });
-      const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()));
-      const origin = await new Promise<string>((resolve, reject) => {
-        let output = '';
-        const onData = (data: Buffer) => {
-          output += data.toString();
-          const match = /http:\/\/localhost:\d+/.exec(output);
-          if (match) resolve(match[0]);
-        };
-        child.stdout.on('data', onData);
-        child.stderr.on('data', onData);
-        child.once('exit', () => reject(new Error(`The server stopped: ${output}`)));
-      });
-      await use(origin);
-      child.kill();
-      await exited;
+      const server = await startServer();
+      await use(server.origin);
+      await server.stop();
+      server.remove();
     },
     { scope: 'worker' },
   ],
