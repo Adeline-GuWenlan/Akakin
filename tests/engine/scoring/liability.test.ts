@@ -27,6 +27,10 @@ describe('Big Three Dragons', () => {
     expect(balances(drawn)).toEqual(usual);
     expect(balances({ melds: ['pon 5z5z5z@2', 'pon 6z6z6z@0'], hand: '777z23m99p', tile: '4m' })).toEqual(usual);
   });
+  test('a closed kan on the table is one of the sets', () => {
+    const win: Win = { ...HAND, melds: ['ankan 5z5z5z5zr', 'pon 6z6z6z@3', 'pon 7z7z7z@0'] };
+    expect(balances(win)).toEqual({ points: [-32_000, 32_000, 0, 0], chips: [-15, 15, 0, 0] });
+  });
   test('it covers this yakuman only', () => {
     // All Honors as well. West deals in: 32,000 for it, and half of the dragons. 10 + 5 chips.
     const win: Win = { melds: [...DRAGONS, 'pon 111z@3'], hand: '3z', tile: '3z', from: 2 };

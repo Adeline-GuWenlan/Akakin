@@ -113,6 +113,13 @@ describe('the Aka Chun', () => {
     expect(balances(open)!.chips).toEqual([0, 0, 0, 0]);
   });
 
+  test('in a called set it is a Chun', () => {
+    // Chun 1: 20 + 4 + 2 = 26 -> 30 fu. No red dora in an open hand.
+    const win: Win = { from: 0, melds: ['pon 7zr7z7z'], hand: '234m678p99s46s', tile: '5s' };
+    expect(settle(win)).toMatchObject({ yaku: ['red-dragon 1'], dora: [], points: [-1_000, 1_000, 0, 0], chips: [0, 0, 0, 0] });
+    expect(wildsIn(win)).toEqual([]);
+  });
+
   test('drawn as the winning tile it can be any five, but a Ron on it is a Chun', () => {
     // Riichi 1, Tsumo 1, red 1. 20 + 2 + 2 = 24 -> 30 fu. 3 han 30 fu = 1,000 / 2,000. 1 chip each.
     const drawn: Win = { hand: '234m678p99s123s46p', tile: '7zr', riichi: 'riichi' };

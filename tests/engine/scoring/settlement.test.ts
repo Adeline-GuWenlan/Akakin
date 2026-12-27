@@ -34,6 +34,28 @@ test('honba, a bet of an earlier hand and the own riichi bet, with ura and ippat
   });
 });
 
+test('a win with a wild tile is settled once, and the result names the chosen face', () => {
+  const hands: Hands = ['234m567m345s9p9p4z4z', JUNK[1], JUNK[2], JUNK[3]];
+  const g = Game.deal({ hands, draws: '9m 1p 9s 9s 5zr', dora: '8p', ura: '3z' }, (s) => (s.interrupted = true));
+  g.do(0, 'riichi', '9m', false).pass().discards(1, '1p9s9s').do(0, 'tsumo');
+  const { wins } = g.state.result!;
+  expect(wins).toHaveLength(1);
+  // As 9p: three dora and two ura. As 4z: two dora and three ura. The same han, but a chip more.
+  expect(wins[0]!.winningTile).toBe('5zr');
+  expect(wins[0]!.result.wilds).toEqual([{ tile: '5zr', as: 30 }]);
+  // Riichi 1, Ippatsu 1, Tsumo 1, red 1, dora 2, ura 3 = 9 han, a baiman: 8,000 from each. Chips 1 + 1 + 3 from each.
+  // The own riichi bet of 1,000 comes back.
+  expect(result(g)).toEqual({
+    reason: 'win',
+    pointDeltas: [25_000, -8_000, -8_000, -8_000],
+    chipDeltas: [15, -5, -5, -5],
+    points: [49_000, 17_000, 17_000, 17_000],
+    chipTotals: [15, -5, -5, -5],
+  });
+  // Nothing but leaving the result is possible afterwards.
+  expect(g.options(0)).toEqual([{ type: 'continue' }]);
+});
+
 test('going bust costs no extra chips', () => {
   const hands: Hands = ['234678m234p56s88s', '4s258m147p39s1235z', JUNK[2], JUNK[3]];
   const g = Game.deal({ hands, draws: '9m 9p', ...QUIET }, (s) => {

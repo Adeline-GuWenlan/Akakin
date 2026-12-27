@@ -178,11 +178,20 @@ describe('fu', () => {
     expect(settle(win)).toMatchObject({ yaku: ['white-dragon 1'], fu: 110, points: [5_300, -5_300, 0, 0] });
   });
 
+  test('an edge wait has 2 fu', () => {
+    // 30 + 2 = 32 -> 40 fu = 1,300 for 789s completed by the 7s, and for 123s completed by the 3s.
+    const high: Win = { ...RON, hand: '123m456p234m44z89s', tile: '7s', riichi: 'riichi' };
+    expect(settle(high)).toMatchObject({ yaku: ['riichi 1'], fu: 40, points: child(1_300) });
+    expect(settle({ ...high, hand: '123m456p234m44z12s', tile: '3s' })).toMatchObject({ yaku: ['riichi 1'], fu: 40 });
+    // The other end of 78s is two-sided: Pinfu, 30 fu, 2 han = 2,000.
+    expect(settle({ ...high, hand: '123m456p234m44z78s', tile: '9s' })).toMatchObject({ fu: 30, points: child(2_000) });
+  });
+
   test('the winning tile goes where it pays most', () => {
-    // 3445566m? 445566m + 23m + 4m: as 234m with 456m 456m (two-sided, Pinfu) and not as a closed wait.
-    const win: Win = { ...RON, hand: '23m445566m99s789p', tile: '4m' };
-    // Pinfu 1 and Pure Double Sequence 1, 30 fu = 2,000.
-    expect(settle(win)).toMatchObject({ yaku: ['pinfu 1', 'pure-double-sequence 1'], fu: 30, points: child(2_000) });
+    // The rulebook's case (4.1.1): 56789s + 7s is 567s with a two-sided wait or 789s with an edge wait.
+    // Riichi 1 and Pinfu 1 with 30 fu = 2,000 beat Riichi 1 with 40 fu = 1,300.
+    const win: Win = { ...RON, hand: '123m456p99m56789s', tile: '7s', riichi: 'riichi' };
+    expect(settle(win)).toMatchObject({ yaku: ['pinfu 1', 'riichi 1'], fu: 30, points: child(2_000) });
   });
 });
 

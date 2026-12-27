@@ -38,6 +38,12 @@ describe('one color of one number: 1 han', () => {
     });
   });
 
+  test('Open Riichi leaves the hand closed as well', () => {
+    // Open Riichi 2, All Stars 1, red 3 = 6 han, a haneman. 3 chips.
+    const win: Win = { ...RON, hand: '5mr67m5pr67p789s5sr5s24m', tile: '3m', riichi: 'open', discarderInRiichi: true };
+    expect(settle(win)).toMatchObject({ yaku: ['all-stars 1', 'open-riichi 2'], dora: ['red 3'], ...child(12_000, 3) });
+  });
+
   test('a closed kan leaves the hand closed, so red counts and gold does not', () => {
     // 30 + closed kan of terminals 32 + pair wait 2 = 64 -> 70 fu. 4 han is a mangan. 3 chips.
     const red: Win = { ...RON, melds: ['ankan 9999m'], hand: '3mr45m3pr45p3sr123s', tile: '3s' };

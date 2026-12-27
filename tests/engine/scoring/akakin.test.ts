@@ -86,6 +86,9 @@ describe('Ryuuiisou', () => {
     const win: Win = { ...RON, melds: ['pon 6zg6z6z'], hand: '2s3sr4s666s88s23s', tile: '4s' };
     expect(settle(win)).toMatchObject({ yaku: ['all-green yakuman'], ...child(32_000, 11) });
   });
+  test('may be seven pairs, with four equal tiles as two of them', () => {
+    expect(yakuIn({ ...RON, hand: '2222s334466s88s6z', tile: '6z' })).toEqual(['all-green yakuman']);
+  });
   test('any other tile spoils it, and a hand without a Hatsu is fine', () => {
     expect(yakuIn({ ...RON, hand: '234s234s666s5s5s6z6z', tile: '6z' })).toEqual(['green-dragon 1', 'half-flush 3', 'pure-double-sequence 1']);
     expect(yakuIn({ ...RON, hand: '234s234s666s888s4s', tile: '4s' })).toEqual(['all-green yakuman']);

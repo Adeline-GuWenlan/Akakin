@@ -65,7 +65,7 @@ function allStars({ closed, tiles }: Hand): string[] {
 
 const GREEN: readonly Kind[] = [19, 20, 21, 23, 25, HATSU];
 
-export const tripletsAmong = (groups: readonly Group[], from: Kind, to: Kind): Group[] =>
+const tripletsAmong = (groups: readonly Group[], from: Kind, to: Kind): Group[] =>
   groups.filter(({ type, kind }) => type === 'triplet' && kind >= from && kind <= to);
 
 function yakumanIds(context: WinContext, hand: Hand): string[] {
