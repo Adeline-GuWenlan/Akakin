@@ -119,6 +119,17 @@ test('after ten wrong room ids in a minute a visitor is shut out, even with the 
   await friend.next('room');
 });
 
+test('somebody who is in a room cannot guess the ids of others without end either', async () => {
+  await server.goPublic();
+  const { roomId } = (await server.create(0)).seated!;
+  const guest = await server.open(visitor('203.0.113.1'));
+  guest.send({ v: 1, type: 'watch_room', roomId });
+  await guest.next('room');
+  for (let i = 0; i < 11; i++) guest.send({ v: 1, type: 'watch_room', roomId: `aaaaaaaaaaa${'bcdefghijkm'[i]}` });
+  await guest.until(() => guest.closeCode !== null, 'the close');
+  expect(guest.log.filter((message) => message.type === 'rejected')).toHaveLength(10);
+});
+
 test('one visitor cannot open connections without end, and strangers cannot push anybody out of a room', async () => {
   await server.goPublic();
   const host = await server.create(0);

@@ -127,9 +127,15 @@ export function openTunnel({ port, onHost, log = console.log, firstRetryMs = FIR
       const found = ADDRESS.exec(line)?.[1];
       if (found && !host) {
         host = found;
-        patience = setTimeout(ready, CONNECT_MS);
+        patience = setTimeout(() => {
+          log('cloudflared does not say that it is connected. If the link does not open, your network may block port 7844.');
+          ready();
+        }, CONNECT_MS);
       }
-      if (line.includes(CONNECTED)) ready();
+      if (line.includes(CONNECTED)) {
+        clearTimeout(patience);
+        ready();
+      }
     });
 
     const ended = () => {

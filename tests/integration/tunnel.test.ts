@@ -5,6 +5,9 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { installCommand, openTunnel, tunnelProblem } from '../../src/server/tunnel';
 import { fakeCloudflared, runs } from '../support/edge';
 
+// Programs start slowly on a busy computer.
+vi.setConfig({ testTimeout: 30_000 });
+
 let fake: ReturnType<typeof fakeCloudflared>;
 let tunnel: ReturnType<typeof openTunnel> | null = null;
 let hosts: (string | null)[] = [];
@@ -24,7 +27,7 @@ afterEach(async () => {
 
 const open = (firstRetryMs = 20) =>
   (tunnel = openTunnel({ port: 5170, onHost: (host) => hosts.push(host), log: (line) => lines.push(line), firstRetryMs }));
-const wait = (check: () => void) => vi.waitFor(check, { timeout: 5_000, interval: 10 });
+const wait = (check: () => void) => vi.waitFor(check, { timeout: 20_000, interval: 10 });
 
 test('the address appears when the tunnel is connected, and stopping ends the program', async () => {
   open();

@@ -1,7 +1,7 @@
 # Akakin Mahjong
 
-A four-player Akakin Mahjong client. One local server, four ordinary browser windows, on one laptop or
-[on four computers](docs/PLAY_TOGETHER.md).
+A four-player Akakin Mahjong client. One player's computer runs the game, and everybody plays in an ordinary browser window:
+four on one laptop, or friends anywhere [with one link](#play-with-friends-on-the-internet).
 
 It plays complete matches: every call, Riichi and Open Riichi, the 20+5 clock, full scoring with chips, final placements
 and a rematch.
@@ -19,6 +19,26 @@ npm start
 
 Open the address it prints, normally <http://localhost:5170>. `npm start` builds first whenever the sources have changed.
 To use another port, run `PORT=8080 npm start`. The server accepts connections from this computer only.
+
+### Play with friends on the internet
+
+```sh
+npm run host
+```
+
+This does the same as `npm start` and also prints a public https link. The first time it may ask you to install `cloudflared`, a
+free program by Cloudflare, and shows the command for your system. Nobody needs an account, and your friends install nothing.
+
+1. Open <http://localhost:5170> on your computer and create a room.
+2. Press **Copy link** in the room and send that link to your friends. They open it in a browser and choose a seat.
+
+The link works until you press Ctrl+C, and the next `npm run host` makes a new one. If the connection to Cloudflare breaks in
+between, a new link appears in the terminal, and the match goes on. A friend who opens the new link does not get their seat of a
+running match back yet, because their browser keeps it under the old address.
+
+Whoever has the link of a room can join it, so send it only to your friends. Only your own computer can create rooms. The
+traffic goes through Cloudflare, whose Quick Tunnels are meant for testing and promise no uptime. Without them, use
+[SSH](docs/PLAY_TOGETHER.md).
 
 ### Updates
 
@@ -129,6 +149,7 @@ the special tiles). To keep the log somewhere else, set `SHUFFLE_LOG` to a file 
 | Command | What it does |
 | --- | --- |
 | `npm start` | Offer a newer version, build if needed, then serve the UI and the WebSocket |
+| `npm run host` | The same, and open a public link for friends |
 | `npm run verify` | Type check, unit and integration tests, and the production build, all at once |
 | `npm run e2e` | Build, then run the browser tests in a few minutes (run `npx playwright install chromium` once first) |
 | `npm run e2e -- hanchan` | Only the release check: four windows click through a full hanchan and start a rematch |
@@ -140,7 +161,8 @@ src/shared/   seats, names of tiles, message types (protocol.ts), runtime valida
 src/engine/   pure game rules: no sockets or timers, and all randomness comes from a seed
               match.ts (state + action -> state), legal.ts, shape.ts, view.ts, scoring/, connector.ts
 src/server/   room.ts: room rules without sockets; table.ts and clock.ts: a match and its 20+5 clock
-              hub.ts: connections, seat control and timers; http.ts; main.ts
+              hub.ts: connections, seat control, limits and timers; http.ts: who may connect; main.ts
+              tunnel.ts runs cloudflared for `npm run host`
               shuffle-log.ts writes the log of all deals; shuffles.ts and shuffle-report.ts read it
 src/client/   session.ts: this window's connection; the rest is React. table/: the table, results and final standings
               tiles/: tile images, made by scripts/make-tiles.mjs (docs/ASSETS.md)
@@ -159,6 +181,9 @@ How seats and messages work:
 - Each outgoing room view is built for one recipient by `Room.view`, and is sent only when it changed for that recipient.
 - During a match, a view lists the legal actions of its own seat. A window answers with `play`, the number of the decision
   and one of these actions. An answer to a closed decision is refused, so a late or repeated click changes nothing.
+- With `npm run host`, the server also accepts the host name of the current tunnel, with an https Origin. A request is local only
+  if its Host is localhost and it has none of the headers that Cloudflare adds. The remote address proves nothing, because the
+  tunnel connects from this computer. Visitors have limits on connections and on wrong room ids (`src/server/hub.ts`).
 - The server's clock plays for a seat when its time is up, whether or not any window is awake.
 
 A future AI would use the contract in [docs/AI_CONNECTOR.md](docs/AI_CONNECTOR.md). It is not connected.
@@ -166,6 +191,9 @@ A future AI would use the contract in [docs/AI_CONNECTOR.md](docs/AI_CONNECTOR.m
 Tests that need a certain deal start the server in their own process and pass it a seed or a wall (`newMatch` in
 `src/server/room.ts`). `npm start` passes nothing, so its deals are always random. No message, address or environment
 variable can change that.
+
+No test opens a real tunnel. A fake `cloudflared` and a local https proxy stand in for it (`tests/support/edge.ts`, which needs
+`openssl` for the browser tests).
 
 The release check (`tests/e2e/hanchan.spec.ts`) plays one seeded hanchan, compares all four windows with a copy of the engine
 after every click, and checks every settlement screen. On the way it refreshes windows and sends wrong messages. At the end

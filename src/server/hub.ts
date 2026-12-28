@@ -52,7 +52,7 @@ interface RoomEntry {
 const VISITOR_CONNECTIONS = 16;
 /** Visitors who have not named an existing room. The tunnel itself carries 200 requests at a time. */
 const STRANGERS = 32;
-/** Refused messages of one address without a room, each minute. Mostly these are guesses at the id of a room. */
+/** Wrong room ids of one address each minute, and other refused messages from outside a room. */
 const VISITOR_REFUSALS = 10;
 const REFUSALS_MS = 60_000;
 
@@ -118,12 +118,15 @@ export class Hub {
 
   private receive(connection: Connection, text: string | null): void {
     // From here on not even the right id is accepted. Otherwise guessing could go on.
-    if (isStranger(connection) && this.tooManyRefusals(connection.visitor)) return this.dismiss(connection);
+    const { visitor, seat } = connection;
+    if (visitor !== null && seat === null && this.tooManyRefusals(visitor)) return this.dismiss(connection);
     try {
       this.handle(connection, parse(text));
     } catch (error) {
       if (error instanceof Rejection) {
-        if (isStranger(connection)) this.refusals.set(connection.visitor, (this.refusals.get(connection.visitor) ?? 0) + 1);
+        if (visitor !== null && (error.code === 'no_such_room' || isStranger(connection))) {
+          this.refusals.set(visitor, (this.refusals.get(visitor) ?? 0) + 1);
+        }
         this.reject(connection, error.code, error.message);
       } else this.fail(connection, error);
     }
@@ -404,7 +407,7 @@ export class Hub {
 }
 
 /** Came from the internet and has not shown that it knows a room. */
-function isStranger(connection: Connection): connection is Connection & { visitor: string } {
+function isStranger(connection: Connection): boolean {
   return connection.visitor !== null && connection.entry === null;
 }
 

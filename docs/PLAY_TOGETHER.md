@@ -1,5 +1,8 @@
 # Play from four computers
 
+> **The easy way is one link:** `npm run host`, as in the [README](../README.md#play-with-friends-on-the-internet). It needs no keys
+> and no SSH. The rest of this page is the other way, for when that does not work.
+
 One player is the **host** and runs the server. The three others reach it through SSH, each with their own key, and play in
 their browser. They do not install the game.
 

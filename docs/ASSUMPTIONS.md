@@ -36,6 +36,8 @@ These choices change results or habits at the table, and no source settles them.
 | R4 | "Support refresh and reconnect in place" | Before the start, any seated player can free an offline seat. During a match a seat cannot be left or freed. | A closed window would otherwise block the room for good. In a match the seat must wait for its player. | `room.test.ts`: "only an offline seat can be freed" |
 | R5 | "Handle duplicated tabs without giving two windows control of one seat" | The first live window keeps the seat. A copy gets it only through an explicit click, and the first window then loses it. | A copy must never take a seat by accident, but the player may want to move. | `tests/e2e/refresh-and-duplicate.spec.ts` |
 | R6 | Not covered | A visitor without a seat sees names and readiness, and nothing of the table. | The rules mention no spectators, so the least is shown. | `lobby.test.ts`: "a fifth visitor" |
+| R7 | Playing over the internet with one link (the owner, 2026-12-28) | Whoever has the link of a room may join it. Only windows on the host's computer create rooms. | The id of a room has 12 random characters, so it is the invitation. The public address without it shows nothing. | `tests/integration/public.test.ts` |
+| R8 | Not covered | A visitor gets 16 connections and 10 wrong room ids a minute. Of all visitors without a room, 32 can be connected. | Far more than four players need, and too few to guess an id or to fill the tunnel. | `public.test.ts`: "after ten wrong room ids", "one visitor cannot open" |
 
 ## Match and tiles
 
