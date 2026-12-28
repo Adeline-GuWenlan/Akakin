@@ -119,6 +119,18 @@ test('after ten wrong room ids in a minute a visitor is shut out, even with the 
   await friend.next('room');
 });
 
+test('behind Tailscale Funnel a visitor cannot take another address by sending the header of Cloudflare', async () => {
+  const host = 'table.tail1234.ts.net';
+  server.app.setPublicHost(host);
+  const from = (claimed: string) => ({ origin: `https://${host}`, headers: { host, 'x-forwarded-for': '203.0.113.1', 'cf-connecting-ip': claimed } });
+  const guesser = await server.open(from('198.51.100.1'));
+  for (let i = 0; i < 10; i++) {
+    guesser.send({ v: 1, type: 'watch_room', roomId: `aaaaaaaaaaa${'bcdefghijk'[i]}` });
+    await guesser.next('rejected');
+  }
+  await expect(server.open(from('198.51.100.2'))).rejects.toThrow('429');
+});
+
 test('somebody who is in a room cannot guess the ids of others without end either', async () => {
   await server.goPublic();
   const { roomId } = (await server.create(0)).seated!;
