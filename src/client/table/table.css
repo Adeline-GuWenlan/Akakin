@@ -102,33 +102,32 @@
 .own-tile.barred .tile { filter: brightness(0.5); }
 .own-tile.drawn { margin-left: 16px; }
 .own-melds { position: absolute; right: 12px; bottom: 14px; }
-.turn-status { position: absolute; left: 266px; bottom: 100px; display: flex; align-items: center; gap: 12px; }
+/* The prompt stands above the clock, because a turn with many buttons needs the width beside the clock. */
+.turn-status { position: absolute; left: 266px; bottom: 106px; display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 8px; }
 .clock { background: #0f2220; border: 1px solid #3c635d; border-radius: 8px; padding: 2px 10px; font-size: 18px; font-variant-numeric: tabular-nums; }
 .clock.low { background: #7c2219; border-color: #ff9a8d; }
 .prompt { font-weight: 600; }
-/* What plays by itself, above your own name */
-.switches { position: absolute; left: 14px; bottom: 92px; display: grid; gap: 4px; z-index: 2; }
-.stage .switches button { display: flex; align-items: center; gap: 9px; width: 150px; padding: 5px 10px; border-radius: 8px;
-  background: #10211fd9; border: 1px solid #35564f; color: var(--muted); font-size: 14px; line-height: 1.3; }
+/* What plays by itself, above your own name. A switch that is on has a thick edge and bold words, not only another color. */
+.switches { position: absolute; left: 14px; bottom: 122px; display: grid; grid-template-columns: 104px 104px; gap: 4px; z-index: 2; }
+.stage:has(.plate.bottom .waits) .switches { bottom: 200px; }
+.stage .switches button { padding: 2px 0; border-radius: 7px; background: #10211fd9; border: 1px solid #35564f; color: var(--muted);
+  font-size: 13px; font-weight: 400; line-height: 1.4; }
 .stage .switches button:hover { border-color: #6d968d; }
-.stage .switches [aria-checked='true'] { border-color: var(--kin); color: var(--text); }
-.switches i { flex: none; width: 26px; height: 14px; border-radius: 7px; background: #35564f; }
-.switches i::before { content: ''; display: block; width: 10px; height: 10px; margin: 2px; border-radius: 50%; background: var(--muted); }
-.switches [aria-checked='true'] i { background: var(--kin); }
-.switches [aria-checked='true'] i::before { margin-left: 14px; background: #241a06; }
-/* Right of the middle, in one line just above the hand: with a pon and a pass, the pon is above the thirteenth tile.
-   `wrap-reverse` turns the rows upside down, so `flex-start` is the bottom. */
-.actions { position: absolute; right: 100px; bottom: 94px; max-width: 700px; display: flex; flex-wrap: wrap-reverse; justify-content: flex-end;
-  align-items: flex-start; gap: 6px 2px; z-index: 3; }
+.stage .switches [aria-checked='true'] { border-color: var(--kin); box-shadow: inset 0 0 0 1px var(--kin); color: var(--text); font-weight: 700; }
+/* Always one line, just above the hand, and never over the clock on its left. Next to a pass, the pon is above the thirteenth
+   tile. The room on the right shrinks if a turn has very many buttons. */
+.actions { position: absolute; left: 350px; right: 12px; bottom: 100px; display: flex; justify-content: flex-end; gap: 2px; z-index: 3; pointer-events: none; }
+.actions::after { content: ''; flex: 0 1 118px; }
 .stage button { padding: 6px 16px; }
-/* The pictures of Riichi City's default buttons. All are equally high, and longer words have wider plates. */
-.stage .actions button { height: 64px; padding: 0; border: 0; border-radius: 10px; background: none; line-height: 0; animation: offer 160ms ease-out; }
-.actions img { display: block; height: 100%; filter: drop-shadow(0 3px 4px #0009); user-select: none; }
+/* All pictures are equally high, and longer words have wider plates. */
+.stage .actions button { flex: none; height: 42px; padding: 0; border: 0; border-radius: 10px; background: none; line-height: 0;
+  pointer-events: auto; animation: offer 160ms ease-out; }
+.actions img { display: block; height: 100%; user-select: none; }
 .stage .actions button:hover { filter: brightness(1.12); }
-.stage .actions button:active { transform: translateY(2px); }
+.stage .actions button:active { transform: translateY(1px); }
 @keyframes offer { from { opacity: 0; transform: translateY(8px); } }
 .overlay .quiet { background: #10211f; }
-.chooser { position: absolute; right: 100px; bottom: 170px; background: #0f2220; border: 1px solid var(--kin); border-radius: 12px;
+.chooser { position: absolute; right: 132px; bottom: 152px; background: #0f2220; border: 1px solid var(--kin); border-radius: 12px;
   padding: 10px 14px 14px; display: flex; flex-wrap: wrap; gap: 10px; max-width: 520px; z-index: 3; }
 .chooser p { width: 100%; color: var(--muted); }
 .stage .variant { background: #1d3532; border-color: #4d766f; padding: 7px 8px 10px; line-height: 0; }

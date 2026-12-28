@@ -14,7 +14,7 @@ import type { FakeTime } from '../support/time';
 const SIMPLE: Partial<Record<Action['type'], string>> = {
   tsumo: 'Tsumo',
   ron: 'Ron',
-  'nine-terminals': 'Abort: nine terminals',
+  'nine-terminals': 'Ryuukyoku',
   pass: 'Pass',
 };
 const CALLS: Partial<Record<Action['type'], string>> = { chi: 'Chi', pon: 'Pon', kan: 'Kan', ankan: 'Kan', kakan: 'Kan' };

@@ -7,11 +7,11 @@ Everything is bundled. The page loads nothing from other servers.
 | Faces of the 34 kinds, `src/client/tiles/*.svg` | [FluffyStuff/riichi-mahjong-tiles](https://github.com/FluffyStuff/riichi-mahjong-tiles), folder `Regular`, commit `26e127ba2117f45cdce5ea0225748cc0cfad3169`, fetched 2026-12-27 | Public domain ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)), says its `LICENSE.md` |
 | Haku, Shiro Pocchi, tile backs, the dots, and the red, orange, gold and rainbow colors | Drawn for this project in `scripts/make-tiles.mjs` and `table.css` | Part of this project |
 | `public/icon.svg`, table, sticks and chips | Drawn for this project | Part of this project |
-| `chi`, `pon`, `kan`, `riichi` and `ron` in `src/client/buttons/` | Cut out of a screenshot of the default buttons in Riichi City, which the owner supplied on 2026-12-27 | **Belongs to the makers of Riichi City.** This project has no licence for it |
-| The other pictures in `src/client/buttons/` | The plates of the same screenshot without their words, with new words in Noto Sans SC Black | The plates as above; the font is under the SIL Open Font License 1.1 |
+| The ten buttons, `src/client/buttons/*.svg` | Drawn for this project in `scripts/make-buttons.py`. The words are outlines of Noto Sans SC Black, from `@fontsource/noto-sans-sc` 6.0.0 | Part of this project; the font is under the [SIL Open Font License 1.1](https://openfontlicense.org) |
 
 `scripts/make-tiles.mjs` turns the original files into the bundled ones. It removes everything but the shapes, adjusts some
-colors, and builds the special tiles. The usage is at the top of the script. No sounds or fonts are bundled.
+colors, and builds the special tiles. `scripts/make-buttons.py` draws the buttons. The usage is at the top of each script.
+No sounds or fonts are bundled.
 
 ## How to tell the 17 special tiles apart
 
@@ -47,4 +47,4 @@ called 东, 南, 西 and 北. No font is bundled for them: every current desktop
 
 React is part of the page that `npm run build` makes, so its MIT notice has to go with that page if you pass it on.
 
-This project itself has no licence yet. Until its owner adds one, others may not reuse the code or the drawn tiles.
+This project itself has no licence yet. Until its owner adds one, others may not reuse the code, the drawn tiles or the buttons.

@@ -20,7 +20,7 @@ interface Draft {
   choosing: 'Chi' | 'Pon' | 'Kan' | null;
 }
 /** Loaded with the page, so that the first offer does not wait for its pictures. */
-const BUTTONS = import.meta.glob<string>('../buttons/*.png', { eager: true, query: '?url', import: 'default' });
+const BUTTONS = import.meta.glob<string>('../buttons/*.svg', { eager: true, query: '?url', import: 'default' });
 for (const url of Object.values(BUTTONS)) new Image().src = url;
 
 const EMPTY = { selected: null, riichi: null, choosing: null };
@@ -122,7 +122,7 @@ export function Hand({ session, state, room, table }: TableProps) {
       <div className="switches" role="group" aria-label="Automatic play">
         {SWITCHES.map(([name, text, title]) => (
           <button key={name} type="button" role="switch" aria-checked={auto[name]} title={title} onClick={() => toggle(name)}>
-            <i aria-hidden /> {text}
+            {text}
           </button>
         ))}
       </div>
@@ -169,7 +169,7 @@ export function Hand({ session, state, room, table }: TableProps) {
                   />
                 ),
             )}
-            {simple('nine-terminals', 'Abort: nine terminals')}
+            {simple('nine-terminals', 'Ryuukyoku')}
             {simple('pass', 'Pass')}
             {passing && <ActionButton look="pass" text="Pass" onClick={() => session.answer(passing)} />}
           </>
@@ -217,7 +217,7 @@ function useOrder(hand: readonly TileId[], sort: boolean): readonly TileId[] {
 /** A picture from `src/client/buttons`, with the name of the action for tests and screen readers. */
 const ActionButton = ({ look, text, onClick }: { look: string; text: string; onClick: () => void }) => (
   <button type="button" onClick={onClick}>
-    <img src={BUTTONS[`../buttons/${look}.png`]} alt={text} draggable={false} />
+    <img src={BUTTONS[`../buttons/${look}.svg`]} alt={text} draggable={false} />
   </button>
 );
 

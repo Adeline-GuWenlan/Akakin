@@ -161,7 +161,7 @@ test('chi and pon stand in one line right of the middle, just above the hand: ch
   expect(pon.x + pon.width).toBeLessThan(pass.x);
   for (const other of [chi, pass]) expect([other.y, other.height]).toEqual([pon.y, pon.height]);
   expect(pon.width).toBeGreaterThan(130);
-  expect(pon.height).toBeGreaterThan(60);
+  expect(pon.height).toBeCloseTo(42, 1);
 });
 
 test('a furiten player sees nothing at all: no Ron and no word about it', async ({ table }) => {

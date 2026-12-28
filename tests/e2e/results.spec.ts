@@ -237,7 +237,7 @@ test('four equal winds', async ({ table }) => {
 
 test('nine terminals and honors', async ({ table }) => {
   await table.open([{ hands: ['19m19p19s1234z258m', JUNK[1], JUNK[2], JUNK[3]], draws: '8p' }]);
-  await table.press(0, 'Abort: nine terminals');
+  await table.press(0, 'Ryuukyoku');
   await expectResult(table, 'nine-terminals', NO_CHIPS, NO_CHIPS, async (page) => {
     await expect(page.getByTestId('shown-0').locator('[data-tile]')).toHaveCount(14);
   });
