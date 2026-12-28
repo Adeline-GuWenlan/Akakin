@@ -3,8 +3,9 @@
 //   git clone https://github.com/FluffyStuff/riichi-mahjong-tiles.git
 //   node scripts/make-tiles.mjs riichi-mahjong-tiles/Regular
 //
-// The faces are cut down to plain shapes. Red and gold tiles have the ordinary ground, and only their pattern is special:
-// red on red tiles, gold and black on gold tiles. A dot marks the two red tiles that can be wild.
+// The faces are cut down to plain shapes. Special tiles have the ordinary ground and the ordinary drawing, and only its
+// colors are special: red on red tiles, gold and black on gold tiles, five colors on the Prismatic 5p. A dot marks the two
+// red tiles that can be wild.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -66,7 +67,7 @@ const GROUND = `<path fill="${IVORY}" d="M0 0H300V400H0Z"/>`;
 const placed = (drawing) => `<g transform="translate(17 24) scale(.88)">${drawing}</g>`;
 const plain = (drawing) => GROUND + placed(drawing);
 
-/** Every color becomes one ink. White stays, because it draws the lines inside coins and bamboo. */
+/** Every color becomes one ink, or what a function makes of it. White stays: it draws the lines inside coins and bamboo. */
 const inked = (drawing, ink) => drawing.replace(/#(?!ffffff)[0-9a-f]{6}/g, ink);
 
 const RED = '#e30613';
@@ -77,13 +78,13 @@ const red = (drawing, ink = RED) => plain(inked(drawing, ink));
 const dot = (x, y, r, ink = RED) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${ink}"/>`;
 
 /**
- * Gold tiles are gold and black, without outlines: an outline fills the narrow gaps, and small tiles blur. One soft light
+ * Gold tiles are gold and black, without extra outlines: those fill the narrow gaps, and small tiles blur. One soft light
  * runs over the gold from the upper left. Its brightest part stays darker than the ground, or thin lines would break there.
  */
 const BLACK = '#26211d';
 const SHEEN = [[0, '#b0740a'], [0.26, '#c99618'], [0.46, '#dbb552'], [0.64, '#c99618'], [1, '#b0740a']];
-const sheen = (x1, y1, x2, y2) =>
-  `<linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">` +
+const sheen = (x1, y1, x2, y2, units = 'userSpaceOnUse') =>
+  `<linearGradient id="gold" gradientUnits="${units}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">` +
   SHEEN.map(([offset, color]) => `<stop offset="${offset}" stop-color="${color}"/>`).join('') + '</linearGradient>';
 
 /** A character in gold. It is a mask on one sheet of gold, because the light must not start again in each stroke. */
@@ -96,57 +97,32 @@ const goldNumber = (drawing) =>
   goldSheet(drawing.replace(/#[0-9a-f]{6}/g, (color) => (color === DARK_RED ? color : 'none')), sheen(95, 180, 215, 370)) +
   placed(inked(drawing.replaceAll(DARK_RED, 'none'), BLACK));
 
-/** A ring around a flower, lighter than an ordinary coin. */
-const coin = (r) => {
-  const part = (share) => +(r * share).toFixed(1);
-  const petals = Array.from({ length: 8 }, (_, i) =>
-    `<ellipse cy="${-part(0.45)}" rx="${part(0.115)}" ry="${part(0.2)}" transform="rotate(${i * 45})"/>`).join('');
-  return `<circle r="${part(0.89)}" fill="none" stroke-width="${part(0.21)}"/><g stroke="none">${petals}<circle r="${part(0.13)}"/></g>`;
-};
-/** A slim stick of bamboo: two waisted joints, each with a slit. */
-const stick = (width, height) => {
-  const [a, b, end, top] = [width / 2, +(width * 0.33).toFixed(1), 7, 3.5];
-  const [bottom, middle] = [height / 2, (top + height / 2) / 2];
-  const bend = +((bottom - top) * 0.3).toFixed(1);
-  const joint =
-    `<path stroke="none" d="M${end - a} ${top}H${a - end}Q${a} ${top} ${a} ${top + end}C${a} ${top + bend} ${b} ${top + bend} ${b} ${middle}` +
-    `C${b} ${bottom - bend} ${a} ${bottom - bend} ${a} ${bottom - end}Q${a} ${bottom} ${a - end} ${bottom}H${end - a}` +
-    `Q${-a} ${bottom} ${-a} ${bottom - end}C${-a} ${bottom - bend} ${-b} ${bottom - bend} ${-b} ${middle}` +
-    `C${-b} ${top + bend} ${-a} ${top + bend} ${-a} ${top + end}Q${-a} ${top} ${end - a} ${top}Z"/>` +
-    `<path fill="none" stroke="${IVORY}" stroke-width="4.5" stroke-linecap="round" d="M0 ${top + bend}V${bottom - bend}"/>`;
-  return `${joint}<g transform="scale(1 -1)">${joint}</g>`;
-};
-/** The same shape in several places. The light starts again in each, so that all of them look alike. */
-const goldPattern = (shape, light, gold, black) =>
-  `<defs>${light}<g id="shape">${shape}</g></defs>${GROUND}` +
-  [...gold.map((at) => [at, 'url(#gold)']), ...black.map((at) => [at, BLACK])]
-    .map(([[x, y], ink]) => `<use xlink:href="#shape" x="${x}" y="${y}" fill="${ink}" stroke="${ink}"/>`).join('');
-const COIN_LIGHT = sheen(-26, -44, 26, 44);
-const STICK_LIGHT = sheen(-16, -62, 16, 62);
-/** Black takes the places that are dark red on an ordinary tile. No two shapes touch, not even on the 7p. */
-const GOLD_PATTERNS = {
-  '5p': goldPattern(coin(54), COIN_LIGHT, [[80, 94], [220, 94], [80, 306], [220, 306]], [[150, 200]]),
-  '7p': goldPattern(coin(45), COIN_LIGHT, [[62, 64], [150, 104], [238, 144]], [[101, 232], [199, 232], [101, 334], [199, 334]]),
-  '5s': goldPattern(stick(46, 146), STICK_LIGHT, [[70, 105], [230, 105], [70, 295], [230, 295]], [[150, 200]]),
-  '7s': goldPattern(stick(42, 112), STICK_LIGHT, [[60, 200], [150, 200], [240, 200], [60, 324], [150, 324], [240, 324]], [[150, 74]]),
-};
+/** Every ordinary coin has a black ring. On special tiles the ring has the color of its coin. */
+const RING = '#000000';
+const CIRCLE = /<circle cx="([^"]+)" cy="([^"]+)" r="[^"]+" fill="(#[0-9a-f]{6})"/g;
+/** The ink of a coin is the next color with the same centre, because each coin is drawn from the outside in. */
+const coloredRings = (drawing) =>
+  drawing.replace(CIRCLE, (circle, x, y, color, at) => {
+    if (color !== RING) return circle;
+    const inside = [...drawing.slice(at).matchAll(CIRCLE)].find((c) => c[1] === x && c[2] === y && ![RING, '#ffffff'].includes(c[3]));
+    return circle.replace(RING, inside[3]);
+  });
+/** The ordinary coins or sticks in gold. Black takes the places that are dark red on an ordinary tile. */
+const goldPattern = (drawing, light) =>
+  `<defs>${light}</defs>${plain(inked(coloredRings(drawing), (color) => (color === DARK_RED ? BLACK : 'url(#gold)')))}`;
+/**
+ * The light starts again in each coin and stick, so that all of them look alike. A coin's light is relative to the coin. A
+ * stick's is in the stick's own coordinates, because a straight line has no width that a light could be relative to.
+ */
+const COIN_LIGHT = sheen(0.26, 0.09, 0.74, 0.91, 'objectBoundingBox');
+const STICK_LIGHTS = { '5s': sheen(130, 661, 169, 849), '7s': sheen(389, 527, 411, 625) };
 
-const RAINBOW = ['#e23b3b', '#f08a1d', '#e8c400', '#2fa84f', '#2b7de0', '#8a45d6'];
-/** Striped edges and five coins of different colors: no other tile looks like this, not even in grey. */
-function prismatic() {
-  const stripes = Array.from({ length: 24 }, (_, i) => {
-    const x = -400 + i * 32;
-    return `<path fill="${RAINBOW[i % 6]}" d="M${x} 400 L${x + 400} 0h32L${x + 32} 400Z"/>`;
-  }).join('');
-  const coin = (x, y, color) =>
-    `<g transform="translate(${x} ${y})"><circle r="42" fill="${color}"/><circle r="28" fill="none" stroke="#fff" stroke-width="7"/>` +
-    '<circle r="11" fill="#fff"/></g>';
-  return (
-    stripes +
-    '<path fill="#fffdf6" d="M66 30H234A30 30 0 0 1 264 60V340A30 30 0 0 1 234 370H66A30 30 0 0 1 36 340V60A30 30 0 0 1 66 30Z"/>' +
-    coin(92, 92, RAINBOW[0]) + coin(208, 92, '#d06a00') + coin(150, 200, RAINBOW[3]) + coin(92, 308, RAINBOW[4]) +
-    coin(208, 308, RAINBOW[5])
-  );
+/** The colors of the Prismatic 5p in the order of the drawing: the upper two coins, the lower two, and the middle one. */
+const RAINBOW = ['#e23b3b', '#f08a1d', '#2b7de0', '#8a45d6', '#2fa84f'];
+/** The ordinary 5p with a color of its own for each coin. Each coin in the drawing begins with its ring. */
+function prismatic(drawing) {
+  let coin = -1;
+  return plain(inked(drawing, (color) => RAINBOW[color === RING ? ++coin : coin]));
 }
 
 mkdirSync(target, { recursive: true });
@@ -163,5 +139,6 @@ file('7zr', red(faces['7z'], ORANGE) + dot(256, 46, 24, ORANGE));
 file('5zr', GROUND + dot(150, 200, 46));
 for (const name of ['5m', '7m']) file(`${name}g`, goldNumber(faces[name]));
 for (const name of ['4z', '6z']) file(`${name}g`, goldHonor(faces[name]));
-for (const [name, content] of Object.entries(GOLD_PATTERNS)) file(`${name}g`, content);
-file('5px', prismatic());
+for (const name of ['5p', '7p']) file(`${name}g`, goldPattern(faces[name], COIN_LIGHT));
+for (const name of ['5s', '7s']) file(`${name}g`, goldPattern(faces[name], STICK_LIGHTS[name]));
+file('5px', prismatic(faces['5p']));

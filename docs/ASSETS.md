@@ -5,7 +5,7 @@ Everything is bundled. The page loads nothing from other servers.
 | Asset | Origin | Licence |
 | --- | --- | --- |
 | Faces of the 34 kinds, `src/client/tiles/*.svg` | [FluffyStuff/riichi-mahjong-tiles](https://github.com/FluffyStuff/riichi-mahjong-tiles), folder `Regular`, commit `26e127ba2117f45cdce5ea0225748cc0cfad3169`, fetched 2026-12-27 | Public domain ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)), says its `LICENSE.md` |
-| Haku, Shiro Pocchi, the Prismatic 5p, the coins and sticks of the gold 5p, 7p, 5s and 7s, tile backs, the dots, and the red, orange and gold colors | Drawn for this project in `scripts/make-tiles.mjs` and `table.css` | Part of this project |
+| Haku, Shiro Pocchi, tile backs, the dots, and the red, orange, gold and rainbow colors | Drawn for this project in `scripts/make-tiles.mjs` and `table.css` | Part of this project |
 | `public/icon.svg`, table, sticks and chips | Drawn for this project | Part of this project |
 
 `scripts/make-tiles.mjs` turns the original files into the bundled ones. It removes everything but the shapes, adjusts some
@@ -13,22 +13,22 @@ colors, and builds the special tiles. The usage is at the top of the script. No 
 
 ## How to tell the 17 special tiles apart
 
-Red and gold tiles have the same ground as all others. Only the pattern or character is different:
+Special tiles have the same ground and the same drawing as all others. Only the colors of the pattern or character are different:
 
 | Tiles | Look | The ordinary tile |
 | --- | --- | --- |
 | Red 3s, red 5s | The whole pattern is bright red | Black, blue or green, with some dark red |
 | Gold 5m, gold 7m | The number is black and the 萬 is gold | The 萬 is dark red |
-| Gold 5p, 7p, 5s, 7s | Slim gold coins or sticks, and black ones where the ordinary tile has dark red | Heavier coins or sticks in blue, black, green and dark red |
+| Gold 5p, 7p, 5s, 7s | Gold coins or sticks, and black ones where the ordinary tile has dark red | Blue coins in black rings or green sticks, with some dark red |
 | Golden Pei, Golden Hatsu | The whole character is gold | Blue, green |
 | Aka Chun | Orange, with an **orange dot** in the corner | Dark red, no dot |
 | Shiro Pocchi | One **red dot** in the middle | Haku: completely blank |
-| Prismatic 5p | **Striped** edge and five coins of different colors | |
+| Prismatic 5p | Red, orange, green, blue and purple: **each coin has its own color** | Four blue coins and a dark red one, in black rings |
 
 The dot means that the tile can be wild.
 
-The gold is a muted one with a single soft light, and it has no outline. An outline fills the narrow gaps between and inside the
-coins and sticks, and then small tiles blur.
+The gold is a muted one with a single soft light, and it has no outline of its own. Another outline would fill the narrow gaps
+between and inside the coins and sticks, and then small tiles blur.
 
 Every tile also has its name as a tooltip and for screen readers, for example "Gold 5 pin". The winds are
 called 东, 南, 西 and 北. No font is bundled for them: every current desktop system has one.
