@@ -66,8 +66,10 @@ Good to know:
 - **Discard:** click a tile to select it, and click it again to discard it. Clicking another tile moves the selection.
 - **Riichi and Open Riichi:** press the button, then choose one of the bright tiles in the same way. **Cancel** or Escape
   takes it back until the second click. A Riichi costs 1,000 points, and its blue stick lies in the middle.
-  Whoever wins takes all sticks, also those of others, and the top left corner counts them. Open Riichi costs nothing and
-  shows your wait to everybody. An open hand can declare neither.
+  Whoever wins takes all sticks, also those of others, and the top left corner counts them. Open Riichi costs nothing. It
+  shows the others the tiles around your wait, for example 6 and 8 if you wait for 7, and they have to work out the wait
+  themselves. These tiles lie in the middle of your row, wherever they are in your hand, and you see an eye above each of
+  them. An open hand can declare neither.
 - **Honba and sticks:** each hand without a winner, and each win of the dealer, adds a honba. The next winner gets 1,500 points
   for each honba and all riichi sticks on the table, also those of earlier hands. The result lists both in lines of their own.
 - **After a riichi** your hand is locked, and the server discards what you draw after one second. It asks you only when you
@@ -88,7 +90,7 @@ Good to know:
 - **Kans:** a closed kan (暗杠) has twice the fu of an open one (明杠), and only a closed one keeps the hand closed. The result
   names each kan with its fu.
 - **Same tiles:** point at any open tile, and every tile of that kind on the table lights up, whatever its color. This works
-  for your own hand, discards, melds, indicators and shown waits, also when it is not your turn.
+  for your own hand, discards, melds, indicators and the tiles of an Open Riichi, also when it is not your turn.
 - **Rivers:** a discard that somebody calls goes to their meld, and the next discard takes its place.
 - **Chips:** everybody starts with 20. At the end, each chip above or below 20 is worth 2,000 points.
 - **Clock:** "5 + 20" means 5 free seconds for this decision and 20 more for the whole hand. When both are used up, the

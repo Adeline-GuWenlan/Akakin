@@ -36,7 +36,7 @@ Constants and provisional rules are in `src/engine/scoring/config.ts`. Interpret
 | 17 special tiles, each replacing an ordinary copy; 136 tiles in all | Akakin |
 | Aka Chun, Shiro Pocchi and Golden Hatsu as wild tiles; Golden Pei chips | Akakin |
 | Riichi costs 1,000 points, paid once nobody wins on its discard. The next winner takes the stick, whoever paid it | EMA 3.3.10; the owner |
-| Open Riichi costs nothing and shows only the wait | House rules, Akakin |
+| Open Riichi costs nothing and shows the tiles around the wait, but not the wait ([T10](ASSUMPTIONS.md)) | Akakin; the owner |
 | After a draw the sticks stay on the table for the next winner. At the end of the match, first place gets the rest | EMA 3.3.10, 3.7 |
 | Each draw or abort, and each win of the dealer, adds a honba. A winner gets 1,500 for each one (500 from each player on a Tsumo) and all sticks, also those of earlier hands. A win by others clears the honba | House rules, Akakin; the owner; EMA 3.4.4 |
 | 25,000 start, 30,000 return, uma 30/10, busting, honba 1,500, 20 chips to start with, chips at 2,000 | House rules, Akakin |
@@ -75,6 +75,8 @@ Constants and provisional rules are in `src/engine/scoring/config.ts`. Interpret
   last tile and the riichi of the discarder from the public course of the match, and adds honba and riichi bets itself.
 - `tests/engine/random/offers.test.ts` finds all waits by brute force and tracks furiten from public events. Ron, Riichi and
   Open Riichi must be offered exactly when these say so.
+- `tests/engine/shown.test.ts` searches all parts of random ready hands in the same way. What an Open Riichi shows must explain
+  the whole wait, and no smaller part may do so.
 - On 2026-12-27, 50,000 random hands without special tiles were also compared with the Python package `mahjong` 2.3.0
   (open All Simples on, no red dora, no double yakuman, no rounding up to a mangan). All payments that it can judge were
   equal. It knows neither Seven Pairs with four equal tiles nor liability, so 3,368 such hands were left out.
