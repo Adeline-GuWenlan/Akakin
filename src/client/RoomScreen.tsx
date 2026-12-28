@@ -40,7 +40,7 @@ export function RoomScreen({ session, state, room }: Props) {
             )}
             <LobbyStatus session={session} state={state} room={room} />
             <ShareLink origin={state.publicOrigin} />
-            {room.recorded && <p className="recorded">The host's computer records every match: names, tiles, actions and results.</p>}
+            {room.recorded && <p className="recorded">The host's computer records every match: names, tiles, actions, times and results.</p>}
           </>
         )}
       </div>

@@ -156,8 +156,9 @@ red 5s, gold 5s and gold 7s stay.
 | --- | --- | --- | --- | --- | --- |
 | there is | `7zd` | `5zd` | `6zd` | `4zd` | `5pb` |
 
-The same seed puts all other tiles in the same places. Only a program that calls the engine can choose this deck. The server that
-people play on never does, and no message, variable or start option changes that.
+The same seed puts all other tiles in the same places. The constants in `rules` stay as they are, so they still name tiles that
+this deck does not have. Only a program that calls the engine can choose this deck. The server that people play on never does,
+and no message, variable or start option changes that.
 
 `matchLog(folder)` of `src/server/match-log.ts` writes the same files for matches between programs. `tests/support/record.ts`
 shows how: it plays seeded matches in a `Room`. The commands above read them with `MATCH_LOG=<folder>`.
