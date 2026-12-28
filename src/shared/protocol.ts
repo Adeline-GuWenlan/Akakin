@@ -98,6 +98,8 @@ export interface RoomView {
   you: Seat | null;
   /** This window may make a new link for a seat that has lost its window. */
   mayRenew: boolean;
+  /** The host's computer keeps a record of every match in this room. */
+  recorded: boolean;
   /** This recipient's view of the table. Null in the lobby, for visitors, and for players who joined after the match. */
   table: TableView | null;
 }

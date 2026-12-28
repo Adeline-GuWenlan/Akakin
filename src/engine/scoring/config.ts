@@ -6,6 +6,9 @@
  */
 import { EAST, NORTH, SOUTH, WEST } from '../tiles';
 
+/** Stands in every match log. Raise it with each change that lets the same tiles and actions end in another result. */
+export const RULES_VERSION = 1;
+
 export const RULES = {
   startingPoints: 25_000,
   /** Points are counted from here at the end. The 5,000 per player above the start is the oka, won by first place. */

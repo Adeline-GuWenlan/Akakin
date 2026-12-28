@@ -6,24 +6,29 @@ import { viewFor } from '../engine/view';
 import type { TableView } from '../shared/protocol';
 import { SEATS, type Seat } from '../shared/seats';
 import { DecisionClock, type Asked } from './clock';
+import type { HandNotes, Maker } from './match-log';
 
 export type PlayOutcome = 'applied' | 'stale' | 'illegal';
 
 export class Table {
   private state: MatchState;
   private readonly clock = new DecisionClock();
-  private dealtAt: number;
+  private notes: HandNotes;
   private reported = false;
 
   /** `onDealOver` hears of each deal once: when its hand ends, or when the table closes before that. */
   constructor(
     options: MatchOptions,
     now: number,
-    private readonly onDealOver: (state: MatchState, dealtAt: number) => void = () => {},
+    private readonly onDealOver: (state: MatchState, notes: HandNotes) => void = () => {},
   ) {
     this.state = createMatch(options);
-    this.dealtAt = now;
+    this.notes = this.newNotes(now);
     this.clock.update(this.asked(), now);
+  }
+
+  private newNotes(now: number): HandNotes {
+    return { dealtAt: now, bets: this.state.bets, actions: [] };
   }
 
   /**
@@ -35,7 +40,7 @@ export class Table {
     if (!isPending(this.state.step, seat) || this.state.decisions[seat] !== decision) return 'stale';
     if (forcedDiscard(this.state, seat)) return 'stale';
     try {
-      this.advance(seat, action, now);
+      this.advance(seat, action, now, 'player');
       return 'applied';
     } catch (error) {
       if (error instanceof IllegalAction) return 'illegal';
@@ -47,7 +52,8 @@ export class Table {
   expire(now: number): boolean {
     let changed = false;
     for (let first = this.clock.first(); first && first.deadline <= now; first = this.clock.first()) {
-      this.advance(first.seat, timeoutAction(this.state, first.seat)!, now);
+      const by = forcedDiscard(this.state, first.seat) ? 'riichi' : 'clock';
+      this.advance(first.seat, timeoutAction(this.state, first.seat)!, now, by);
       changed = true;
     }
     return changed;
@@ -67,12 +73,14 @@ export class Table {
     return { ...view, clock: view.decision && this.clock.view(seat) };
   }
 
-  private advance(seat: Seat, action: Action, now: number): void {
-    const { deal } = this.state;
+  private advance(seat: Seat, action: Action, now: number, by: Maker): void {
+    const { deal, result } = this.state;
     this.state = claimManeman(applyAction(this.state, seat, action));
+    // Leaving the result is no longer a part of the hand.
+    if (!result) this.notes.actions.push({ seat, ms: this.clock.waited(seat, now), by, action });
     if (this.state.deal !== deal) {
       this.clock.newHand();
-      this.dealtAt = now;
+      this.notes = this.newNotes(now);
       this.reported = false;
     }
     if (this.state.result) this.report();
@@ -87,7 +95,7 @@ export class Table {
   private report(): void {
     if (this.reported) return;
     this.reported = true;
-    this.onDealOver(this.state, this.dealtAt);
+    this.onDealOver(this.state, this.notes);
   }
 
   private asked(): (Asked | null)[] {

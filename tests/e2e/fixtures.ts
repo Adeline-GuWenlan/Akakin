@@ -6,10 +6,10 @@ import { test as base, expect, type BrowserContext, type Page } from '@playwrigh
 
 export { expect };
 
-/** The real startup command, on a free port and with its shuffle log in a folder of its own. `words` follow the command. */
+/** The real startup command, on a free port and with its logs in a folder of its own. `words` follow the command. */
 export async function startServer(words: string[] = [], more: Record<string, string> = {}) {
   const folder = mkdtempSync(join(tmpdir(), 'akakin-e2e-'));
-  const env = { ...process.env, PORT: '0', AKAKIN_UPDATE: 'off', SHUFFLE_LOG: join(folder, 'logs', 'shuffles.jsonl'), ...more };
+  const env = { ...process.env, PORT: '0', AKAKIN_UPDATE: 'off', SHUFFLE_LOG: join(folder, 'logs', 'shuffles.jsonl'), MATCH_LOG: join(folder, 'logs', 'matches'), ...more };
   const child = spawn(process.execPath, ['scripts/start.mjs', ...words], { env });
   const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()));
   let output = '';

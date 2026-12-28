@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { startApp } from './http';
+import { isLogOff, matchFolder, matchLog } from './match-log';
 import { logPath, shuffleLog } from './shuffle-log';
 import { openTunnel, tunnelProblem } from './tunnel';
 
@@ -33,6 +34,7 @@ try {
     port,
     clientDir: fileURLToPath(new URL('../client', import.meta.url)),
     recordDeal: shuffleLog(logPath(import.meta.url)),
+    ...(isLogOff() ? {} : { recordMatch: matchLog(matchFolder(import.meta.url)) }),
   });
   const local = `http://localhost:${app.port}`;
   console.log(`Akakin is running at ${local}`);

@@ -58,6 +58,11 @@ export class DecisionClock {
     return { freeUntil, deadline: freeUntil + reserve, reserve };
   }
 
+  /** How long the seat has been asked for its open decision. */
+  waited(seat: Seat, now: number): number {
+    return Math.max(0, now - (this.open[seat]?.at ?? now));
+  }
+
   /** The seat whose time runs out first, if any seat is asked for something. */
   first(): { seat: Seat; deadline: number } | null {
     let first: { seat: Seat; deadline: number } | null = null;

@@ -27,7 +27,7 @@ function honest(): { sent: string[][]; states: MatchState[] } {
       const table = { ...view, clock: view.decision ? clock : null };
       if (JSON.stringify(table) === last) continue;
       last = JSON.stringify(table);
-      const room = { roomId: 'abcdefghijkm', phase: 'table' as const, epoch: 1, seats, players: seats.map((s) => s.name), you: seat, mayRenew: false, table };
+      const room = { roomId: 'abcdefghijkm', phase: 'table' as const, epoch: 1, seats, players: seats.map((s) => s.name), you: seat, mayRenew: false, recorded: true, table };
       texts.push(JSON.stringify({ v: 1, type: 'room', now: 5, room } satisfies ServerMessage));
     }
     return texts;

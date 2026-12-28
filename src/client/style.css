@@ -58,6 +58,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .tags .offline { color: var(--aka); }
 .centre { grid-area: centre; align-self: center; display: grid; gap: 14px; justify-items: center; text-align: center; }
 .centre label { text-align: left; }
+.recorded { color: var(--muted); font-size: 0.9rem; }
 .seat-link { display: grid; gap: 12px; justify-items: center; text-align: center; }
 .seat-link label { text-align: left; }
 .share { display: grid; gap: 10px; width: 100%; justify-items: center; }

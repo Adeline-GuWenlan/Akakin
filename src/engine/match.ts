@@ -19,7 +19,7 @@ import { RULES } from './scoring/config';
 import { addDeltas, chipPayment, honbaPayment, noDeltas, pointPayment } from './scoring/payments';
 import type { Meld, WinResult } from './scoring/types';
 import { shownTiles, waits } from './shape';
-import { GOLDEN_PEI, isTerminalOrHonor, isWind, kindOf, sortTiles, type Kind, type TileId } from './tiles';
+import { GOLDEN_PEI, isTerminalOrHonor, isWind, kindOf, plainCopy, sortTiles, type Kind, type TileId } from './tiles';
 import type { Action, Discard, FinalResult, HandResult, MatchState, PublicEvent, SeatHand, Step } from './types';
 import { FIRST_DRAW, HAND_SIZE, doraIndicators, replacementTile, shuffledWall, uraIndicators } from './wall';
 
@@ -34,11 +34,14 @@ export interface MatchOptions {
   seed: string;
   /** For tests: the exact wall of the first deal. */
   firstWall?: TileId[];
+  /** For training: special tiles to replace by ordinary copies in every shuffle, such as `PLAIN_IN_TRAINING`. */
+  plain?: readonly TileId[];
 }
 
-export function createMatch({ seed, firstWall }: MatchOptions): MatchState {
+export function createMatch({ seed, firstWall, plain = [] }: MatchOptions): MatchState {
   const state: MatchState = {
     seed,
+    plain,
     deal: 0,
     round: 0,
     dealer: 0,
@@ -59,12 +62,15 @@ export function createMatch({ seed, firstWall }: MatchOptions): MatchState {
     next: null,
     final: null,
   };
-  deal(state, firstWall ?? shuffledWall(seed, 0));
+  deal(state, firstWall ?? nextShuffle(state));
   return state;
 }
 
-/** The state after a legal action. The given state is not changed. Anything not offered to the seat throws. */
-export function applyAction(state: MatchState, seat: Seat, action: Action): MatchState {
+/**
+ * The state after a legal action. The given state is not changed. Anything not offered to the seat throws. For replays:
+ * `nextWall` is dealt instead of a new shuffle if this action starts the next hand.
+ */
+export function applyAction(state: MatchState, seat: Seat, action: Action, nextWall?: TileId[]): MatchState {
   if (!isPending(state.step, seat)) throw new IllegalAction('Nothing is asked of this seat.');
   const legal = state.step.options[seat]!.find((option) => sameAction(option, action));
   if (!legal) throw new IllegalAction('That action is not available.');
@@ -82,7 +88,7 @@ export function applyAction(state: MatchState, seat: Seat, action: Action): Matc
       break;
     case 'result':
       step.options[seat] = [];
-      if (SEATS.every((s) => !isPending(step, s))) proceed(draft);
+      if (SEATS.every((s) => !isPending(step, s))) proceed(draft, nextWall);
       break;
     case 'over':
       throw new IllegalAction('The match is over.');
@@ -109,6 +115,11 @@ function ask(state: MatchState, step: Step): void {
 }
 
 // --- Dealing and turns ---
+
+function nextShuffle({ seed, deal, plain }: MatchState): TileId[] {
+  const wall = shuffledWall(seed, deal);
+  return plain.length === 0 ? wall : wall.map((tile) => (plain.includes(tile) ? plainCopy(tile) : tile));
+}
 
 function deal(state: MatchState, wall: TileId[]): void {
   state.wall = wall;
@@ -481,7 +492,7 @@ function dealerLeads({ points, dealer }: MatchState): boolean {
 }
 
 /** Everyone has seen the result: deal the next hand, or finish the match. */
-function proceed(state: MatchState): void {
+function proceed(state: MatchState, nextWall?: TileId[]): void {
   if (!state.next) {
     state.final = finalResult(state);
     announceNew(state);
@@ -491,7 +502,7 @@ function proceed(state: MatchState): void {
   }
   Object.assign(state, state.next);
   state.deal += 1;
-  deal(state, shuffledWall(state.seed, state.deal));
+  deal(state, nextWall ?? nextShuffle(state));
 }
 
 /**

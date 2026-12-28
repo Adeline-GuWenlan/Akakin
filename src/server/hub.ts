@@ -13,7 +13,7 @@ import { SEATS, type Seat } from '../shared/seats';
 import { systemTime, type TimeSource } from './clock';
 import { Rejection, Room, type RoomOptions } from './room';
 
-export interface HubOptions extends Pick<RoomOptions, 'newMatch' | 'recordDeal'> {
+export interface HubOptions extends Pick<RoomOptions, 'newMatch' | 'recordDeal' | 'recordMatch'> {
   /** The time behind the game clock. Connection checks always use real time. */
   time?: TimeSource;
   /** How long the window that controls a seat has to answer a ping before another window may have the seat. */
@@ -361,9 +361,14 @@ export class Hub {
       this.rooms.delete(abandoned.room.id);
     }
     const id = Array.from({ length: 12 }, () => ROOM_ID_ALPHABET[randomInt(ROOM_ID_ALPHABET.length)]).join('');
-    const { newMatch, recordDeal } = this.options;
+    const { newMatch, recordDeal, recordMatch } = this.options;
     const entry: RoomEntry = {
-      room: new Room(id, { now: () => this.time.now(), ...(newMatch ? { newMatch } : {}), ...(recordDeal ? { recordDeal } : {}) }),
+      room: new Room(id, {
+        now: () => this.time.now(),
+        ...(newMatch ? { newMatch } : {}),
+        ...(recordDeal ? { recordDeal } : {}),
+        ...(recordMatch ? { recordMatch } : {}),
+      }),
       connections: new Set(),
       controllers: SEATS.map(() => null),
       local: SEATS.map(() => false),

@@ -37,10 +37,15 @@ export const TILES: readonly TileId[] = Array.from({ length: KINDS }, (_, kind) 
   return [...(SPECIAL_COPIES[name] ?? ''), ...'abcd'].slice(0, 4).map((copy) => (name + copy) as TileId);
 }).flat();
 
-const INDEX = new Map<string, number>(TILES.map((tile, index) => [tile, index]));
+/** Orders every id that a `TileId` can be, also the stand-ins of a training deck: eight places for each kind. */
+const INDEX = new Map<string, number>(
+  Array.from({ length: KINDS }, (_, kind) => [...'rgxabcd'].map((copy, i) => [kindName(kind) + copy, kind * 8 + i] as const)).flat(),
+);
+const IN_GAME = new Set<string>(TILES);
 
-export const isTileId = (text: string): text is TileId => INDEX.has(text);
-export const kindOf = (tile: TileId): Kind => INDEX.get(tile)! >> 2;
+/** Whether this is one of the 136 tiles of the game. */
+export const isTileId = (text: string): text is TileId => IN_GAME.has(text);
+export const kindOf = (tile: TileId): Kind => INDEX.get(tile)! >> 3;
 export const compareTiles = (a: TileId, b: TileId): number => INDEX.get(a)! - INDEX.get(b)!;
 export const sortTiles = (tiles: readonly TileId[]): TileId[] => [...tiles].sort(compareTiles);
 
@@ -54,6 +59,12 @@ export const SHIRO_POCCHI: TileId = '5zr';
 export const GOLDEN_HATSU: TileId = '6zg';
 export const GOLDEN_PEI: TileId = '4zg';
 export const PRISMATIC_5P: TileId = '5px';
+
+/** The special tiles that a training deck makes ordinary. It keeps the red 3s, red 5s, gold 5s and gold 7s. */
+export const PLAIN_IN_TRAINING: readonly TileId[] = [AKA_CHUN, SHIRO_POCCHI, GOLDEN_HATSU, GOLDEN_PEI, PRISMATIC_5P];
+
+/** The ordinary copy that takes the place of a special tile in a training deck. No tile of the game has this id. */
+export const plainCopy = (special: TileId): TileId => (special.slice(0, 2) + 'dcb'[TILES.indexOf(special) % 4]) as TileId;
 
 /** Ordinary copies of a kind are interchangeable. Special copies are not. */
 export const sameVariant = (a: TileId, b: TileId): boolean =>
