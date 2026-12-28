@@ -1,10 +1,10 @@
 /** Complete matches through real sockets. A copy of the engine, fed with the same actions, says what is true. */
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { pendingSeats, timeoutAction } from '../../src/engine/legal';
+import { forcedDiscard, pendingSeats, timeoutAction } from '../../src/engine/legal';
 import { applyAction, createMatch } from '../../src/engine/match';
 import type { Action, MatchState } from '../../src/engine/types';
 import { viewFor } from '../../src/engine/view';
-import type { ServerMessage } from '../../src/shared/protocol';
+import { RIICHI_DISCARD_MS, type ServerMessage } from '../../src/shared/protocol';
 import { SEATS, type Seat } from '../../src/shared/seats';
 import { checkText } from '../support/leaks';
 import { seededRandom, sensible, type Style } from '../support/players';
@@ -84,7 +84,11 @@ class Match {
     while (this.truth.step.type !== 'over') {
       const seats = pendingSeats(this.truth);
       const seat = seats[Math.floor(random() * seats.length)]!;
-      await this.play(seat, choose(this.windows[seat]!.room!.table!, random));
+      const forced = forcedDiscard(this.truth, seat);
+      if (forced) {
+        time.advance(RIICHI_DISCARD_MS);
+        await this.expect(seat, forced);
+      } else await this.play(seat, choose(this.windows[seat]!.room!.table!, random));
     }
   }
 }

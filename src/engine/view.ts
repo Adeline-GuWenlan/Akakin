@@ -1,6 +1,6 @@
 /** What one seat may see. Built field by field: nothing is copied from the state as a whole and then trimmed. */
 import { SEATS, type Seat } from '../shared/seats';
-import { isPending, remaining, seatWind } from './legal';
+import { forcedDiscard, isPending, remaining, seatWind } from './legal';
 import { RULES } from './scoring/config';
 import type { Meld } from './scoring/types';
 import type { Kind, TileId } from './tiles';
@@ -26,7 +26,10 @@ export interface SeatView {
   /** Your own tiles, in hand order, without the drawn one. */
   hand: TileId[];
   drawn: TileId | null;
-  /** What you are asked for, or null. The number is your own count of decisions, and an answer must repeat it. */
+  /**
+   * What you are asked for, or null. The number is your own count of decisions, and an answer must repeat it. You are not
+   * asked for the only possible discard after a riichi: the server makes it.
+   */
   decision: { id: number; actions: Action[] } | null;
   events: PublicEvents;
   result: HandResult | null;
@@ -43,6 +46,8 @@ export interface PlayerView {
   melds: Meld[];
   discards: Discard[];
   riichi: 'riichi' | 'open' | null;
+  /** The bet of 1,000 points for this hand's riichi lies on the table. Open Riichi has none. */
+  stick: boolean;
   /** Every kind that completes an Open Riichi hand. Null for everyone else. */
   openWaits: Kind[] | null;
 }
@@ -73,12 +78,13 @@ export function viewFor(state: MatchState, you: Seat): SeatView {
         melds: hand.melds.map(({ type, tiles, called, from }) => ({ type, tiles, called, from })),
         discards: hand.discards.map(({ tile, drawn, riichi, calledBy }) => ({ tile, drawn, riichi, calledBy })),
         riichi: hand.riichi ? (hand.riichi.open ? 'open' : 'riichi') : null,
+        stick: hand.riichi?.paid ?? false,
         openWaits: hand.riichi?.open ? hand.riichi.waits : null,
       };
     }),
     hand: own.concealed,
     drawn: own.drawn,
-    decision: isPending(step, you) ? { id: state.decisions[you]!, actions: step.options[you]! } : null,
+    decision: isPending(step, you) && !forcedDiscard(state, you) ? { id: state.decisions[you]!, actions: step.options[you]! } : null,
     events: state.events,
     result: state.result,
     final: state.final,

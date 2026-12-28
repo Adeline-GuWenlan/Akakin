@@ -1,5 +1,5 @@
 import { JUNK, type Deal } from '../support/deal';
-import { expect, test, tilesIn } from './rigged';
+import { expect, sourceOf, test, tilesIn } from './rigged';
 
 type Hands = Deal['hands'];
 const QUIET = [...JUNK] as Hands;
@@ -24,7 +24,7 @@ test('each window shows the table from its own side, and only what its player ma
       const box = (await page.getByTestId(`concealed-${other}`).boundingBox())!;
       const [dx, dy] = [box.x + box.width / 2 - middle.x - middle.width / 2, box.y + box.height / 2 - middle.y];
       expect(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'bottom' : 'top').toBe(position);
-      const html = await page.content();
+      const html = await sourceOf(page);
       for (const tile of hands[other]!) expect(html).not.toContain(tile);
     }
     // West has drawn its tile; it lies apart from the hand.
@@ -123,6 +123,43 @@ test('a call asks for the exact copies when they differ, and keeps the others', 
   await expect(table.own(2, '5pr')).toBeDisabled();
   await table.discard(2, '9ma');
   expect(await tilesIn(pages[2]!.getByTestId('hand'))).toContain('5pr');
+});
+
+test('a pon goes before a chi that was clicked first', async ({ table }) => {
+  const pages = await table.open([
+    { hands: ['5p147m369p47s1234z', '46p258m369s12356z', '5p5p19m147s114477z', JUNK[3]].map((hand) => hand.replace('5p5p', '5pr5pg')) as Hands, draws: '9p' },
+  ]);
+  await table.discard(0, '5pa');
+  await table.press(1, 'Chi');
+  await expect(pages[1]!.getByRole('group', { name: 'Actions' }).getByRole('button')).toHaveCount(0);
+  // The chi waits for West, and nobody learns about it.
+  for (const page of pages) await expect(page.locator('[data-meld]')).toHaveCount(0);
+  await table.press(2, 'Pon');
+  for (const page of pages) {
+    await expect(page.locator('[data-meld="pon"]')).toHaveCount(1);
+    await expect(page.locator('[data-meld="chi"]')).toHaveCount(0);
+    await expect(page.getByTestId('wind-2')).toHaveAttribute('data-active', 'true');
+  }
+  expect(await tilesIn(pages[1]!.getByTestId('hand'))).toHaveLength(13);
+});
+
+test('chi and pon stand right of the middle, just above the thirteenth tile: chi on the left, pon lower on the right', async ({ table }) => {
+  const pages = await table.open([{ hands: ['4p147m39p147s1234z', '44p56p19m19s12345z', JUNK[2], JUNK[3]], draws: '9p' }]);
+  await table.discard(0, '4pa');
+  await expect(table.action(1, 'Pon')).toBeVisible();
+  await pages[1]!.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
+  const box = async (name: string) => (await table.action(1, name).boundingBox())!;
+  const [chi, pon, pass] = [await box('Chi'), await box('Pon'), await box('Pass')];
+  const last = (await pages[1]!.getByTestId('hand').getByRole('button').nth(12).boundingBox())!;
+  const middle = (b: { x: number; width: number }) => b.x + b.width / 2;
+  expect(Math.abs(middle(pon) - middle(last))).toBeLessThan(last.width / 2);
+  const gap = last.y - pon.y - pon.height;
+  expect(gap).toBeGreaterThan(15);
+  expect(gap).toBeLessThan(60);
+  expect(middle(chi)).toBeGreaterThan(1280 / 2);
+  expect(chi.x + chi.width).toBeLessThan(pon.x);
+  expect(pon.x + pon.width).toBeLessThan(pass.x);
+  expect(chi.y + chi.height).toBeLessThan(pon.y + pon.height);
 });
 
 test('a furiten player sees nothing at all: no Ron and no word about it', async ({ table }) => {

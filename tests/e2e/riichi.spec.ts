@@ -1,5 +1,6 @@
 import { JUNK, type Deal } from '../support/deal';
-import { expect, test, tilesIn } from './rigged';
+import { RIICHI_DISCARD_MS } from '../../src/shared/protocol';
+import { expect, sourceOf, test, tilesIn } from './rigged';
 
 /** East draws 9m and is ready for 4s 7s. Discarding 9m or 6m keeps the hand ready. South can discard 4s. */
 const DEAL: Deal = {
@@ -33,6 +34,14 @@ test('Riichi: only eligible discards, cancelled twice, then declared', async ({ 
     await expect(plate).toContainText('24,000');
     await expect(plate.getByRole('group', { name: /^Waits/ })).toHaveCount(0);
     await expect(page.getByTestId('bets')).toHaveText('1 riichi stick');
+    // The stick lies in the middle, on the side of the player who paid it.
+    const stick = (await page.getByRole('img', { name: 'Riichi stick of Player 0' }).boundingBox())!;
+    const box = (await page.getByRole('region', { name: 'Wall and winds' }).boundingBox())!;
+    const river = (await page.getByTestId('area-0').getByRole('list').boundingBox())!;
+    expect(stick.x >= box.x && stick.y >= box.y && stick.x + stick.width <= box.x + box.width && stick.y + stick.height <= box.y + box.height).toBe(true);
+    const away = (a: typeof stick, b: typeof stick) => Math.hypot(a.x + a.width / 2 - b.x - b.width / 2, a.y + a.height / 2 - b.y - b.height / 2);
+    expect(away(stick, river)).toBeLessThan(away(box, river));
+    await expect(page.locator('.bet')).toHaveCount(1);
     await expect(page.getByTestId('area-0').locator('.river .sideways[data-tile="9ma"]')).toBeVisible();
   }
 });
@@ -50,11 +59,12 @@ test('Open Riichi: free, shows only the wait, and a Ron on a player without riic
     const plate = page.getByTestId('plate-0');
     await expect(plate.getByText('Open Riichi')).toBeVisible();
     await expect(plate).toContainText('25,000');
+    await expect(page.locator('.bet')).toHaveCount(0);
     const waits = plate.getByRole('group', { name: 'Waits of Player 0' });
     await expect(waits.getByRole('img')).toHaveCount(2);
     await expect(waits.getByRole('img', { name: '4 sou' })).toBeVisible();
     await expect(waits.getByRole('img', { name: '7 sou' })).toBeVisible();
-    const html = await page.content();
+    const html = await sourceOf(page);
     for (const tile of hand) expect(html).not.toContain(tile);
   }
 
@@ -70,6 +80,34 @@ test('Open Riichi: free, shows only the wait, and a Ron on a player without riic
     await expect(page.getByTestId('settlement-1')).toContainText('−48,000');
     await expect(page.getByTestId('settlement-0')).toContainText('+12');
   }
+});
+
+test('after a riichi the drawn tile goes by itself, and only a win is asked for', async ({ table }) => {
+  // East draws 1p, which is useless, and then 4s, which wins.
+  const pages = await table.open([{ ...DEAL, draws: '9ma 9p 9p 9s 1pb 8p 8p 8s 4sc' }]);
+  const [east] = pages;
+  await table.press(0, 'Riichi');
+  await table.discard(0, '9ma');
+  await expect(table.river(1, 0).locator('[data-tile]')).toHaveCount(1);
+  await table.runOutUntil(east!.getByTestId('drawn').locator('[data-tile="1pb"]'));
+  // The hand is locked: no clock, no button, and clicks on tiles do nothing.
+  await expect(east!.getByRole('timer', { name: 'Time left' })).toHaveCount(0);
+  await expect(east!.getByRole('group', { name: 'Actions' }).getByRole('button')).toHaveCount(0);
+  for (const tile of ['2ma', '1pb'] as const) {
+    await expect(table.own(0, tile)).toBeDisabled();
+    await table.own(0, tile).click({ force: true, clickCount: 2 });
+  }
+  await expect(table.river(1, 0).locator('[data-tile]')).toHaveCount(1);
+  table.time.advance(RIICHI_DISCARD_MS);
+  for (const viewer of [0, 1, 2, 3]) expect.soft(await tilesIn(table.river(viewer, 0))).toEqual(['9ma', '1pb']);
+
+  await table.runOutUntil(table.action(0, 'Tsumo'));
+  await expect(east!.getByRole('timer', { name: 'Time left' })).toBeVisible();
+  table.time.advance(RIICHI_DISCARD_MS);
+  await expect(table.action(0, 'Tsumo')).toBeVisible();
+  // Passing on the win discards the tile.
+  await table.press(0, 'Pass');
+  await expect(table.river(1, 0).locator('[data-tile="4sc"]')).toBeVisible();
 });
 
 test('a timeout while choosing the riichi discard discards the drawn tile without a riichi', async ({ table }) => {

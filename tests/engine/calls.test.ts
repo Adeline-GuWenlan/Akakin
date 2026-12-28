@@ -84,6 +84,13 @@ describe('pon and open kan', () => {
     expect(start().pass().state.step).toMatchObject({ type: 'turn', seat: 1, draw: 'wall' });
   });
 
+  test('an open kan goes before chi as well, and the chi is forgotten', () => {
+    const g = start().do(1, 'chi').do(2, 'kan');
+    expect(g.state.step).toMatchObject({ type: 'turn', seat: 2, draw: 'rinshan' });
+    expect(g.state.seats[1]!.melds).toEqual([]);
+    expect(g.state.seats[1]!.concealed).toHaveLength(13);
+  });
+
   test('an open kan reveals a dora and draws a replacement tile', () => {
     const before = start();
     const left = remaining(before.state);

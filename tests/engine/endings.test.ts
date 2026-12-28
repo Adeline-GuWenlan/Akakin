@@ -37,6 +37,18 @@ describe('wins', () => {
     expect(g.state.bets).toBe(0);
   });
 
+  test('three winners on one discard are all paid, and the hand is not aborted', () => {
+    // South, West and North wait for 4s 7s.
+    const hands: Hands = ['4s147m369p28s1235z', '234678m234p56s88s', '345m567m345p5s6s22s', '123m678p123s5sr6s11p'];
+    const g = Game.deal({ hands, draws: '9p' }).discard(0, '4s', true).do(3, 'ron').do(1, 'ron');
+    expect(g.state.result).toBeNull();
+    const { reason, wins, pointDeltas } = g.do(2, 'ron').state.result!;
+    expect([reason, ...wins.map((w) => w.seat)]).toEqual(['win', 1, 2, 3]);
+    const value = (seat: number) => wins.find((w) => w.seat === seat)!.result.pointDeltas[seat]!;
+    for (const seat of [1, 2, 3]) expect(value(seat)).toBeGreaterThan(0);
+    expect(pointDeltas).toEqual([-value(1) - value(2) - value(3), value(1), value(2), value(3)]);
+  });
+
   test('with several winners, each gets their own riichi bet back', () => {
     const g = Game.deal({ hands: TWO_READY, draws: '9p' }, (s) => {
       // West is in riichi with a bet of this hand. Another bet was left from before.

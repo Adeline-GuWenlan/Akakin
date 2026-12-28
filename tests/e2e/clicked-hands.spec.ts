@@ -13,7 +13,7 @@ for (const [n, style, actions] of [
   test(`a whole hand is played by clicking, and all four windows always show the truth (seed ${n})`, async ({ table }) => {
     test.setTimeout(60_000);
     const seed = `clicked-${n}`;
-    const match = new ClickedMatch(await table.open([{ seed }]), seed);
+    const match = new ClickedMatch(await table.open([{ seed }]), seed, table.time);
     await match.play(style, n, (state) => state.deal === 1);
     expect(Object.keys(match.clicked)).toEqual(expect.arrayContaining([...actions]));
   });

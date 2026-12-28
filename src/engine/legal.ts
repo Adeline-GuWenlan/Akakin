@@ -243,6 +243,18 @@ export function scoreRon(state: MatchState, seat: Seat, { from, tile, source }: 
   );
 }
 
+// --- Without a choice ---
+
+/**
+ * After a riichi the drawn tile has to go, unless it wins or makes a closed kan. Then there is nothing to ask, and the
+ * server discards it. Null if the seat has a choice, or is not asked at all.
+ */
+export function forcedDiscard({ step, seats }: MatchState, seat: Seat): Action | null {
+  if (step.type !== 'turn' || step.seat !== seat || !seats[seat]!.riichi) return null;
+  const options = step.options[seat]!;
+  return options.length === 1 ? options[0]! : null;
+}
+
 // --- Timeouts ---
 
 /**

@@ -4,6 +4,10 @@
  * East-West round both 1z and 3z are round winds, so 4z has no value.
  */
 import { describe, expect, test } from 'vitest';
+import { meldFu } from '../../../src/engine/scoring/fu';
+import type { Meld } from '../../../src/engine/scoring/types';
+import type { TileId } from '../../../src/engine/tiles';
+import { tokens } from '../../support/deal';
 import { balances, settle, yakuIn, type Win } from '../../support/fixture';
 
 const RON = { from: 0 } as const;
@@ -100,6 +104,26 @@ describe('one yaku at a time', () => {
       points: child(5_200),
       chips: [-1, 1, 0, 0],
     });
+  });
+});
+
+describe('closed and open kans', () => {
+  test('a closed kan is worth twice the fu of an open one, whether that was called or added to a pon', () => {
+    const fu = (type: Meld['type'], text: string) => meldFu({ type, tiles: tokens(text) as TileId[], called: null, from: null });
+    for (const open of ['daiminkan', 'kakan'] as const) {
+      expect([fu(open, '2ma2mb2mc2md'), fu(open, '9pa9pb9pc9pd'), fu(open, '1za1zb1zc1zd')]).toEqual([8, 16, 16]);
+    }
+    expect([fu('ankan', '2ma2mb2mc2md'), fu('ankan', '9pa9pb9pc9pd'), fu('ankan', '1za1zb1zc1zd')]).toEqual([16, 32, 32]);
+    // Triplets, for comparison: an open one of simples has 2, and a chi nothing.
+    expect([fu('pon', '2ma2mb2mc'), fu('chi', '2ma3ma4ma')]).toEqual([2, 0]);
+  });
+
+  test('the same tiles pay more with a closed kan', () => {
+    const win = (kan: string): Win => ({ ...RON, hand: '123m99s234p35s', melds: [kan], tile: '4s', chankan: true });
+    // Open: 20 + 16 + closed wait 2 = 38 -> 40 fu, 1 han = 1,300.
+    expect(settle(win('daiminkan 1111p'))).toMatchObject({ fu: 40, points: child(1_300) });
+    // Closed: 20 + 32 + 2 + closed Ron 10 = 64 -> 70 fu, 1 han = 2,300.
+    expect(settle(win('ankan 1111p'))).toMatchObject({ fu: 70, points: child(2_300) });
   });
 });
 

@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
+import { meldFu } from '../../engine/scoring/fu';
 import type { HandResult } from '../../engine/types';
+import { kindOf } from '../../engine/tiles';
 import { SEATS, type Seat } from '../../shared/seats';
 import { kindLabel, roundLabel, tileLabel } from '../../shared/names';
 import { Indicators, Melds, River, ShuffleId, nameOf, type TableProps } from './Table';
 import { Tile, Tiles, tileSize } from './Tile';
-import { ENDINGS, bonusLabel, change, count, limitLabel, points, yakuLabel } from './labels';
+import { CALLS, ENDINGS, bonusLabel, change, count, limitLabel, points, yakuLabel } from './labels';
 import { discarded } from './river';
 
 type Props = TableProps & { result: HandResult };
@@ -70,6 +72,7 @@ function WinDetails({ room, win, crowded }: Props & { win: Win; crowded: boolean
           <Tile tile={win.winningTile} />
         </span>
       </div>
+      <Kans win={win} />
       {result.wilds.length > 0 && (
         <p className="wilds" data-testid="wilds" style={tileSize(crowded ? 20 : 26)}>
           {result.wilds.map(({ tile, as }) => (
@@ -105,6 +108,22 @@ function WinDetails({ room, win, crowded }: Props & { win: Win; crowded: boolean
       )}
       {result.liable !== null && <p>{nameOf(room, result.liable)} is liable for feeding the last set.</p>}
     </article>
+  );
+}
+
+/** Whether each kan is closed or open, and the fu that it adds. A yakuman counts no fu. */
+function Kans({ win: { melds, result } }: { win: Win }) {
+  const kans = melds.filter((meld) => meld.tiles.length === 4);
+  if (kans.length === 0) return null;
+  return (
+    <p className="kans" data-testid="kans">
+      {kans.map((meld) => (
+        <span key={meld.tiles[0]} data-kan={meld.type === 'ankan' ? 'closed' : 'open'}>
+          <strong>{CALLS[meld.type]}</strong> {kindLabel(kindOf(meld.tiles[0]!))}
+          {result.yakuman === 0 && `: ${meldFu(meld)} fu`}
+        </span>
+      ))}
+    </p>
   );
 }
 

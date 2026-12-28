@@ -44,7 +44,7 @@ export function formsOf(counts: Counts, melds: readonly Meld[], winAs: Kind, met
   return forms;
 }
 
-function meldGroup({ type, tiles }: Meld): Group {
+export function meldGroup({ type, tiles }: Meld): Group {
   return {
     type: type === 'chi' ? 'sequence' : 'triplet',
     kind: Math.min(...tiles.map(kindOf)),

@@ -1,6 +1,6 @@
 /** Plays complete seeded matches and checks the state after every single action. */
 import { expect } from 'vitest';
-import { pendingSeats } from '../../src/engine/legal';
+import { forcedDiscard, pendingSeats } from '../../src/engine/legal';
 import { applyAction, createMatch } from '../../src/engine/match';
 import type { MatchState } from '../../src/engine/types';
 import { viewFor } from '../../src/engine/view';
@@ -21,7 +21,8 @@ export function playMatch(seed: number, choose: Style, visit: (state: MatchState
     const seats = pendingSeats(state);
     // The order of answers is random, too.
     const seat = seats[Math.floor(random() * seats.length)]!;
-    state = applyAction(state, seat, choose(viewFor(state, seat), random));
+    // After a riichi the server discards for the player.
+    state = applyAction(state, seat, forcedDiscard(state, seat) ?? choose(viewFor(state, seat), random));
     visit(state);
   }
   return state;

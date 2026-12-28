@@ -45,7 +45,7 @@ export function Table(props: TableProps) {
       >
         <PointedKind value={pointed}>
           <HandInfo table={table} />
-          <Centre table={table} />
+          <Centre room={room} table={table} />
           {SEATS.map((seat) => (
             <SeatArea key={seat} room={room} table={table} seat={seat} latest={latest?.type === 'discard' ? latest.tile : null} />
           ))}
@@ -118,9 +118,21 @@ export function Indicators({ tiles, label }: { tiles: readonly TileId[]; label: 
   );
 }
 
-function Centre({ table }: { table: TableView }) {
+function Centre({ room, table }: { room: RoomView; table: TableView }) {
   return (
     <section className="centre-box" aria-label="Wall and winds">
+      {table.players.map(
+        ({ seat, stick }) =>
+          stick && (
+            <i
+              key={seat}
+              className={`stick bet ${positionOf(table.you, seat)}`}
+              role="img"
+              aria-label={`Riichi stick of ${nameOf(room, seat)}`}
+              data-testid={`stick-${seat}`}
+            />
+          ),
+      )}
       {table.players.map(({ seat, wind }) => (
         <span
           key={seat}

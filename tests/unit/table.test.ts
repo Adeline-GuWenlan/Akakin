@@ -1,7 +1,7 @@
 /** The 20+5 clock and what happens when it runs out. No test waits: every call gets the time. */
 import { describe, expect, test } from 'vitest';
 import type { Action } from '../../src/engine/types';
-import { DecisionClock } from '../../src/server/clock';
+import { DecisionClock, type Asked } from '../../src/server/clock';
 import { Table } from '../../src/server/table';
 import { SEATS, type Seat } from '../../src/shared/seats';
 import { JUNK, rig, type Deal } from '../support/deal';
@@ -13,7 +13,7 @@ const decision = (t: Table, seat: Seat) => t.view(seat).decision!.id;
 const drawn = (t: Table, seat: Seat): Action => ({ type: 'discard', tile: t.view(seat).drawn! });
 
 describe('the clock', () => {
-  const asked = (id: number, seat = 0) => SEATS.map((s) => (s === seat ? { id, timed: true } : null));
+  const asked = (id: number, seat = 0): (Asked | null)[] => SEATS.map((s) => (s === seat ? { id, kind: 'choice' } : null));
 
   test('five seconds of each decision are free, and the rest comes out of the reserve', () => {
     const clock = new DecisionClock();
@@ -41,8 +41,8 @@ describe('the clock', () => {
 
   test('news about other seats does not restart a running decision', () => {
     const clock = new DecisionClock();
-    clock.update([{ id: 1, timed: true }, { id: 1, timed: true }, null, null], 0);
-    clock.update([null, { id: 1, timed: true }, null, null], 4_000);
+    clock.update([{ id: 1, kind: 'choice' }, { id: 1, kind: 'choice' }, null, null], 0);
+    clock.update([null, { id: 1, kind: 'choice' }, null, null], 4_000);
     expect(clock.view(1)!.deadline).toBe(25_000);
   });
 });
@@ -92,6 +92,45 @@ describe('a turn that runs out', () => {
     t.expire(26_000);
     // 5z is the last ordinary tile in the hand.
     expect(t.view(0).players[1]!.discards).toMatchObject([{ tile: '5za', drawn: false }]);
+  });
+});
+
+describe('after a riichi', () => {
+  /** East is ready for 4s 7s after discarding 9m. `next` is its following draw. */
+  const riichi = (next: string, east = '234678m234p56s88s') => {
+    const hands: Deal['hands'] = [east, '258m147p369s1235z', '369m28p147s12367z', '19m369p28s123567z'];
+    const t = table(hands, `9m 1p 9p 9s ${next}`);
+    t.play(0, decision(t, 0), { type: 'riichi', tile: t.view(0).drawn!, open: false }, 0);
+    for (const seat of [1, 2, 3] as const) t.play(seat, decision(t, seat), drawn(t, seat), 0);
+    expect(t.view(0)).toMatchObject({ active: 0, drawn: expect.stringContaining(next) });
+    return t;
+  };
+
+  test('the server discards the drawn tile after a second, and asks and accepts nothing before', () => {
+    const t = riichi('1z');
+    const tile = t.view(0).drawn!;
+    expect(t.view(0)).toMatchObject({ decision: null, clock: null });
+    // The others see the draw for as long.
+    expect(t.view(2).players[0]).toMatchObject({ hasDrawn: true, riichi: 'riichi', stick: true, points: 24_000 });
+    const before = everything(t);
+    for (const id of [1, 2, 3]) {
+      expect(t.play(0, id, { type: 'discard', tile }, 500)).toBe('stale');
+      expect(t.play(0, id, { type: 'discard', tile: t.view(0).hand[0]! }, 500)).toBe('stale');
+    }
+    expect(t.expire(999)).toBe(false);
+    expect(everything(t)).toBe(before);
+    expect(t.nextDeadline()).toBe(1_000);
+    expect(t.expire(1_000)).toBe(true);
+    expect(t.view(2).players[0]!.discards.at(-1)).toMatchObject({ tile, drawn: true });
+    expect(t.view(2).active).toBe(1);
+  });
+
+  test('a win and a closed kan are still the choice of the player, with the usual time', () => {
+    const win = riichi('4s');
+    expect(win.view(0).decision!.actions).toEqual([{ type: 'tsumo' }, { type: 'discard', tile: win.view(0).drawn }]);
+    expect(win.view(0).clock).toMatchObject({ freeUntil: 5_000, deadline: 25_000 });
+    const kan = riichi('4z', '4zg44z678m234p56s88s');
+    expect(kan.view(0).decision!.actions.map((a) => a.type)).toEqual(['ankan', 'discard']);
   });
 });
 

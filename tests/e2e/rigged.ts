@@ -14,6 +14,12 @@ import { expect, seatFour, startMatch, test as base } from './fixtures';
 
 export { expect };
 
+/**
+ * The page as the browser holds it, to look for tiles that it must not contain. The build puts eight random characters into
+ * the names of its files (`index-xY3zcfEG.js`), and they can look like a tile (`3zc`), so they are left out.
+ */
+export const sourceOf = async (page: Page): Promise<string> => (await page.content()).replace(/(\/assets\/[^"]*)-[\w-]{8}\./g, '$1.');
+
 export class RiggedTable {
   pages: Page[] = [];
   readonly time = new FakeTime();

@@ -40,12 +40,12 @@ Constants and provisional rules are in `src/engine/scoring/config.ts`. Interpret
 | Two rounds, East-West and South-North, with two round winds each | Akakin; Tonshaba source |
 | Four equal winds and nine terminals; no other aborts | Akakin; conditions from Wikipedia |
 | Maneman after 6 and 12 discards; Nagashi Mangan with an open hand | Akakin; details from the sources above |
-| Calls, no swap calling, three kinds of kan, four kans at most, robbing a kan | EMA 3.3.1 to 3.3.5, 3.3.13 |
+| Calls (pon and kan before chi), no swap calling, three kinds of kan, four kans at most, robbing a kan | EMA 3.3.1 to 3.3.5, 3.3.13 |
 | A kan dora is revealed right after every kind of kan. The dead wall stays at 14 tiles | EMA 3.3.4 |
 | No wait on, and no hand with, a fifth copy of a tile | EMA 3.3.8 |
 | Furiten: own discards even if called, missed wins until the next draw or call, for good after riichi | EMA 3.3.9 |
 | Riichi needs one tile left in the wall. Closed kans after riichi must not change the hand | EMA 3.3.10 |
-| Several winners: all are paid, each with the honba and their own bet; other bets go to the first in turn order | EMA 3.3.10, 3.4.4 |
+| Double and triple Ron: all winners are paid, each with the honba and their own bet; other bets go to the first in turn order | EMA 3.3.10, 3.4.4 |
 | The last discard can only be won on. 3,000 points at an exhaustive draw. The dealer stays on a win or tenpai | EMA 3.4 |
 | All standard yaku and yakuman with their han, open and closed | EMA 4.2 |
 | Fu, payments and rounding | Wikipedia; EMA 4.1 |

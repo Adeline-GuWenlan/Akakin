@@ -1,5 +1,5 @@
 /** The fixed 20+5 clock. It never reads the time itself: every call gets `now`, so tests need no waiting. */
-import { FREE_MS, RESERVE_MS, RESULT_MS, type ClockView } from '../shared/protocol';
+import { FREE_MS, RESERVE_MS, RESULT_MS, RIICHI_DISCARD_MS, type ClockView } from '../shared/protocol';
 import { SEATS, type Seat } from '../shared/seats';
 
 /** Where the server gets the time and its timers from. */
@@ -19,11 +19,14 @@ export const systemTime: TimeSource = {
   },
 };
 
-/** One decision that a seat is asked for. `timed` is false for result screens, which use no reserve. */
+/** One decision that a seat is asked for. Only a `choice` uses the reserve. */
 export interface Asked {
   id: number;
-  timed: boolean;
+  /** `forced`: the only possible discard after a riichi, which the server makes itself. */
+  kind: 'choice' | 'result' | 'forced';
 }
+
+const FREE = { choice: FREE_MS, result: RESULT_MS, forced: RIICHI_DISCARD_MS };
 
 export class DecisionClock {
   private reserve = SEATS.map(() => RESERVE_MS);
@@ -35,7 +38,7 @@ export class DecisionClock {
       const running = this.open[seat];
       const current = asked[seat] ?? null;
       if (running && running.id === current?.id) continue;
-      if (running?.timed) {
+      if (running?.kind === 'choice') {
         const used = Math.max(0, now - running.at - FREE_MS);
         this.reserve[seat] = Math.max(0, this.reserve[seat]! - used);
       }
@@ -50,8 +53,8 @@ export class DecisionClock {
   view(seat: Seat): ClockView | null {
     const running = this.open[seat];
     if (!running) return null;
-    const reserve = running.timed ? this.reserve[seat]! : 0;
-    const freeUntil = running.at + (running.timed ? FREE_MS : RESULT_MS);
+    const reserve = running.kind === 'choice' ? this.reserve[seat]! : 0;
+    const freeUntil = running.at + FREE[running.kind];
     return { freeUntil, deadline: freeUntil + reserve, reserve };
   }
 

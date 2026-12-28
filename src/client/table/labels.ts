@@ -86,7 +86,8 @@ export const ENDINGS: Record<HandResult['reason'], string> = {
   'nine-terminals': 'Aborted: nine terminals and honors',
 };
 
-export const CALLS = { chi: 'Chi', pon: 'Pon', ankan: 'Kan', kakan: 'Kan', daiminkan: 'Kan' } as const;
+/** An added kan is an open one: it grew out of a pon. */
+export const CALLS = { chi: 'Chi', pon: 'Pon', ankan: 'Closed Kan', kakan: 'Open Kan', daiminkan: 'Open Kan' } as const;
 
 const number = new Intl.NumberFormat('en-US');
 export const points = (value: number): string => number.format(value).replace('-', '−');

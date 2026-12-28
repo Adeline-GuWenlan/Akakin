@@ -1,5 +1,6 @@
 /** Every kind of settlement screen, in all four windows. Amounts are worked out by hand in the comments. */
 import type { Page } from '@playwright/test';
+import { RIICHI_DISCARD_MS } from '../../src/shared/protocol';
 import { JUNK, type Deal } from '../support/deal';
 import { expect, test, tilesIn, type RiggedTable } from './rigged';
 
@@ -56,6 +57,34 @@ test('Tsumo with a wild tile, dora, ura dora and chips; all four must continue',
   }
 });
 
+test('closed and open kans are told apart, with their fu', async ({ table }) => {
+  const pages = await table.open([
+    {
+      hands: ['111z999s234m78p55m', '28m147p36s234567z', '369m28p147s22367z', '147m369p28s23567z'],
+      draws: '9s 1z',
+      replacements: '4s 6p',
+      dora: '8m8m8m',
+    },
+  ]);
+  const drawn = pages[0]!.getByTestId('drawn');
+  await table.press(0, 'Kan');
+  for (const page of pages) await expect(page.locator('.banner')).toHaveText('Closed Kan');
+  await drawn.click();
+  await drawn.click();
+  await pages[1]!.getByTestId('drawn').click();
+  await pages[1]!.getByTestId('drawn').click();
+  await table.press(0, 'Kan');
+  for (const page of pages) await expect(page.locator('.banner')).toHaveText('Open Kan');
+  await table.press(0, 'Tsumo');
+  // Seat wind 1, round wind 1, Rinshan 1. 20 fu + closed kan of terminals 32 + open kan of honors 16 + Tsumo 2 = 70 fu.
+  // 3 han 70 fu is a mangan: 4,000 from each.
+  await expectResult(table, 'win', ['+12,000', '−4,000', '−4,000', '−4,000'], NO_CHIPS, async (page) => {
+    await expect(page.getByTestId('value')).toHaveText('Mangan: 3 han, 70 fu');
+    await expect(page.getByTestId('kans').locator('span')).toHaveText(['Closed Kan 9 sou: 32 fu', 'Open Kan 东: 16 fu']);
+    expect(await fits(page)).toEqual({ cutOff: false, overlap: false });
+  });
+});
+
 test('two winners on one discard', async ({ table }) => {
   await table.open([
     { hands: ['4s147m369p28s1235z', '234678m234p56s88s', '345m567m345p5s6s22s', '19m169p19s123467z'], draws: '9p', dora: '4z' },
@@ -98,8 +127,9 @@ test('three winners with long lists fit on the screen', async ({ table }) => {
     await table.own(seat, tile).click();
     await table.own(seat, tile).click();
   }
-  await table.own(0, '4ma').click();
-  await table.own(0, '4ma').click();
+  // East is in riichi, so the server discards the drawn 4m.
+  await expect(table.own(0, '4ma')).toBeVisible();
+  table.time.advance(RIICHI_DISCARD_MS);
   for (const seat of [1, 2, 3]) await table.press(seat, 'Ron');
   // South: Riichi 1, first go-around 1, Ippatsu 1, All Simples 1, three colors 345 2, Big All Stars 3, red 6, dora 2
   // (88p), ura 1 (3s) = 18 han, a Yonbaiman of 32,000. Chips: 6 + 1 + 1.

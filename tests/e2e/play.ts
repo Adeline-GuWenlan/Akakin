@@ -1,13 +1,15 @@
 /** Plays a seeded match by clicking, next to a copy of the engine that says what every window has to show. */
 import { expect, type Page } from '@playwright/test';
-import { pendingSeats } from '../../src/engine/legal';
+import { forcedDiscard, pendingSeats } from '../../src/engine/legal';
 import { applyAction, createMatch } from '../../src/engine/match';
 import { sortTiles } from '../../src/engine/tiles';
 import type { Action, HandResult, MatchState } from '../../src/engine/types';
 import { viewFor } from '../../src/engine/view';
 import { bonusLabel, limitLabel, yakuLabel } from '../../src/client/table/labels';
+import { RIICHI_DISCARD_MS } from '../../src/shared/protocol';
 import { SEATS, type Seat } from '../../src/shared/seats';
 import { seededRandom, type Style } from '../support/players';
+import type { FakeTime } from '../support/time';
 
 const SIMPLE: Partial<Record<Action['type'], string>> = {
   tsumo: 'Tsumo',
@@ -28,6 +30,7 @@ export class ClickedMatch {
   constructor(
     private readonly pages: Page[],
     seed: string,
+    private readonly time: FakeTime,
   ) {
     this.truth = createMatch({ seed });
     this.states = [this.truth];
@@ -45,9 +48,16 @@ export class ClickedMatch {
     while (this.truth.step.type !== 'over' && !stop(this.truth)) {
       const seats = pendingSeats(this.truth);
       const seat = seats[Math.floor(random() * seats.length)]!;
-      const action = style(viewFor(this.truth, seat), random);
-      await before(seat, this.states.length);
-      await this.click(seat, action);
+      const forced = forcedDiscard(this.truth, seat);
+      const action = forced ?? style(viewFor(this.truth, seat), random);
+      if (forced) {
+        // Nobody clicks: the server discards what a riichi hand has drawn.
+        this.clicked.automatic = (this.clicked.automatic ?? 0) + 1;
+        this.time.advance(RIICHI_DISCARD_MS);
+      } else {
+        await before(seat, this.states.length);
+        await this.click(seat, action);
+      }
       const settled = this.truth.result;
       this.truth = applyAction(this.truth, seat, action);
       this.states.push(this.truth);
@@ -65,6 +75,8 @@ export class ClickedMatch {
 
     if (action.type === 'continue') return page.getByTestId('result').getByRole('button').click();
     if (SIMPLE[action.type]) return button(SIMPLE[action.type]!).click();
+    // A riichi hand is locked. If it could win or make a kan, passing discards the drawn tile.
+    if (action.type === 'discard' && this.truth.seats[seat]!.riichi) return button('Pass').click();
     if (action.type === 'riichi') await button(action.open ? 'Open Riichi' : 'Riichi').click();
     if (action.type === 'riichi' || action.type === 'discard') {
       await own(action.tile).click();

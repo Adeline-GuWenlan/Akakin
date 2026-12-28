@@ -44,6 +44,8 @@ export type RejectCode =
 export const FREE_MS = 5_000;
 /** Extra time per seat for a whole hand. */
 export const RESERVE_MS = 20_000;
+/** After a riichi the server discards the drawn tile. This is how long everybody can see that it was drawn. */
+export const RIICHI_DISCARD_MS = 1_000;
 /** A result screen closes by itself after this long, so an absent player cannot stop the match. */
 export const RESULT_MS = 30_000;
 

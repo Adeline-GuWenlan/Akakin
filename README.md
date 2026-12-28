@@ -41,8 +41,17 @@ Good to know:
 
 - **Discard:** click a tile to select it, and click it again to discard it. Clicking another tile moves the selection.
 - **Riichi and Open Riichi:** press the button, then choose one of the bright tiles in the same way. **Cancel** or Escape
-  takes it back until the second click. Open Riichi costs nothing and shows your wait to everybody.
-- **Calls and wins:** buttons appear when you have a choice. If you could use different copies for a call, you choose them.
+  takes it back until the second click. A Riichi costs 1,000 points, and its blue stick lies in the middle.
+  The top left corner counts all sticks that wait for a winner. Open Riichi costs nothing and shows your wait to everybody.
+  An open hand can declare neither.
+- **After a riichi** your hand is locked, and the server discards what you draw after one second. It asks you only when you
+  could win or make a closed kan.
+- **Calls and wins:** buttons appear above the right end of your hand when you have a choice. If you could use different
+  copies for a call, you choose them.
+- **Who goes first:** Ron, then pon and kan, then chi, no matter who clicks first. Two or three players can win on the same
+  discard, and all of them are paid.
+- **Kans:** a closed kan (暗杠) has twice the fu of an open one (明杠), and only a closed one keeps the hand closed. The result
+  names each kan with its fu.
 - **Same tiles:** point at any open tile, and every tile of that kind on the table lights up, whatever its color. This works
   for your own hand, discards, melds, indicators and shown waits, also when it is not your turn.
 - **Rivers:** a discard that somebody calls goes to their meld, and the next discard takes its place.

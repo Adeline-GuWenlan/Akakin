@@ -1,11 +1,11 @@
 /** A match in play: the engine's state together with its clock. The only place where time turns into an action. */
-import { isPending, timeoutAction } from '../engine/legal';
+import { forcedDiscard, isPending, timeoutAction } from '../engine/legal';
 import { IllegalAction, applyAction, createMatch, type MatchOptions } from '../engine/match';
 import type { Action, MatchState } from '../engine/types';
 import { viewFor } from '../engine/view';
 import type { TableView } from '../shared/protocol';
 import { SEATS, type Seat } from '../shared/seats';
-import { DecisionClock } from './clock';
+import { DecisionClock, type Asked } from './clock';
 
 export type PlayOutcome = 'applied' | 'stale' | 'illegal';
 
@@ -28,11 +28,12 @@ export class Table {
 
   /**
    * Apply a player's answer. `decision` must be the seat's open decision, so an answer to an earlier one, a repeat, or a
-   * click that comes after the timeout changes nothing.
+   * click that comes after the timeout changes nothing. Neither does one for a discard that the server makes itself.
    */
   play(seat: Seat, decision: number, action: Action, now: number): PlayOutcome {
     this.expire(now);
     if (!isPending(this.state.step, seat) || this.state.decisions[seat] !== decision) return 'stale';
+    if (forcedDiscard(this.state, seat)) return 'stale';
     try {
       this.advance(seat, action, now);
       return 'applied';
@@ -62,7 +63,8 @@ export class Table {
   }
 
   view(seat: Seat): TableView {
-    return { ...viewFor(this.state, seat), clock: this.clock.view(seat) };
+    const view = viewFor(this.state, seat);
+    return { ...view, clock: view.decision && this.clock.view(seat) };
   }
 
   private advance(seat: Seat, action: Action, now: number): void {
@@ -88,10 +90,12 @@ export class Table {
     this.onDealOver(this.state, this.dealtAt);
   }
 
-  private asked() {
+  private asked(): (Asked | null)[] {
     const { step, decisions } = this.state;
-    return SEATS.map((seat) =>
-      isPending(step, seat) ? { id: decisions[seat]!, timed: step.type !== 'result' } : null,
-    );
+    return SEATS.map((seat) => {
+      if (!isPending(step, seat)) return null;
+      const kind = step.type === 'result' ? 'result' : forcedDiscard(this.state, seat) ? 'forced' : 'choice';
+      return { id: decisions[seat]!, kind };
+    });
   }
 }

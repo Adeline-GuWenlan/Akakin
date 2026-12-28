@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { consult, type SeatAgent } from '../../src/engine/connector';
 import { applyAction, createMatch } from '../../src/engine/match';
-import { pendingSeats } from '../../src/engine/legal';
+import { forcedDiscard, pendingSeats } from '../../src/engine/legal';
 import type { Action } from '../../src/engine/types';
 import { viewFor, type SeatView } from '../../src/engine/view';
 import { checkText } from '../support/leaks';
@@ -27,6 +27,13 @@ test('four agents can play a complete match through the connector', async () => 
   let state = createMatch({ seed: 'connector' });
   while (state.step.type !== 'over') {
     const seat = pendingSeats(state)[0]!;
+    const forced = forcedDiscard(state, seat);
+    if (forced) {
+      // The server plays this one, and the view asks for nothing.
+      expect(viewFor(state, seat).decision).toBeNull();
+      state = applyAction(state, seat, forced);
+      continue;
+    }
     const answer = await consult(agent, viewFor(state, seat), DEADLINE, () => 0);
     if (!answer.ok) throw new Error(answer.reason);
     const [view, legalActions, deadline] = asked.at(-1)!;

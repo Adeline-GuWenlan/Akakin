@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { Seat } from '../../src/shared/seats';
+import { turnOptions } from '../../src/engine/legal';
+import type { Meld } from '../../src/engine/scoring/types';
 import { DEAD_WALL } from '../../src/engine/wall';
 import { viewFor } from '../../src/engine/view';
 import { kindName } from '../../src/engine/tiles';
@@ -53,6 +55,21 @@ describe('declaring', () => {
     last.drift((s) => s.step.type === 'turn' && s.step.seat === 0);
     expect(last.state.drawIndex).toBe(DEAD_WALL);
     expect(last.options(0, 'riichi')).toEqual([]);
+  });
+
+  test('chi, pon and both open kans rule a riichi out, and a closed kan does not', () => {
+    const offered = (type: Meld['type']) => {
+      // 1z or 1m to discard, and 234m 678m 88s 56s wait for 4s 7s next to the meld.
+      const g = Game.deal({ hands: ['234678m56s88s999p', JUNK[1], JUNK[2], '19m36p28s1235677z'], draws: '1z' });
+      const hand = g.state.seats[0]!;
+      const tiles = hand.concealed.filter((tile) => tile[1] === 'p');
+      const closed = type === 'ankan';
+      hand.melds = [{ type, tiles, called: closed ? null : tiles[0]!, from: closed ? null : 3 }];
+      hand.concealed = hand.concealed.filter((tile) => tile[1] !== 'p');
+      return turnOptions(g.state, 0, 'wall', []).filter((action) => action.type === 'riichi').length;
+    };
+    expect(offered('ankan')).toBeGreaterThan(0);
+    for (const type of ['chi', 'pon', 'daiminkan', 'kakan'] as const) expect(offered(type)).toBe(0);
   });
 
   test('a later riichi is not a double riichi', () => {

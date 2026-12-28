@@ -1,7 +1,7 @@
 import { isTerminalOrHonor } from '../tiles';
 import { RULES } from './config';
-import type { Form, Group } from './forms';
-import type { WinContext } from './types';
+import { meldGroup, type Form, type Group } from './forms';
+import type { Meld, WinContext } from './types';
 import { isPinfu, isValuePair } from './yaku';
 
 /** The fu of a hand, rounded up to tens. */
@@ -21,6 +21,9 @@ export function fuOf(context: WinContext, form: Form, closed: boolean): number {
   if (total === 0 && !closed) total += fu.openPinfu;
   return Math.ceil((fu.base + total) / 10) * 10;
 }
+
+/** What one meld adds to the fu. A closed kan (ankan) is worth twice an open one (daiminkan or kakan). */
+export const meldFu = (meld: Meld): number => groupFu(meldGroup(meld));
 
 function groupFu({ type, kind, melded, kan }: Group): number {
   if (type === 'sequence') return 0;

@@ -41,10 +41,14 @@ export function Hand({ session, state, room, table }: TableProps) {
 
   const of = <T extends Action['type']>(...types: T[]) =>
     actions.filter((action): action is Of<T> => (types as string[]).includes(action.type));
-  const discardOf = (tile: TileId): Action | undefined =>
-    riichi
-      ? of('riichi').find((action) => action.tile === tile && action.open === (riichi === 'open'))
-      : of('discard').find((action) => action.tile === tile);
+  // After a riichi the hand is locked: the server discards what is drawn. Only a win or a closed kan is still a choice.
+  const locked = table.players[table.you]!.riichi !== null;
+  const passing = locked ? of('discard')[0] : undefined;
+  const discardOf = (tile: TileId): Action | undefined => {
+    if (locked) return undefined;
+    if (!riichi) return of('discard').find((action) => action.tile === tile);
+    return of('riichi').find((action) => action.tile === tile && action.open === (riichi === 'open'));
+  };
 
   const click = (tile: TileId) => {
     const action = discardOf(tile);
@@ -53,7 +57,7 @@ export function Hand({ session, state, room, table }: TableProps) {
     else change({ selected: tile, choosing: null });
   };
 
-  const discarding = of('discard').length > 0;
+  const discarding = !locked && of('discard').length > 0;
   // Dim what cannot be chosen, but only where the player has a real choice among the rest.
   const restricted = discarding && (riichi !== null || !table.drawn);
   const button = (tile: TileId, drawn = false) => {
@@ -77,9 +81,9 @@ export function Hand({ session, state, room, table }: TableProps) {
   };
 
   const calls: [NonNullable<Draft['choosing']>, Meldable[]][] = [
-    ['Kan', of('ankan', 'kakan', 'kan')],
-    ['Pon', of('pon')],
     ['Chi', of('chi')],
+    ['Pon', of('pon')],
+    ['Kan', of('ankan', 'kakan', 'kan')],
   ];
   const variants = calls.find(([name]) => name === choosing)?.[1] ?? [];
   const simple = (type: Of<'tsumo' | 'ron' | 'maneman' | 'nine-terminals' | 'pass'>['type'], text: string, style: string) =>
@@ -145,6 +149,7 @@ export function Hand({ session, state, room, table }: TableProps) {
                   <button
                     key={name}
                     type="button"
+                    className={`call ${name.toLowerCase()}`}
                     onClick={() => (options.length === 1 ? session.answer(options[0]!) : change({ choosing: name, selected: null }))}
                   >
                     {name}
@@ -153,6 +158,11 @@ export function Hand({ session, state, room, table }: TableProps) {
             )}
             {simple('nine-terminals', 'Abort: nine terminals', 'quiet')}
             {simple('pass', 'Pass', 'quiet')}
+            {passing && (
+              <button type="button" className="quiet" onClick={() => session.answer(passing)}>
+                Pass
+              </button>
+            )}
           </>
         )}
       </div>

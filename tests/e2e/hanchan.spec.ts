@@ -54,7 +54,7 @@ test('four windows play a full hanchan and a rematch, and every message holds on
 
   const seed = `random-${MATCH}`;
   const pages = await table.open([{ seed }, { seed: 'rematch' }]);
-  const match = new ClickedMatch(pages, seed);
+  const match = new ClickedMatch(pages, seed, table.time);
   const refused: string[] = [];
   const reloaded = new Set<Seat>();
 
@@ -102,12 +102,13 @@ test('four windows play a full hanchan and a rematch, and every message holds on
   );
   expect(results.some(({ result }) => result!.wins.some((win) => win.result.wilds.length > 0))).toBe(true);
   expect(match.clicked['open riichi']).toBeGreaterThan(0);
+  expect(match.clicked.automatic).toBeGreaterThan(0);
   expect(reloaded.size).toBeGreaterThan(1);
 
   for (const page of pages) await page.getByRole('button', { name: 'Rematch', exact: true }).click();
   await pages[0]!.getByRole('button', { name: 'Start rematch' }).click();
   for (const page of pages) await expect(page.getByTestId('final')).toHaveCount(0);
-  const rematch = new ClickedMatch(pages, 'rematch');
+  const rematch = new ClickedMatch(pages, 'rematch', table.time);
   await rematch.play(caller, 1, (state) => state.deal === 1);
   expect(rematch.truth.deal).toBe(1);
 
