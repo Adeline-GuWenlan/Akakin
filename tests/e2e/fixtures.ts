@@ -9,7 +9,7 @@ export { expect };
 /** The real startup command, on a free port and with its shuffle log in a folder of its own. */
 export async function startServer() {
   const folder = mkdtempSync(join(tmpdir(), 'akakin-e2e-'));
-  const env = { ...process.env, PORT: '0', SHUFFLE_LOG: join(folder, 'logs', 'shuffles.jsonl') };
+  const env = { ...process.env, PORT: '0', AKAKIN_UPDATE: 'off', SHUFFLE_LOG: join(folder, 'logs', 'shuffles.jsonl') };
   const child = spawn(process.execPath, ['scripts/start.mjs'], { env });
   const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()));
   const origin = await new Promise<string>((resolve, reject) => {

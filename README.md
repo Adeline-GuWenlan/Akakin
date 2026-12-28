@@ -20,6 +20,30 @@ npm start
 Open the address it prints, normally <http://localhost:5170>. `npm start` builds first whenever the sources have changed.
 To use another port, run `PORT=8080 npm start`. The server accepts connections from this computer only.
 
+### Updates
+
+`npm start` first looks for a newer version on GitHub. If there is one, it lists the changes and asks:
+
+```text
+There is a newer version of Akakin (2 changes):
+  - Show the blue riichi stick
+  - Move the buttons for calls
+Update now? [Y]es, [n]o, [a]lways without asking:
+```
+
+After **yes** it gets the new version, installs packages if they changed, builds and starts. **Always** does the same at every
+later start without a question. To change that:
+
+```sh
+git config akakin.update ask     # ask every time, as at the beginning
+git config akakin.update auto    # always update
+git config akakin.update off     # never look
+```
+
+`AKAKIN_UPDATE=off npm start` does it for one start. Without a connection, the game starts after a few seconds with the version
+you have. If the new version touches a file that you changed yourself, nothing is updated, and it says so. This works in a
+copy made with `git clone`, not in a downloaded ZIP. A copy from before this feature needs one last `git pull && npm install`.
+
 ## Join a room
 
 1. In the first window, enter a name, choose a starting seat and select **Create room**. You are the host.
@@ -91,7 +115,7 @@ the special tiles). To keep the log somewhere else, set `SHUFFLE_LOG` to a file 
 
 | Command | What it does |
 | --- | --- |
-| `npm start` | Build if needed, then serve the UI and the WebSocket |
+| `npm start` | Offer a newer version, build if needed, then serve the UI and the WebSocket |
 | `npm run verify` | Type check, unit and integration tests, and the production build, all at once |
 | `npm run e2e` | Build, then run the browser tests in a few minutes (run `npx playwright install chromium` once first) |
 | `npm run e2e -- hanchan` | Only the release check: four windows click through a full hanchan and start a rematch |
