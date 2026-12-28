@@ -1,0 +1,163 @@
+# Match log and training data
+
+The server records every match, so that it can be played again exactly, and so that one match gives the data of four players.
+This page specifies both formats: the [log](#the-log) on the host's computer, and the [export](#the-export) for training.
+
+## Commands
+
+```sh
+npm run matches                            # the recorded matches
+npm run matches -- --check                 # play all of them again and compare every result
+npm run matches -- --export training-data  # write the training data into a new folder
+```
+
+- `--check` and `--export` leave out a file that is damaged, or that ends in another way than it was recorded. They say why, and
+  the exit code is then 1.
+- `MATCH_LOG=off npm start` records nothing. Any other value of `MATCH_LOG` is a folder to use instead of `logs/matches`.
+- To delete a record, delete its file.
+
+## Tiles, seats and actions
+
+They are the same in both formats.
+
+- **Tile:** rank, suit and copy, for example `5pg`. Suits are `m`, `p`, `s` and `z` (`1z` to `7z`: East, South, West, North, Haku,
+  Hatsu, Chun). Copies are `r` red, `g` gold, `x` prismatic, and `a` to `d` ordinary. Each of the 136 tiles has its own id.
+  Ordinary copies of a kind mean the same.
+- **Kind:** a face without a copy, from 0 to 33: 0-8 man, 9-17 pin, 18-26 sou, 27-33 honors in the order above.
+- **Seat:** 0 to 3 in turn order. Seat 0 is the first dealer. Lists with four numbers are by seat.
+- **Round:** 0 is the East-West round, 1 the South-North round.
+- **Action:** one of these. The types are in `src/engine/types.ts`.
+
+| Action | Meaning |
+| --- | --- |
+| `{type: 'discard', tile}` | |
+| `{type: 'riichi', tile, open}` | Declares and discards in one step. `open`: Open Riichi |
+| `{type: 'tsumo'}`, `{type: 'ron'}` | |
+| `{type: 'ankan', tiles}` | All four tiles |
+| `{type: 'kakan', tile}` | The tile that is added to a pon |
+| `{type: 'chi', tiles}`, `{type: 'pon', tiles}`, `{type: 'kan', tiles}` | Calls a discard. `tiles` come from the caller's hand, as exact copies |
+| `{type: 'maneman'}` | Claims Maneman with one's own discard |
+| `{type: 'nine-terminals'}` | Ends the hand on the first draw |
+| `{type: 'pass'}` | Takes nothing of what is offered |
+
+## The log
+
+One file for each match, `<time>-<room>-<match>.jsonl`, in the order of play. Each line is a JSON object. A line is added when its
+hand is over, never earlier: players may be able to read the files of that computer. The seed of the shuffles is never written.
+A write that fails does not stop the game. The next one then writes the whole file again.
+
+**First line, `type: 'match'`.** Written when the match starts.
+
+| Field | Meaning |
+| --- | --- |
+| `format` | 1. It changes when a reader has to |
+| `rulesVersion`, `rules` | `RULES_VERSION`, and all constants of `src/engine/scoring/config.ts` as they were |
+| `time` | When the match started, in UTC |
+| `room`, `match` | The room, and the number of the match in it, from 1 |
+| `names` | The four players by seat |
+
+**One line for each hand, `type: 'hand'`.**
+
+| Field | Meaning |
+| --- | --- |
+| `deal` | The number of the hand, from 1 |
+| `round`, `dealer`, `honba`, `bets` | When the tiles were dealt. `bets` are the riichi sticks on the table |
+| `wall` | All 136 tiles in order. `src/engine/wall.ts` says what each place is for |
+| `actions` | Every action in order: `seat`, `ms`, `by`, `action` |
+| `result` | `HandResult` of `src/engine/types.ts`. **Null: the server stopped in the middle of this hand** |
+
+`ms` is the time since the seat was asked. `by` is `player`, `clock` (the time was up), or `riichi`: after a riichi the server makes
+the only possible discard. Leaving the result screen is not recorded. A decision that somebody else's claim closed has no action.
+
+**Last line, `type: 'final'`,** with the final `standings`. It is there only if the match was finished.
+
+Every line ends with `digest`: the first 16 hexadecimal digits of SHA-256 of the digest of the line before (nothing for the first
+line) followed by the JSON text of the line without its digest. So `--check` also finds changes that lead to the same result,
+such as two exchanged tiles that nobody drew. It is no protection against somebody who works out new digests. Lines that are cut
+off at the end cannot be told from a match that was not finished.
+
+The engine is deterministic: walls and actions are enough for everything else. A match can be checked only with the rules it
+was played with. If the constants differ, `--check` says so.
+
+## The export
+
+One file for each match, `match-0001.jsonl` and so on, in the order of play. It has no names, no room ids, no times of day and no
+thinking times. **Everything except `result`, `standings` and `outcome` was known at that moment to the seat, or to everybody.**
+
+The first line is the match. Then comes each finished hand, followed at once by its decisions in the order in which they were
+made. A hand that was not finished is left out.
+
+**`type: 'match'`**
+
+| Field | Meaning |
+| --- | --- |
+| `format` | 1 |
+| `rulesVersion`, `rules` | As in the log: `rules.RULES` and `rules.YAKU_HAN` |
+| `specialTiles` | The red, gold and prismatic tiles of this deck: 17 in the game, 12 in the [training deck](#the-training-deck) |
+| `standings` | By place: `seat`, `place`, `points`, `overReturn`, `placeBonus`, `chips`, `chipPoints`, `total`. Null if the match was not finished |
+
+**`type: 'hand'`**
+
+| Field | Meaning |
+| --- | --- |
+| `hand` | The number of the hand, from 1 |
+| `round`, `dealer`, `honba`, `bets` | When the tiles were dealt |
+| `points`, `chips` | By seat, when the tiles were dealt |
+| `events` | What everybody could see, in order: see below |
+| `result` | What the result screen shows. **Nobody knew it during the hand** |
+
+**`type: 'decision'`**: one for each decision that a seat made. A choice between several players' claims gives one record for each
+seat that answered.
+
+| Field | Meaning |
+| --- | --- |
+| `hand`, `seat` | |
+| `events` | How many of the hand's `events` had happened. `events.slice(0, n)` is the public past |
+| `view` | Exactly what the player's window got: `SeatView` of `src/engine/view.ts` |
+| `choice` | The index of the chosen action in `view.decision.actions`, which are all legal actions |
+| `by` | `player`, or `clock` if the time was up. Leave out `clock` to learn from people |
+| `outcome` | `points` and `chips`: the change over the whole hand for this seat, its own riichi bet included. `place` and `total` at the end of the match, or null if it was not finished. **Not known to the seat** |
+
+The changes of all hands add up to the points and chips at the end. `total` also has the place bonus, the oka, the sticks left on
+the table, and 2,000 points for each chip.
+
+In `view`:
+
+- `hand` is without the drawn tile, which is in `drawn`. After a call `drawn` is null, and `decision.actions` lacks the discards
+  that swap calling forbids.
+- `players` is by seat. `discards` keeps called tiles, with `calledBy`. `riichi` is `riichi`, `open` or null. `openWaits` are kinds.
+- `decision.id` counts the decisions of the seat, and `events` holds only the latest events, in the form for the screens.
+- `shuffleId` names the wall. It tells nothing about the tiles, and it is not an input for learning.
+- `result` and `final` are always null here.
+
+Discards that the server makes after a riichi are no decisions. They are in the events. The player's drawn tile was that discard.
+
+**Events**
+
+| Event | Meaning |
+| --- | --- |
+| `{type: 'deal', indicator}` | The hand starts, with the first dora indicator |
+| `{type: 'draw', seat, rinshan}` | `rinshan`: the replacement tile after a kan. The tile itself is not public |
+| `{type: 'riichi', seat, open, waits}` | Always followed by the discard. `waits` are the kinds that an Open Riichi shows, otherwise null |
+| `{type: 'discard', seat, tile, drawn, riichi}` | `drawn`: it was discarded as it was drawn. `riichi`: it declared the riichi |
+| `{type: 'chi' \| 'pon' \| 'daiminkan' \| 'ankan' \| 'kakan', seat, tiles, called, from}` | The meld as it lies on the table afterwards. The added tile of a kakan comes last |
+| `{type: 'dora', indicator}` | A new indicator after a kan that nobody robbed. It comes before the replacement tile |
+| `{type: 'end', reason}` | `win`, `maneman`, `nagashi-mangan`, `exhaustive`, `four-winds` or `nine-terminals` |
+
+The bet for a riichi is paid when nobody wins on its discard. So it is on the table at the next event, unless that is an `end` with
+`win`. An Open Riichi has no bet.
+
+## The training deck
+
+`createMatch({ seed, plain: PLAIN_IN_TRAINING })` replaces five special tiles by ordinary copies in every shuffle. The three red 3s,
+red 5s, gold 5s and gold 7s stay.
+
+| Instead of | Aka Chun `7zr` | Shiro Pocchi `5zr` | Golden Hatsu `6zg` | Golden Pei `4zg` | Prismatic 5p `5px` |
+| --- | --- | --- | --- | --- | --- |
+| there is | `7zd` | `5zd` | `6zd` | `4zd` | `5pb` |
+
+The same seed puts all other tiles in the same places. Only a program that calls the engine can choose this deck. The server that
+people play on never does, and no message, variable or start option changes that.
+
+`matchLog(folder)` of `src/server/match-log.ts` writes the same files for matches between programs. `tests/support/record.ts`
+shows how: it plays seeded matches in a `Room`. The commands above read them with `MATCH_LOG=<folder>`.

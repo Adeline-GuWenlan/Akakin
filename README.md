@@ -216,6 +216,20 @@ The statistics count repeated orders, compare each deal with the one before it, 
 each hand, in the live wall and in the dead wall. They name what chance would give, and judge only with enough deals (53 for
 the special tiles). To keep the log somewhere else, set `SHUFFLE_LOG` to a file name. Delete the file to start again.
 
+## Recorded matches
+
+**The Host's computer records every match: names, tiles, actions, thinking times and results.** The room says so before the
+start. The files stay in `logs/matches/` on that computer, and a hand is written only when it is over.
+`MATCH_LOG=off npm start` (or `npm run host`) records nothing.
+
+```sh
+npm run matches                            # the recorded matches
+npm run matches -- --check                 # play all of them again and compare every result
+npm run matches -- --export training-data  # what each player saw and did, without names, for training an AI
+```
+
+A match takes about 40 kB, and its export about 1.5 MB. [docs/MATCH_LOG.md](docs/MATCH_LOG.md) describes both formats.
+
 ## Development
 
 | Command | What it does |
@@ -227,6 +241,7 @@ the special tiles). To keep the log somewhere else, set `SHUFFLE_LOG` to a file 
 | `npm run e2e -- hanchan` | Only the release check: four windows click through a full hanchan and start a rematch |
 | `npm test` | Unit and integration tests only |
 | `npm run shuffles` | Trace a shuffle or check many of them (see above) |
+| `npm run matches` | List, check or export the recorded matches (see above) |
 
 ```
 src/shared/   seats, names of tiles, message types (protocol.ts), runtime validation (schema.ts, server only)
@@ -236,6 +251,7 @@ src/server/   room.ts: room rules without sockets; table.ts and clock.ts: a matc
               hub.ts: connections, seat control, limits and timers; http.ts: who may connect; main.ts
               tunnel.ts runs cloudflared for `npm run host`
               shuffle-log.ts writes the log of all deals; shuffles.ts and shuffle-report.ts read it
+              match-log.ts writes the record of each match; matches.ts and match-report.ts read it
 src/client/   session.ts: this window's connection; the rest is React. table/: the table, results and final standings
               tiles/: tile images, made by scripts/make-tiles.mjs (docs/ASSETS.md)
 tests/        engine, unit, integration (real sockets), e2e (four pages of one browser context)
