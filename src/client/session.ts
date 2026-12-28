@@ -209,7 +209,9 @@ export class Session {
         this.nextSeq = message.nextSeq;
         this.dropLink();
         if (location.pathname !== `/r/${roomId}`) history.pushState(null, '', `/r/${roomId}`);
-        return this.update({ roomId, control: 'seated', notice: this.warning, answered: null });
+        const notice = this.warning;
+        this.warning = null;
+        return this.update({ roomId, control: 'seated', notice, answered: null });
       }
       case 'unseated':
         this.forget();
