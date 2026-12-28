@@ -103,7 +103,7 @@ export function Hand({ session, state, room, table }: TableProps) {
     ['Kan', of('ankan', 'kakan', 'kan')],
   ];
   const variants = calls.find(([name]) => name === choosing)?.[1] ?? [];
-  const simple = (type: Of<'tsumo' | 'ron' | 'maneman' | 'nine-terminals' | 'pass'>['type'], text: string) =>
+  const simple = (type: Of<'tsumo' | 'ron' | 'nine-terminals' | 'pass'>['type'], text: string) =>
     of(type).length > 0 && <ActionButton look={type} text={text} onClick={() => session.answer({ type })} />;
   const declare = (kind: Riichi, text: string) =>
     of('riichi').some((action) => action.open === (kind === 'open')) && (
@@ -156,7 +156,6 @@ export function Hand({ session, state, room, table }: TableProps) {
           <>
             {simple('tsumo', 'Tsumo')}
             {simple('ron', 'Ron')}
-            {simple('maneman', 'Maneman')}
             {declare('riichi', 'Riichi')}
             {declare('open', 'Open Riichi')}
             {calls.map(

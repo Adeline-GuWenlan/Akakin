@@ -1,7 +1,7 @@
 /** Every kind of settlement screen, in all four windows. Amounts are worked out by hand in the comments. */
 import type { Page } from '@playwright/test';
 import { RIICHI_DISCARD_MS } from '../../src/shared/protocol';
-import { JUNK, type Deal } from '../support/deal';
+import { COPIED, JUNK, type Deal } from '../support/deal';
 import { expect, test, tilesIn, type RiggedTable } from './rigged';
 
 type Four = [string, string, string, string];
@@ -147,12 +147,11 @@ test('three winners with long lists fit on the screen', async ({ table }) => {
   });
 });
 
-test('Maneman', async ({ table }) => {
+test('Maneman is settled without a button', async ({ table }) => {
   // East and South draw the same six kinds, and everybody discards what they draw.
   const draws = '8m8m6s5s 9m9m6s7s 1p1p4s4s 4z4z3s3s 9p9p2s1s 8p8p';
   await table.open([{ hands: [...JUNK] as Deal['hands'], draws }]);
-  await table.runOutUntil(table.action(1, 'Maneman'));
-  await table.press(1, 'Maneman');
+  await table.runOutUntil(table.page(1).getByTestId('result'));
   // A mangan of a player who is not the dealer, paid by one: 8,000.
   await expectResult(table, 'maneman', ['−8,000', '+8,000', '0', '0'], NO_CHIPS, async (page) => {
     await expect(page.getByTestId('special-1')).toContainText('The first 6 discards are the same as Player 0’s');
@@ -160,12 +159,41 @@ test('Maneman', async ({ table }) => {
   });
 });
 
+test('Maneman is settled for a player who is offline', async ({ table }) => {
+  // North draws the same six kinds as East.
+  await table.open([{ hands: [...JUNK] as Deal['hands'], draws: '8m1z6s8m 9m5z5s9m 1p6z4s1p 4z7s3s4z 9p1s2s9p 8p9s7s8p' }]);
+  await table.pages.pop()!.close();
+  for (const page of table.pages) await expect(page.getByTestId('plate-3')).toContainText('Offline');
+  await table.runOutUntil(table.page(0).getByTestId('result'));
+  await expectResult(table, 'maneman', ['−8,000', '0', '0', '+8,000'], NO_CHIPS, async (page) => {
+    await expect(page.getByTestId('special-3')).toContainText('The first 6 discards are the same as Player 0’s');
+  });
+});
+
+for (const taken of [true, false]) {
+  test(`a Ron goes before a Maneman on the same tile${taken ? '' : ', which is settled once the winner passes'}`, async ({ table }) => {
+    await table.open([COPIED]);
+    // The switches of West change nothing.
+    for (const name of ['No open calls', 'Auto win', 'Auto discard']) await table.page(2).getByRole('switch', { name }).click();
+    await table.runOutUntil(table.action(1, 'Ron'));
+    await table.press(1, 'Pass');
+    await table.runOutUntil(table.action(1, 'Ron'));
+    await expect(table.river(1, 2).locator('[data-tile]')).toHaveCount(6);
+    await expect(table.page(2).getByRole('group', { name: 'Actions' }).getByRole('button')).toHaveCount(0);
+    await expect(table.page(2).getByRole('timer', { name: 'Time left' })).toHaveCount(0);
+    await table.press(1, taken ? 'Ron' : 'Pass');
+    for (const page of table.pages) await expect(page.getByTestId('result')).toHaveAttribute('data-reason', taken ? 'win' : 'maneman');
+    if (taken) await expect(table.page(2).getByTestId('win-1')).toContainText('Ron from Player 2');
+  });
+}
+
 /** 70 draws in which every tile of `seat` is a terminal, and every other tile is a simple. */
 function terminalsFor(seat: number): string {
   const three = (kinds: string[]) => kinds.flatMap((kind) => [kind, kind, kind]);
   const suits = ['m', 'p', 's'];
   const terminals = three(suits.flatMap((s) => [`1${s}`, `9${s}`]));
-  const simples = three(suits.flatMap((s) => ['2', '4', '6', '8', '3', '7'].map((rank) => rank + s)));
+  // One round of all kinds after the other, so that no player discards the same row as another: that is a Maneman.
+  const simples = Array(3).fill(suits.flatMap((s) => ['2', '4', '6', '8', '3', '7'].map((rank) => rank + s))).flat();
   return Array.from({ length: 70 }, (_, i) => (i % 4 === seat ? terminals.shift() : simples.shift())).join('');
 }
 

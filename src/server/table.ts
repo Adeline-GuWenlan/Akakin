@@ -1,6 +1,6 @@
 /** A match in play: the engine's state together with its clock. The only place where time turns into an action. */
 import { forcedDiscard, isPending, timeoutAction } from '../engine/legal';
-import { IllegalAction, applyAction, createMatch, type MatchOptions } from '../engine/match';
+import { IllegalAction, applyAction, claimManeman, createMatch, type MatchOptions } from '../engine/match';
 import type { Action, MatchState } from '../engine/types';
 import { viewFor } from '../engine/view';
 import type { TableView } from '../shared/protocol';
@@ -69,7 +69,7 @@ export class Table {
 
   private advance(seat: Seat, action: Action, now: number): void {
     const { deal } = this.state;
-    this.state = applyAction(this.state, seat, action);
+    this.state = claimManeman(applyAction(this.state, seat, action));
     if (this.state.deal !== deal) {
       this.clock.newHand();
       this.dealtAt = now;

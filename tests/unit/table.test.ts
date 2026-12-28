@@ -4,7 +4,7 @@ import type { Action } from '../../src/engine/types';
 import { DecisionClock, type Asked } from '../../src/server/clock';
 import { Table } from '../../src/server/table';
 import { SEATS, type Seat } from '../../src/shared/seats';
-import { JUNK, rig, type Deal } from '../support/deal';
+import { COPIED, JUNK, rig, type Deal } from '../support/deal';
 
 const table = (hands: Deal['hands'] = [...JUNK] as Deal['hands'], draws = '9p 9p 9s 9s') =>
   new Table({ seed: 'secret', firstWall: rig({ hands, draws }) }, 0);
@@ -131,6 +131,44 @@ describe('after a riichi', () => {
     expect(win.view(0).clock).toMatchObject({ freeUntil: 5_000, deadline: 25_000 });
     const kan = riichi('4z', '4zg44z678m234p56s88s');
     expect(kan.view(0).decision!.actions.map((a) => a.type)).toEqual(['ankan', 'discard']);
+  });
+});
+
+describe('Maneman', () => {
+  /** Nobody answers until South could win on the 8p of `from`. */
+  const until = (from: Seat) => {
+    const t = table(COPIED.hands, COPIED.draws);
+    const offered = () => t.view(1).decision?.actions.some((action) => action.type === 'ron');
+    const passing = () => t.view(from).players[from]!.discards.length < 6;
+    while (passing() || !offered()) t.expire(t.nextDeadline()!);
+    return t;
+  };
+
+  test('nobody is asked: it waits only for a Ron on the same discard, and a timeout does not lose it', () => {
+    const t = until(2);
+    for (const seat of [0, 2, 3] as const) {
+      expect(t.view(seat)).toMatchObject({ decision: null, clock: null, active: null, result: null });
+    }
+    expect(t.play(2, 1, { type: 'pass' }, 0)).toBe('stale');
+    t.expire(t.nextDeadline()!);
+    expect(t.view(0).result).toMatchObject({
+      reason: 'maneman',
+      special: [{ seat: 2, from: 0, limit: 'mangan' }],
+      pointDeltas: [-8_000, 0, 8_000, 0],
+    });
+  });
+
+  test('a Ron on the same discard goes first', () => {
+    const t = until(2);
+    expect(t.play(1, decision(t, 1), { type: 'ron' }, t.nextDeadline()! - 1)).toBe('applied');
+    expect(t.view(2).result).toMatchObject({ reason: 'win', wins: [{ seat: 1, from: 2 }] });
+  });
+
+  test('without a Ron it is settled together with the discard', () => {
+    const t = table([...JUNK], COPIED.draws);
+    while (!t.view(0).result) t.expire(t.nextDeadline()!);
+    expect(t.view(0).result!.reason).toBe('maneman');
+    expect(t.view(0).players.map((player) => player.discards.length)).toEqual([6, 6, 6, 5]);
   });
 });
 

@@ -90,6 +90,13 @@ export function applyAction(state: MatchState, seat: Seat, action: Action): Matc
   return draft;
 }
 
+/** Claims a Maneman for the player who has just finished it: nobody is asked. A Ron on the same discard still goes first. */
+export function claimManeman(state: MatchState): MatchState {
+  const { step } = state;
+  if (step.type !== 'claim' || !isPending(step, step.from)) return state;
+  return applyAction(state, step.from, { type: 'maneman' });
+}
+
 /** Start a new list of public events. A reply that others must not notice does not get this far. */
 function announceNew(state: MatchState): void {
   state.events = { no: state.events.no + 1, list: [] };

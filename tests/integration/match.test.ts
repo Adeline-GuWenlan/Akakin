@@ -1,7 +1,7 @@
 /** Complete matches through real sockets. A copy of the engine, fed with the same actions, says what is true. */
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { forcedDiscard, pendingSeats, timeoutAction } from '../../src/engine/legal';
-import { applyAction, createMatch } from '../../src/engine/match';
+import { applyAction, claimManeman, createMatch } from '../../src/engine/match';
 import type { Action, MatchState } from '../../src/engine/types';
 import { viewFor } from '../../src/engine/view';
 import { RIICHI_DISCARD_MS, type ServerMessage } from '../../src/shared/protocol';
@@ -51,7 +51,7 @@ class Match {
 
   /** Follow one action in the copy, then check what each window was told about it. */
   async expect(seat: Seat, action: Action): Promise<void> {
-    this.truth = applyAction(this.truth, seat, action);
+    this.truth = claimManeman(applyAction(this.truth, seat, action));
     for (const s of SEATS) {
       const view = viewFor(this.truth, s);
       const text = JSON.stringify(view);

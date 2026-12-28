@@ -83,6 +83,8 @@ Good to know:
   The last three are off again in the next hand.
 - **Who goes first:** Ron, then pon and kan, then chi, no matter who clicks first. Two or three players can win on the same
   discard, and all of them are paid.
+- **Maneman:** if your first six discards are the same kinds, in the same order, as those of another player, that player pays you
+  a mangan and the hand ends. This happens by itself. Only a Ron on your sixth discard goes first.
 - **Kans:** a closed kan (暗杠) has twice the fu of an open one (明杠), and only a closed one keeps the hand closed. The result
   names each kan with its fu.
 - **Same tiles:** point at any open tile, and every tile of that kind on the table lights up, whatever its color. This works

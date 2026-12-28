@@ -1,7 +1,7 @@
 /** Plays a seeded match by clicking, next to a copy of the engine that says what every window has to show. */
 import { expect, type Page } from '@playwright/test';
 import { forcedDiscard, pendingSeats } from '../../src/engine/legal';
-import { applyAction, createMatch } from '../../src/engine/match';
+import { applyAction, claimManeman, createMatch } from '../../src/engine/match';
 import { sortTiles } from '../../src/engine/tiles';
 import type { Action, HandResult, MatchState } from '../../src/engine/types';
 import { viewFor } from '../../src/engine/view';
@@ -14,7 +14,6 @@ import type { FakeTime } from '../support/time';
 const SIMPLE: Partial<Record<Action['type'], string>> = {
   tsumo: 'Tsumo',
   ron: 'Ron',
-  maneman: 'Maneman',
   'nine-terminals': 'Abort: nine terminals',
   pass: 'Pass',
 };
@@ -59,7 +58,7 @@ export class ClickedMatch {
         await this.click(seat, action);
       }
       const settled = this.truth.result;
-      this.truth = applyAction(this.truth, seat, action);
+      this.truth = claimManeman(applyAction(this.truth, seat, action));
       this.states.push(this.truth);
       await this.check();
       if (this.truth.result && !settled) await this.checkSettlement(this.truth.result);

@@ -30,6 +30,15 @@ export interface Deal {
 /** One quiet hand per seat: no pairs, no neighbours, and never close to a win. */
 export const JUNK = ['147m369p258s1234z', '258m147p369s1235z', '369m28p147s12367z', '147m369p28s23567z'] as const;
 
+/**
+ * If everybody discards what they draw, West has copied the first six discards of East. South is ready for 5p 8p, and 8p is
+ * the sixth: South can take it from East, and after its own turn also from West.
+ */
+export const COPIED: Deal = {
+  hands: [JUNK[0], '234678m234s67p88s', JUNK[2], JUNK[3]],
+  draws: '8m1z8m6s 9m5z9m7s 1p6z1p4s 4z7s4z3s 9p1s9p2s 8p9s8p',
+};
+
 export function rig(deal: Deal): TileId[] {
   const wall = new Array<string | null>(TILES.length).fill(null);
   const place = (text: string | undefined, at: (i: number) => number) =>
