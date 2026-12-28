@@ -38,7 +38,10 @@ export interface Riichi {
   established: boolean;
   /** Set when a riichi bet was paid. Open Riichi has none. */
   paid: boolean;
+  /** Every kind that completes the hand. No view has it. */
   waits: Kind[];
+  /** The tiles of an Open Riichi that everybody sees, in hand order. Null for a riichi. */
+  shown: TileId[] | null;
 }
 
 export interface SeatHand {

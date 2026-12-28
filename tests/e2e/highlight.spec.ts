@@ -2,9 +2,9 @@ import type { Locator, Page } from '@playwright/test';
 import { JUNK } from '../support/deal';
 import { expect, test, tilesIn } from './rigged';
 
-/** Everything that is lit, as tile ids, or as kinds where no tile is shown but a wait. */
+/** Everything that is lit, as tile ids. */
 const lit = (page: Page) =>
-  page.locator('.tile.alike').evaluateAll((tiles) => tiles.map((tile) => tile.getAttribute('data-tile') ?? tile.getAttribute('data-kind')).sort());
+  page.locator('.tile.alike').evaluateAll((tiles) => tiles.map((tile) => tile.getAttribute('data-tile')).sort());
 const away = (page: Page) => page.getByTestId('remaining').hover();
 
 test('the tile under the pointer lights up every visible tile of its kind, whatever the color', async ({ table }) => {

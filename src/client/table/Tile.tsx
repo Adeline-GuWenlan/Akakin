@@ -9,7 +9,7 @@ const image = (name: string) => IMAGES[`../tiles/${name}.svg`]!;
 /** The kind under the pointer, or null. All visible tiles of that kind light up, whatever their color. */
 export const PointedKind = createContext<Kind | null>(null);
 
-/** A tile's face. `kind` shows the ordinary face of a kind, for waits and for what a wild tile stands for. */
+/** A tile's face. `kind` shows the ordinary face of a kind, for what a wild tile stands for. */
 export function Tile({ tile, kind, className = '' }: { tile?: TileId; kind?: Kind; className?: string }) {
   const face = tile ? kindOf(tile) : kind!;
   const label = tile ? tileLabel(tile) : kindLabel(face);

@@ -8,13 +8,14 @@ import type { Seat } from '../../src/shared/seats';
 
 /**
  * Tiles that `seat` may know about, worked out from the state and not from the view: its own hand, everything that was
- * laid on the table, and what a result reveals.
+ * laid on the table, the tiles that an Open Riichi shows, and what a result reveals.
  */
 export function knownTiles(state: MatchState, seat: Seat): Set<TileId> {
   const known = new Set<TileId>([...heldTiles(state.seats[seat]!), ...doraIndicators(state.wall, state.kans)]);
   for (const hand of state.seats) {
     for (const discard of hand.discards) known.add(discard.tile);
     for (const meld of hand.melds) for (const tile of meld.tiles) known.add(tile);
+    if (hand.riichi?.open) for (const tile of hand.riichi.shown!) known.add(tile);
   }
   if (!state.result) return known;
   for (const win of state.result.wins) {
@@ -33,7 +34,7 @@ export function knownTiles(state: MatchState, seat: Seat): Set<TileId> {
 export const tilesIn = (text: string): Set<string> => new Set(text.match(/[1-9][mpsz][rgxabcd]/g));
 
 /** Words that belong to the state only. */
-const PRIVATE_WORDS = /seed|wall|furiten|missedWin|replies|established|concealed"|options/i;
+const PRIVATE_WORDS = /seed|wall|waits|furiten|missedWin|replies|established|concealed"|options/i;
 
 export function checkText(text: string, state: MatchState, seat: Seat): void {
   const known = knownTiles(state, seat);

@@ -1,23 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import type { Meld } from '../../src/engine/scoring/types';
 import { countKinds, isComplete, isStandardShape, waits, winningCompletions } from '../../src/engine/shape';
-import { TILES, isSpecial, kindName, type TileId } from '../../src/engine/tiles';
+import { kindName, type TileId } from '../../src/engine/tiles';
+import { tiles } from '../support/deal';
 import { seededRandom } from '../support/players';
 
-/** `123m 5pr`: a tile without a copy is any free one, ordinary copies first. */
-function tiles(text: string): TileId[] {
-  const names = [...text.matchAll(/([1-9]+)([mpsz])([rgx]?)/g)].flatMap(([, ranks, suit, copy]) =>
-    [...ranks!].map((rank) => rank + suit + copy),
-  );
-  const free = new Set<TileId>([...TILES].sort((a, b) => Number(isSpecial(a)) - Number(isSpecial(b))));
-  for (const name of names) free.delete(name as TileId);
-  return names.map((name) => {
-    if (name.length === 3) return name as TileId;
-    const tile = [...free].find((t) => t.startsWith(name))!;
-    free.delete(tile);
-    return tile;
-  });
-}
 const waitNames = (text: string, melds: Meld[] = []) => waits(tiles(text), melds).map(kindName).join(' ');
 const pon: Meld = { type: 'pon', tiles: tiles('111z'), called: '1za', from: 0 };
 

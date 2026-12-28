@@ -12,6 +12,19 @@ export const tokens = (text: string): string[] =>
     [...ranks!].map((rank) => rank + suit + copy),
   );
 
+/** `123m 5pr`: a tile without a copy is any free one, ordinary copies first. */
+export function tiles(text: string): TileId[] {
+  const names = tokens(text);
+  const free = new Set<TileId>([...TILES].sort((a, b) => Number(isSpecial(a)) - Number(isSpecial(b))));
+  for (const name of names) free.delete(name as TileId);
+  return names.map((name) => {
+    if (name.length === 3) return name as TileId;
+    const tile = [...free].find((t) => t.startsWith(name))!;
+    free.delete(tile);
+    return tile;
+  });
+}
+
 /** What the four players have after these changes. Everybody starts with 20 chips. */
 export const chips = (...changes: number[]): number[] => changes.map((change) => 20 + change);
 

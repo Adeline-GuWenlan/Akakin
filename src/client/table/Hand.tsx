@@ -77,19 +77,21 @@ export function Hand({ session, state, room, table }: TableProps) {
   const discarding = !locked && of('discard').length > 0;
   // Dim what cannot be chosen, but only where the player has a real choice among the rest.
   const restricted = discarding && (riichi !== null || !table.drawn);
+  const shown = table.players[table.you]!.shown ?? [];
   const button = (tile: TileId, drawn = false) => {
+    const open = shown.includes(tile);
     const legal = discardOf(tile) !== undefined;
     return (
       <button
         key={tile}
         type="button"
-        className={`own-tile${drawn ? ' drawn' : ''}${selected === tile ? ' selected' : ''}${restricted && !legal ? ' barred' : ''}`}
+        className={`own-tile${drawn ? ' drawn' : ''}${selected === tile ? ' selected' : ''}${restricted && !legal ? ' barred' : ''}${open ? ' open' : ''}`}
         data-testid={drawn ? 'drawn' : undefined}
         // Not `disabled`: some browsers send no pointer events from there, and these tiles light up at any time.
         aria-disabled={!legal}
         tabIndex={legal ? undefined : -1}
         aria-pressed={selected === tile}
-        aria-label={tileLabel(tile)}
+        aria-label={open ? `${tileLabel(tile)}, open to the others` : tileLabel(tile)}
         onClick={() => click(tile)}
       >
         <Tile tile={tile} />

@@ -8,8 +8,10 @@ import {
   GOLDEN_HATSU,
   KINDS,
   SHIRO_POCCHI,
+  isSpecial,
   isTerminalOrHonor,
   kindOf,
+  sortTiles,
   type Kind,
   type TileId,
 } from './tiles';
@@ -71,20 +73,23 @@ function splitsIntoSets(c: readonly number[]): boolean {
   return true;
 }
 
-/** Sets and one pair. The number of sets follows from the number of tiles. */
-export function isStandardShape(counts: Counts): boolean {
+/** The number of pairs that are left when each suit and the honors split into sets and at most one pair, or NaN. */
+function pairsBesideSets(counts: Counts): number {
   let pairs = 0;
   for (const start of [0, 9, 18]) {
     const shape = suitShape(counts, start);
     if (shape & SETS_AND_PAIR) pairs += 1;
-    else if (!(shape & SETS)) return false;
+    else if (!(shape & SETS)) return NaN;
   }
   for (let kind = 27; kind < KINDS; kind++) {
     if (counts[kind] === 2) pairs += 1;
-    else if (counts[kind] !== 0 && counts[kind] !== 3) return false;
+    else if (counts[kind] !== 0 && counts[kind] !== 3) return NaN;
   }
-  return pairs === 1;
+  return pairs;
 }
+
+/** Sets and one pair. The number of sets follows from the number of tiles. */
+export const isStandardShape = (counts: Counts): boolean => pairsBesideSets(counts) === 1;
 
 export function isSevenPairs(counts: Counts): boolean {
   let pairs = 0;
@@ -164,6 +169,49 @@ export function waits(concealed: readonly TileId[], melds: readonly Meld[]): Kin
 
 export const waitsFor = (concealed: readonly TileId[], melds: readonly Meld[], kind: Kind): boolean =>
   completions(concealed, melds, [kind]).length > 0;
+
+/**
+ * What an Open Riichi shows: the smallest part of the concealed tiles that explains every wait, in hand order. The rest is
+ * complete by itself: sets and at most one pair, or only pairs for Seven Pairs. Among equally small parts it is the one with
+ * the fewest special tiles, and then the one whose last tile comes first. Ordinary copies of a kind go before special ones.
+ */
+export function shownTiles(concealed: readonly TileId[], melds: readonly Meld[]): TileId[] {
+  const ways = completions(concealed, melds, ALL_KINDS);
+  const wanted = new Set(ways.map((way) => way.winAs)).size;
+  const ordinary = sortTiles(concealed.filter((tile) => !isSpecial(tile)));
+  const tiles = [...ordinary, ...sortTiles(concealed.filter(isSpecial))];
+  // The copy of the same kind that has to be shown first. The Aka Chun can be more than a Chun, so it stands alone.
+  const before = tiles.map((tile, i) => (tile === AKA_CHUN ? -1 : tiles.findLastIndex((t, j) => j < i && kindOf(t) === kindOf(tile))));
+  for (let size = 1; size < tiles.length; size++) {
+    let best: TileId[] | null = null;
+    let fewest = Infinity;
+    // Each bit of `part` is a shown tile.
+    for (let part = 1; part < 1 << tiles.length; part++) {
+      if (bitsIn(part) !== size || bitsIn(part >> ordinary.length) >= fewest) continue;
+      if (before.some((first, i) => part & (1 << i) && first >= 0 && !(part & (1 << first)))) continue;
+      const hidden = tiles.filter((_, i) => !(part & (1 << i)));
+      if (new Set(ways.filter((way) => explains(way, hidden)).map((way) => way.winAs)).size < wanted) continue;
+      best = tiles.filter((_, i) => part & (1 << i));
+      fewest = bitsIn(part >> ordinary.length);
+    }
+    if (best) return sortTiles(best);
+  }
+  return sortTiles(tiles);
+}
+
+const bitsIn = (n: number): number => (n === 0 ? 0 : 1 + bitsIn(n & (n - 1)));
+
+/** Whether this completion needs nothing from the hidden tiles, because they are complete without the others. */
+function explains({ akaChunAs, counts }: Completion, hidden: readonly TileId[]): boolean {
+  if (isThirteenOrphans(counts)) return hidden.length === 0;
+  const rest = countKinds(hidden);
+  if (hidden.includes(AKA_CHUN)) {
+    rest[CHUN]! -= 1;
+    rest[akaChunAs!]! += 1;
+  }
+  if (isSevenPairs(counts) && rest.every((n) => n % 2 === 0)) return true;
+  return pairsBesideSets(rest) + pairsBesideSets(counts.map((n, kind) => n - rest[kind]!)) === 1;
+}
 
 interface WinningTile {
   melds: readonly Meld[];

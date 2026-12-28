@@ -48,8 +48,11 @@ export interface PlayerView {
   riichi: 'riichi' | 'open' | null;
   /** The bet of 1,000 points for this hand's riichi lies on the table. Open Riichi has none. */
   stick: boolean;
-  /** Every kind that completes an Open Riichi hand. Null for everyone else. */
-  openWaits: Kind[] | null;
+  /**
+   * The concealed tiles that an Open Riichi shows, in hand order. Null for everyone else. Nothing says where they stand in the
+   * hand, and nobody is told the wait.
+   */
+  shown: TileId[] | null;
 }
 
 export function viewFor(state: MatchState, you: Seat): SeatView {
@@ -79,7 +82,7 @@ export function viewFor(state: MatchState, you: Seat): SeatView {
         discards: hand.discards.map(({ tile, drawn, riichi, calledBy }) => ({ tile, drawn, riichi, calledBy })),
         riichi: hand.riichi ? (hand.riichi.open ? 'open' : 'riichi') : null,
         stick: hand.riichi?.paid ?? false,
-        openWaits: hand.riichi?.open ? hand.riichi.waits : null,
+        shown: hand.riichi?.shown ?? null,
       };
     }),
     hand: own.concealed,

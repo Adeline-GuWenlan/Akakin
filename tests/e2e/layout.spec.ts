@@ -11,6 +11,9 @@ const PLAYER = ['.clock', '.prompt', '.own-tile .tile', '.own-melds .tile', '.ch
 /** What no switch may touch: everything else on the table. */
 const TABLE = ['.plate', '.hand-info > *', '.tile', '.centre-box', '.clock', '.prompt', '.chooser', BUTTONS];
 
+/** What the tiles of an Open Riichi may not touch. */
+const AROUND = ['.plate', '.hand-info > *', '.river .tile', '.own-tile .tile', '.centre-box', '.clock', '.prompt', BUTTONS, SWITCHES];
+
 /** Every pair of these that overlaps, and what is not inside the window. */
 const collisions = (page: Page, things: string, others: readonly string[]) =>
   page.evaluate(
@@ -100,8 +103,8 @@ test('the button to cancel covers neither the prompt nor the tiles to choose fro
   await expectOneLine(page!, ['Cancel']);
 });
 
-test('the switches touch nothing, on or off, also when players with many waits show them', async ({ table }) => {
-  // East waits for five kinds. North, on the left of East, waits for all thirteen.
+test('the switches touch nothing, on or off, also when players show many tiles', async ({ table }) => {
+  // East shows seven tiles. North, on the left of East, shows all thirteen.
   const pages = await table.open([
     { hands: ['2223456s123m789m', '258m147p369s1235z', '369m28p147s1237z', '19m19p19s1234567z'], draws: '9pd 8p 8s 5pa' },
   ]);
@@ -109,6 +112,7 @@ test('the switches touch nothing, on or off, also when players with many waits s
     for (const page of pages) {
       await still(page);
       expect(await collisions(page, SWITCHES, TABLE)).toEqual([]);
+      expect(await collisions(page, '.backs .open', AROUND)).toEqual([]);
     }
   };
   await check();
@@ -132,4 +136,22 @@ test('the switches touch nothing, on or off, also when players with many waits s
   await pages[1]!.getByRole('switch', { name: 'Auto sort' }).click();
   expect((await looks())[0]).toBe('400');
   await check();
+});
+
+test('seven shown tiles next to two closed kans touch nothing', async ({ table }) => {
+  const pages = await table.open([{ hands: ['111z222z2223456s', '', '', ''], draws: '1z', replacements: '2z 9ma' }]);
+  await table.press(0, 'Kan');
+  await expect(pages[0]!.locator('.own-melds .meld')).toHaveCount(1);
+  await table.press(0, 'Kan');
+  await expect(pages[0]!.locator('.own-melds .meld')).toHaveCount(2);
+  await table.press(0, 'Open Riichi');
+  await table.discard(0, '9ma');
+  // South is next to the row, and has a prompt and a clock.
+  await table.runOutUntil(pages[1]!.getByTestId('drawn'));
+  await expect(pages[1]!.locator('.prompt')).toBeVisible();
+  for (const page of pages.slice(1)) {
+    await still(page);
+    await expect(page.locator('.backs .open')).toHaveCount(7);
+    expect(await collisions(page, '.strip .tile', AROUND)).toEqual([]);
+  }
 });

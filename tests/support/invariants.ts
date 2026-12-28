@@ -40,6 +40,8 @@ export function checkState(state: MatchState): void {
     }
     if (riichi && !melds.every((meld) => meld.type === 'ankan')) throw new Error('An open hand is in riichi.');
     if (riichi && riichi.waits.length === 0) throw new Error('A riichi hand waits for nothing.');
+    if ((riichi?.open ?? false) !== Array.isArray(riichi?.shown)) throw new Error('Only an Open Riichi shows tiles.');
+    if (riichi?.shown?.some((tile) => !concealed.includes(tile))) throw new Error('A shown tile has left the hand.');
     if (discards.filter((d) => d.riichi).length !== (riichi ? 1 : 0)) throw new Error('Riichi without its discard.');
   }
 

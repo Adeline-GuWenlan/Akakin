@@ -6,6 +6,7 @@ import { DEAD_WALL } from '../../src/engine/wall';
 import { viewFor } from '../../src/engine/view';
 import { kindName } from '../../src/engine/tiles';
 import { Game, JUNK, type Deal } from '../support/deal';
+import { checkText, checkView } from '../support/leaks';
 
 type Hands = Deal['hands'];
 /** Tenpai on 4s 7s with 5s 6s after discarding the drawn 9m. */
@@ -142,16 +143,28 @@ describe('after riichi', () => {
 });
 
 describe('Open Riichi', () => {
-  test('costs nothing and shows exactly the wait to the others', () => {
+  test('costs nothing and shows the tiles around the wait to the others, and nothing else', () => {
     const g = deal().do(0, 'riichi', '9m', true).pass();
     expect(g.state).toMatchObject({ bets: 0, points: [25_000, 25_000, 25_000, 25_000] });
     for (const seat of [1, 2, 3] as const) {
       const view = viewFor(g.state, seat);
       expect(view.players[0]).toMatchObject({ riichi: 'open', concealedCount: 13 });
-      expect(view.players[0]!.openWaits!.map(kindName)).toEqual(['4s', '7s']);
+      expect(view.players[0]!.shown).toEqual(['5sa', '6sa']);
       const text = JSON.stringify(view);
-      for (const tile of g.state.seats[0]!.concealed) expect(text).not.toContain(tile);
+      for (const tile of g.state.seats[0]!.concealed) expect(text.includes(tile), tile).toBe(['5sa', '6sa'].includes(tile));
+      expect(text).not.toMatch(/wait/i);
+      checkView(g.state, seat);
+      expect(() => checkText(`${text} 8sa`, g.state, seat)).toThrow(/hidden tile 8sa/);
     }
+    expect(viewFor(g.state, 0).players[0]!.shown).toEqual(['5sa', '6sa']);
+  });
+
+  test('a closed kan leaves the shown tiles alone', () => {
+    const g = Game.deal({ hands: ['111z234m678p66s23s', '258m147p369s235z', '369m28p147s2367z', '19m369p28s23567z'], draws: '9m 9p 9p 9s 1z' });
+    g.do(0, 'riichi', '9m', true).pass().drift((s) => s.step.type === 'turn' && s.step.seat === 0);
+    g.do(0, 'ankan').pass();
+    expect(g.state.seats[0]!.melds).toHaveLength(1);
+    expect(viewFor(g.state, 1).players[0]).toMatchObject({ shown: ['2sa', '3sa'], concealedCount: 10 });
   });
 
   test('the wait is complete when a held Aka Chun can be any five', () => {
@@ -161,9 +174,9 @@ describe('Open Riichi', () => {
     expect(g.state.seats[0]!.riichi!.waits.map(kindName)).toEqual(['3s', '6s', '9s']);
   });
 
-  test('an ordinary riichi shows no wait', () => {
+  test('an ordinary riichi shows nothing', () => {
     const g = deal().do(0, 'riichi', '9m', false).pass();
-    expect(viewFor(g.state, 1).players[0]).toMatchObject({ riichi: 'riichi', openWaits: null });
+    expect(viewFor(g.state, 1).players[0]).toMatchObject({ riichi: 'riichi', shown: null });
   });
 });
 

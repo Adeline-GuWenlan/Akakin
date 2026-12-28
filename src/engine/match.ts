@@ -18,7 +18,7 @@ import {
 import { RULES } from './scoring/config';
 import { addDeltas, chipPayment, honbaPayment, noDeltas, pointPayment } from './scoring/payments';
 import type { Meld, WinResult } from './scoring/types';
-import { waits } from './shape';
+import { shownTiles, waits } from './shape';
 import { GOLDEN_PEI, isTerminalOrHonor, isWind, kindOf, sortTiles, type Kind, type TileId } from './tiles';
 import type { Action, Discard, FinalResult, HandResult, MatchState, PublicEvent, SeatHand, Step } from './types';
 import { FIRST_DRAW, HAND_SIZE, doraIndicators, replacementTile, shuffledWall, uraIndicators } from './wall';
@@ -164,6 +164,7 @@ function takeTurn(state: MatchState, step: Extract<Step, { type: 'turn' }>, acti
         established: false,
         paid: false,
         waits: waits(rest, hand.melds),
+        shown: action.open ? shownTiles(rest, hand.melds) : null,
       };
       announce(state, { type: 'riichi', seat, open: action.open });
       return discard(state, seat, action.tile, true);

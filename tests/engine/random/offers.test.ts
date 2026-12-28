@@ -3,65 +3,11 @@
  * and furiten is tracked from the public events alone. Nothing here uses `shape.ts` or the furiten flags of the state.
  */
 import { expect, test } from 'vitest';
-import { TILES } from '../../../src/engine/tiles';
-import type { MatchState, SeatHand } from '../../../src/engine/types';
+import type { MatchState } from '../../../src/engine/types';
 import { SEATS } from '../../../src/shared/seats';
 import { caller, sensible, type Style } from '../../support/players';
+import { face, waitsOf } from '../../support/plain-waits';
 import { playMatch } from '../../support/survey';
-
-const face = (tile: string) => tile.slice(0, 2);
-const FACES = [...new Set(TILES.map(face))];
-const ORPHANS = FACES.filter((name) => /[19][mps]|z/.test(name));
-const count = (names: readonly string[], name: string) => names.filter((n) => n === name).length;
-
-const known = new Map<string, boolean>();
-/** Take the first tile away as part of a pair, a triplet or a sequence, and go on with the rest. */
-function splits(names: string[], paired: boolean): boolean {
-  if (names.length === 0) return paired;
-  const key = names.join('') + paired;
-  const before = known.get(key);
-  if (before !== undefined) return before;
-  const [first] = names as [string];
-  const rank = Number(first[0]);
-  const next = (n: number) => `${rank + n}${first[1]}`;
-  const without = (parts: string[]) => {
-    const rest = [...names];
-    for (const part of parts) {
-      if (!rest.includes(part)) return null;
-      rest.splice(rest.indexOf(part), 1);
-    }
-    return rest;
-  };
-  const triplet = without([first, first, first]);
-  const pair = paired ? null : without([first, first]);
-  const run = first[1] === 'z' || rank > 7 ? null : without([first, next(1), next(2)]);
-  const answer = (!!triplet && splits(triplet, paired)) || (!!pair && splits(pair, true)) || (!!run && splits(run, paired));
-  known.set(key, answer);
-  return answer;
-}
-
-function complete(names: string[], melds: number): boolean {
-  const sorted = [...names].sort((a, b) => (a[1]! + a[0]! < b[1]! + b[0]! ? -1 : 1));
-  if (splits(sorted, false)) return true;
-  if (melds > 0) return false;
-  return names.every((n) => count(names, n) % 2 === 0) || (ORPHANS.every((n) => names.includes(n)) && names.every((n) => ORPHANS.includes(n)));
-}
-
-function waitsOf(concealed: readonly string[], melds: SeatHand['melds']): Set<string> {
-  const melded = melds.flatMap((meld) => meld.tiles.map(face));
-  const own = [...concealed.map(face), ...melded];
-  const chun = concealed.includes('7zr') ? ['7z', '5m', '5p', '5s'] : ['7z'];
-  const found = new Set<string>();
-  for (const as of chun) {
-    const hand = concealed.map((tile) => (tile === '7zr' ? as : face(tile)));
-    const all = [...hand, ...melded];
-    if (count(all, as) > 4) continue;
-    for (const name of FACES) {
-      if (count(all, name) < 4 && count(own, name) < 4 && complete([...hand, name], melds.length)) found.add(name);
-    }
-  }
-  return found;
-}
 
 const nameOf = (kind: number) => `${(kind % 9) + 1}${'mpsz'[Math.floor(kind / 9)]}`;
 

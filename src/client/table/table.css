@@ -69,7 +69,9 @@
 .river-row { display: flex; align-items: flex-end; gap: 1px; height: calc(var(--w) * 4 / 3); }
 .tile.latest { outline: 2px solid var(--kin); outline-offset: 1px; z-index: 1; }
 .strip { position: absolute; top: 283px; left: -320px; width: 640px; display: flex; justify-content: center; align-items: flex-end; gap: 12px; }
-.backs { display: inline-flex; gap: 1px; }
+.backs { display: inline-flex; align-items: flex-end; gap: 1px; }
+/* The tiles of an Open Riichi, larger than the backs so that they can be read. */
+.backs .open { --w: var(--open); }
 .backs .drawn { margin-left: 8px; }
 
 /* Names, points and chips */
@@ -90,7 +92,6 @@
 .chips { color: var(--muted); }
 .riichi-tag { font-weight: 700; color: #ffb4a8; }
 .riichi-tag.open { color: #ffd87a; }
-.plate .waits { gap: 4px; flex-wrap: wrap; padding-bottom: 3px; }
 
 /* Your own hand */
 .own-hand { position: absolute; left: 266px; bottom: 12px; display: flex; gap: 1px; }
@@ -99,6 +100,10 @@
 .own-tile[aria-disabled='false']:hover { transform: translateY(-5px); }
 .own-tile.selected, .own-tile.selected:hover { transform: translateY(-15px); }
 .own-tile.selected .tile { outline: 3px solid var(--kin); }
+/* An eye above each tile of your own that an Open Riichi shows to the others. */
+.stage .own-tile.open { position: relative; }
+.own-tile.open::before { content: ''; position: absolute; left: calc(50% - 7px); top: -16px; width: 14px; height: 14px; border-radius: 85% 0;
+  background: radial-gradient(circle, #241a06 0 2.5px, var(--kin) 3.5px); transform: rotate(45deg); }
 .own-tile.barred .tile { filter: brightness(0.5); }
 .own-tile.drawn { margin-left: 16px; }
 .own-melds { position: absolute; right: 12px; bottom: 14px; }
@@ -109,7 +114,6 @@
 .prompt { font-weight: 600; }
 /* What plays by itself, above your own name. A switch that is on has a thick edge and bold words, not only another color. */
 .switches { position: absolute; left: 14px; bottom: 122px; display: grid; grid-template-columns: 104px 104px; gap: 4px; z-index: 2; }
-.stage:has(.plate.bottom .waits) .switches { bottom: 200px; }
 .stage .switches button { padding: 2px 0; border-radius: 7px; background: #10211fd9; border: 1px solid #35564f; color: var(--muted);
   font-size: 13px; font-weight: 400; line-height: 1.4; }
 .stage .switches button:hover { border-color: #6d968d; }

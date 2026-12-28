@@ -53,6 +53,8 @@ describe('a leak is found', () => {
     ['a tile of another hand in an event', spoiled(1, (m) => Object.assign(m.room.table!.events.list[1]!, { tile: secret })), /view number/],
     ['a tile of another hand in the name of a player', spoiled(1, (m) => (m.room.players![0] = `Holds ${secret}`)), /hidden tile/],
     ['a new field', spoiled(1, (m) => Object.assign(m.room.table!, { waits: [1] })), /unknown field room.table.waits/],
+    ['the wait of an Open Riichi', spoiled(1, (m) => Object.assign(m.room.table!.players[0]!, { openWaits: [1] })), /unknown field room.table.players\[\].openWaits/],
+    ['a tile of another hand among the shown ones', spoiled(1, (m) => (m.room.table!.players[0]!.shown = [secret])), /view number/],
     ['a new field in the frame around the room', spoiled(1, (m) => Object.assign(m, { debug: 1 })), /unknown field debug/],
     ['a clock that shows that another seat is asked', spoiled(1, (m) => (m.room.table!.clock = clock)), /clock without a decision/],
     ['the view of another seat', sent.with(1, sent[0]!.with(0, sent[1]![0]!)), /somebody else/],

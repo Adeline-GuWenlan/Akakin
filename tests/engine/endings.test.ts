@@ -52,7 +52,7 @@ describe('wins', () => {
   test('with several winners, each gets their own riichi bet back', () => {
     const g = Game.deal({ hands: TWO_READY, draws: '9p' }, (s) => {
       // West is in riichi with a bet of this hand. Another bet was left from before.
-      s.seats[2]!.riichi = { open: false, double: false, established: true, paid: true, waits: [21, 24] };
+      s.seats[2]!.riichi = { open: false, double: false, established: true, paid: true, waits: [21, 24], shown: null };
       s.bets = 2;
       s.points = [25_000, 25_000, 24_000, 24_000];
     });

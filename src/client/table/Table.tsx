@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Meld } from '../../engine/scoring/types';
 import { isSpecial, sortTiles, type Kind, type TileId } from '../../engine/tiles';
 import type { PlayerView } from '../../engine/view';
@@ -161,16 +161,32 @@ function SeatArea({ room, table, seat, latest }: { room: RoomView; table: TableV
       <River tiles={lying(player.discards)} latest={latest} label={`${nameOf(room, seat)}: discards`} />
       {position !== 'bottom' && (
         <div className="strip">
-          <span className="backs" style={tileSize(24)} data-testid={`concealed-${seat}`}>
-            {Array.from({ length: player.concealedCount }, (_, i) => (
-              <Back key={i} />
-            ))}
-            {player.hasDrawn && <Back className="drawn" />}
-          </span>
+          <Concealed player={player} label={`${nameOf(room, seat)}: hand`} />
           <Melds player={player} width={30} label={`${nameOf(room, seat)}: melds`} />
         </div>
       )}
     </div>
+  );
+}
+
+/** What an Open Riichi shows lies in the middle, wherever it is in the real hand. An odd back more lies on the right. */
+function Concealed({ player, label }: { player: PlayerView; label: string }) {
+  const shown = player.shown ?? [];
+  const backs = Array.from({ length: player.concealedCount - shown.length }, (_, i) => <Back key={i} />);
+  const middle = Math.floor(backs.length / 2);
+  // As large as a river's, unless the row with its closed kans would then reach the prompt of the player next to it.
+  const kans = player.melds.length;
+  const room = 455 - 25 * backs.length - (kans && 7 + 128 * kans);
+  const width = Math.max(24, Math.min(32, Math.floor(room / shown.length) - 1));
+  return (
+    <span className="backs" role="group" aria-label={label} style={{ ...tileSize(24), '--open': `${width}px` } as CSSProperties} data-testid={`concealed-${player.seat}`}>
+      {backs.slice(0, middle)}
+      {shown.map((tile) => (
+        <Tile key={tile} tile={tile} className="open" />
+      ))}
+      {backs.slice(middle)}
+      {player.hasDrawn && <Back className="drawn" />}
+    </span>
   );
 }
 
@@ -255,13 +271,6 @@ function Plate({ room, table, seat }: { room: RoomView; table: TableView; seat: 
       </p>
       {player.riichi && (
         <p className={`riichi-tag ${player.riichi}`}>{player.riichi === 'open' ? 'Open Riichi' : 'Riichi'}</p>
-      )}
-      {player.openWaits && (
-        <p className="waits" role="group" aria-label={`Waits of ${nameOf(room, seat)}`} style={tileSize(player.openWaits.length > 9 ? 22 : 28)}>
-          {player.openWaits.map((kind) => (
-            <Tile key={kind} kind={kind} />
-          ))}
-        </p>
       )}
     </article>
   );

@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { JUNK, type Deal } from '../support/deal';
 import { RIICHI_DISCARD_MS } from '../../src/shared/protocol';
 import { expect, sourceOf, test, tilesIn } from './rigged';
@@ -32,7 +33,8 @@ test('Riichi: only eligible discards, cancelled twice, then declared', async ({ 
     const plate = page.getByTestId('plate-0');
     await expect(plate.getByText('Riichi', { exact: true })).toBeVisible();
     await expect(plate).toContainText('24,000');
-    await expect(plate.getByRole('group', { name: /^Waits/ })).toHaveCount(0);
+    await expect(page.getByTestId('concealed-0').locator('[data-tile]')).toHaveCount(0);
+    await expect(page.locator('.own-tile.open')).toHaveCount(0);
     await expect(page.getByTestId('bets')).toHaveText('1 riichi stick');
     // The stick lies in the middle, on the side of the player who paid it.
     const stick = (await page.getByRole('img', { name: 'Riichi stick of Player 0' }).boundingBox())!;
@@ -46,7 +48,7 @@ test('Riichi: only eligible discards, cancelled twice, then declared', async ({ 
   }
 });
 
-test('Open Riichi: free, shows only the wait, and a Ron on a player without riichi is a yakuman', async ({ table }) => {
+test('Open Riichi: free, shows only the tiles around the wait, and a Ron on a player without riichi is a yakuman', async ({ table }) => {
   const pages = await table.open([DEAL]);
   await table.press(0, 'Open Riichi');
   await table.press(0, 'Cancel');
@@ -60,12 +62,11 @@ test('Open Riichi: free, shows only the wait, and a Ron on a player without riic
     await expect(plate.getByText('Open Riichi')).toBeVisible();
     await expect(plate).toContainText('25,000');
     await expect(page.locator('.bet')).toHaveCount(0);
-    const waits = plate.getByRole('group', { name: 'Waits of Player 0' });
-    await expect(waits.getByRole('img')).toHaveCount(2);
-    await expect(waits.getByRole('img', { name: '4 sou' })).toBeVisible();
-    await expect(waits.getByRole('img', { name: '7 sou' })).toBeVisible();
+    // Nothing on the plate tells the wait.
+    await expect(plate.getByRole('img')).toHaveCount(0);
+    expect(await tilesIn(page.getByTestId('concealed-0'))).toEqual(['5sa', '6sa']);
     const html = await sourceOf(page);
-    for (const tile of hand) expect(html).not.toContain(tile);
+    expect(hand.filter((tile) => html.includes(tile!))).toEqual(['5sa', '6sa']);
   }
 
   await table.own(1, '4sa').click();
@@ -80,6 +81,89 @@ test('Open Riichi: free, shows only the wait, and a Ron on a player without riic
     await expect(page.getByTestId('settlement-1')).toContainText('−48,000');
     await expect(page.getByTestId('settlement-0')).toContainText('+12');
   }
+});
+
+/** The row of East's concealed tiles as `page` shows it: `-` is a back, and `|` stands before a drawn tile. */
+const rowOf = (page: Page) =>
+  page.getByTestId('concealed-0').evaluate((row) =>
+    [...row.children].map((tile) => (tile.classList.contains('drawn') ? '|' : '') + ((tile as HTMLElement).dataset.tile ?? '-')).join(' '),
+  );
+const backs = (n: number) => Array<string>(n).fill('-').join(' ');
+
+test('the shown tiles lie in the middle of the row for each of the others, also after a kan and without auto sort', async ({ table, context }) => {
+  const received = new Map<Page, string[]>();
+  context.on('page', (page) => {
+    const texts: string[] = [];
+    received.set(page, texts);
+    page.on('websocket', (socket) => socket.on('framereceived', ({ payload }) => void texts.push(payload.toString())));
+  });
+  // 6s 8s stand at the end of the hand.
+  const hands: Deal['hands'] = ['111m234p678p99p68s', '258m147p369s235z', '369m28p147s2367z', '69m369p28s123567z'];
+  const pages = await table.open([{ hands, draws: '9ma 8p 8p 9s 1m', dora: '7z', replacements: '1p' }]);
+  const [east, ...others] = pages as [Page, ...Page[]];
+  await east.getByRole('switch', { name: 'Auto sort' }).click();
+  await table.press(0, 'Open Riichi');
+  await table.discard(0, '9ma');
+  const hand = await tilesIn(east.getByTestId('hand'));
+  expect(hand).toHaveLength(13);
+  const row = `${backs(5)} 6sa 8sa ${backs(6)}`;
+  for (const page of others) {
+    await expect.poll(() => rowOf(page)).toBe(row);
+    // They are larger than the backs, and really next to each other in the middle of that side.
+    const boxes = await page.getByTestId('concealed-0').evaluate((place) => {
+      const box = ({ x, y, width, height }: DOMRect) => ({ x: x + width / 2, y: y + height / 2, size: width * height });
+      return { row: box(place.getBoundingClientRect()), tiles: [...place.children].map((tile) => box(tile.getBoundingClientRect())) };
+    });
+    const [six, eight] = [boxes.tiles[5]!, boxes.tiles[6]!];
+    expect(six.size).toBeGreaterThan(1.5 * boxes.tiles[0]!.size);
+    expect(Math.hypot((six.x + eight.x) / 2 - boxes.row.x, (six.y + eight.y) / 2 - boxes.row.y)).toBeLessThan(20);
+  }
+
+  // The player sees which tiles are open. They stay where they were.
+  const marked = () => tilesIn(east.locator('.own-tile.open'));
+  expect(await marked()).toEqual(['6sa', '8sa']);
+  expect(hand.slice(-2)).toEqual(['6sa', '8sa']);
+  await expect(east.getByTestId('hand').getByRole('button', { name: '6 sou, open to the others' })).toBeVisible();
+
+  // Like any open tile, they light up their kind.
+  await others[0]!.getByTestId('concealed-0').locator('[data-tile="6sa"]').hover();
+  await expect(others[0]!.locator('.tile.alike[data-tile="6sa"]')).toHaveCount(1);
+  await expect(others[0]!.locator('.tile.alike:not([data-tile^="6s"])')).toHaveCount(0);
+
+  // East draws the fourth 1m.
+  await table.runOutUntil(table.action(0, 'Kan'));
+  for (const page of others) await expect.poll(() => rowOf(page)).toBe(`${row} |-`);
+  await table.press(0, 'Kan');
+  for (const page of others) {
+    await expect(page.getByTestId('area-0').locator('[data-meld="ankan"]')).toBeVisible();
+    await expect.poll(async () => (await rowOf(page)).replace(' |-', '')).toBe(`${backs(4)} 6sa 8sa ${backs(4)}`);
+  }
+  expect(await marked()).toEqual(['6sa', '8sa']);
+
+  // Whoever reads the messages learns no more than whoever looks at the table.
+  const secret = hand.filter((tile) => !tile!.startsWith('1m') && !['6sa', '8sa'].includes(tile!));
+  expect(secret).toHaveLength(8);
+  for (const page of others) {
+    const texts = received.get(page)!.map((text) => text.replace(/"(roomId|credential|shuffleId)":"[^"]*"/g, ''));
+    expect(texts.some((text) => text.includes('"shown":["6sa","8sa"]'))).toBe(true);
+    for (const text of texts) {
+      expect(text).not.toMatch(/waits/i);
+      expect(secret.filter((tile) => text.includes(tile!))).toEqual([]);
+    }
+  }
+});
+
+test('a wait on many sides shows all the tiles around it: five of them', async ({ table }) => {
+  // 23456s waits for 1s 4s 7s.
+  const pages = await table.open([{ hands: ['123m456p99m2s3sr456s', '', '', ''], draws: '1za' }]);
+  await table.press(0, 'Open Riichi');
+  await table.discard(0, '1za');
+  const five = ['2sa', '3sr', '4sa', '5sa', '6sa'];
+  for (const page of pages.slice(1)) {
+    await expect.poll(() => rowOf(page)).toBe(`${backs(4)} ${five.join(' ')} ${backs(4)}`);
+    await expect(page.getByTestId('plate-0').getByRole('img')).toHaveCount(0);
+  }
+  expect(await tilesIn(pages[0]!.locator('.own-tile.open'))).toEqual(five);
 });
 
 test('after a riichi the drawn tile goes by itself, and only a win is asked for', async ({ table }) => {
