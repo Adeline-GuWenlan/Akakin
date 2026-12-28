@@ -49,8 +49,9 @@ Good to know:
 - **Chips:** everybody starts with 20. At the end, each chip above or below 20 is worth 2,000 points.
 - **Clock:** "5 + 20" means 5 free seconds for this decision and 20 more for the whole hand. When both are used up, the
   server passes, or discards the tile you drew.
-- **Special tiles:** red tiles are all red, gold tiles are shiny gold, and the Prismatic 5p has a striped edge. A red dot marks
-  the two red tiles that can be wild: Shiro Pocchi and the Aka Chun ([all of them](docs/ASSETS.md)).
+- **Special tiles:** red tiles are all red, the Aka Chun is orange, gold tiles are gold and black, and the Prismatic 5p has
+  a striped edge. A dot marks the two red tiles that can be wild: Shiro Pocchi and the Aka Chun
+  ([all of them](docs/ASSETS.md)).
 - **Results:** the next hand starts when all four players continue, or after 30 seconds.
 - **Rematch:** after the final standings all four players press **Rematch**, and the host presses **Start rematch**.
 
