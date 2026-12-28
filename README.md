@@ -74,6 +74,13 @@ Good to know:
   could win or make a closed kan.
 - **Calls and wins:** buttons appear above the right end of your hand when you have a choice. If you could use different
   copies for a call, you choose them.
+- **Switches on the left:** each player has four, for their own window only.
+  - **Auto sort** keeps your hand in order. It is on at first. When it is off, new tiles stay at the right end.
+  - **No open calls** passes on chi, pon and open kan. You are still asked about a win.
+  - **Auto win** takes every Ron and Tsumo at once.
+  - **Auto discard** discards the tile you draw, also when you could declare a riichi or a kan. It stops only for a win.
+
+  The last three are off again in the next hand.
 - **Who goes first:** Ron, then pon and kan, then chi, no matter who clicks first. Two or three players can win on the same
   discard, and all of them are paid.
 - **Kans:** a closed kan (暗杠) has twice the fu of an open one (明杠), and only a closed one keeps the hand closed. The result

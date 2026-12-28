@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { Action } from '../../engine/types';
 import { sortTiles, type TileId } from '../../engine/tiles';
 import { tileLabel } from '../../shared/names';
 import { FREE_MS, type ClockView } from '../../shared/protocol';
 import { decisionKey } from '../session';
 import { Melds, type TableProps } from './Table';
+import { SWITCHES, automatic, inPlace, loadAuto, offered, saveAuto, type Auto } from './auto';
 import { Tile, Tiles, tileSize } from './Tile';
 
 type Of<T extends Action['type']> = Extract<Action, { type: T }>;
@@ -23,12 +24,17 @@ const BUTTONS = import.meta.glob<string>('../buttons/*.png', { eager: true, quer
 for (const url of Object.values(BUTTONS)) new Image().src = url;
 
 const EMPTY = { selected: null, riichi: null, choosing: null };
+/** Long enough to see the tile that is drawn and discarded, or won with. */
+const AUTO_MS = 600;
 
 /** Your own tiles and everything you can do now. It offers what the server listed and knows no other rules. */
 export function Hand({ session, state, room, table }: TableProps) {
   const key = decisionKey(room);
   const open = state.online && key !== null && key !== state.answered;
-  const actions = open ? table.decision!.actions : [];
+  const [auto, setAuto] = useState(() => loadAuto(table.shuffleId));
+  const answering = useAnswer(open ? automatic(auto, table.decision!.actions, table.drawn) : null, key, session);
+  const asked = open && !answering;
+  const actions = asked ? offered(auto, table.decision!.actions) : [];
   const [draft, setDraft] = useState<Draft>({ key, ...EMPTY });
   const { selected, riichi, choosing } = draft.key === key ? draft : EMPTY;
   const change = (next: Partial<Draft>) => setDraft({ key, selected, riichi, choosing, ...next });
@@ -42,6 +48,13 @@ export function Hand({ session, state, room, table }: TableProps) {
     addEventListener('keydown', cancel);
     return () => removeEventListener('keydown', cancel);
   }, [cancellable, key]);
+
+  const toggle = (name: keyof Auto) => {
+    const next = { ...auto, [name]: !auto[name] };
+    saveAuto(table.shuffleId, next);
+    setAuto(next);
+  };
+  const hand = useOrder(table.hand, auto.sort);
 
   const of = <T extends Action['type']>(...types: T[]) =>
     actions.filter((action): action is Of<T> => (types as string[]).includes(action.type));
@@ -100,15 +113,22 @@ export function Hand({ session, state, room, table }: TableProps) {
   return (
     <>
       <div className="own-hand" role="group" aria-label="Your hand" data-testid="hand" style={tileSize(52)}>
-        {table.hand.map((tile) => button(tile))}
+        {hand.map((tile) => button(tile))}
         {table.drawn && button(table.drawn, true)}
       </div>
       <div className="own-melds">
         <Melds player={table.players[table.you]!} width={36} label="Your melds" />
       </div>
+      <div className="switches" role="group" aria-label="Automatic play">
+        {SWITCHES.map(([name, text, title]) => (
+          <button key={name} type="button" role="switch" aria-checked={auto[name]} title={title} onClick={() => toggle(name)}>
+            <i aria-hidden /> {text}
+          </button>
+        ))}
+      </div>
       <div className="turn-status">
-        {table.clock && table.decision && <Clock clock={table.clock} offset={state.clockOffset} />}
-        {open && <p className="prompt">{prompt()}</p>}
+        {table.clock && table.decision && !answering && <Clock clock={table.clock} offset={state.clockOffset} />}
+        {asked && <p className="prompt">{prompt()}</p>}
       </div>
       {variants.length > 0 && (
         <div className="chooser" role="group" aria-label={`Tiles for ${choosing}`} style={tileSize(38)}>
@@ -165,6 +185,34 @@ export function Hand({ session, state, room, table }: TableProps) {
     if (selected) return 'Click again to discard';
     return discarding ? 'Your turn' : 'Your choice';
   }
+}
+
+/**
+ * Gives the answer of the switches, once for each decision: if the server refuses it, the player decides. Returns whether
+ * it is about to, so that nothing is offered in the meantime. A pass goes at once, because everybody waits for it.
+ */
+function useAnswer(action: Action | null, key: string | null, session: TableProps['session']): boolean {
+  const given = useRef<string | null>(null);
+  const due = action !== null && key !== given.current;
+  const answer = useEffectEvent(() => {
+    given.current = key;
+    session.answer(action!);
+  });
+  const delay = action?.type === 'pass' ? 0 : AUTO_MS;
+  useEffect(() => {
+    if (!due) return;
+    const timer = setTimeout(answer, delay);
+    return () => clearTimeout(timer);
+  }, [due, key, delay]);
+  return due;
+}
+
+/** Your tiles from left to right. Without sorting, they stay where they are while the switch is off. */
+function useOrder(hand: readonly TileId[], sort: boolean): readonly TileId[] {
+  const lying = useRef(hand);
+  const order = sort ? hand : inPlace(lying.current, hand);
+  useEffect(() => void (lying.current = order));
+  return order;
 }
 
 /** A picture from `src/client/buttons`, with the name of the action for tests and screen readers. */

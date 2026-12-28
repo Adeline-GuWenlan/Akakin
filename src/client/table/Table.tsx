@@ -52,7 +52,7 @@ export function Table(props: TableProps) {
           {SEATS.map((seat) => (
             <Plate key={seat} room={room} table={table} seat={seat} />
           ))}
-          {!table.result && <Hand session={session} state={state} room={room} table={table} />}
+          {!table.result && <Hand key={table.shuffleId} session={session} state={state} room={room} table={table} />}
           <Banners table={table} />
           {table.result && !table.final && <ResultScreen {...props} result={table.result} />}
           {table.final && <FinalScreen {...props} final={table.final} />}
