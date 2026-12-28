@@ -1,6 +1,6 @@
 /** One room's rules: seats, readiness, host and phase. No sockets and no timers, so tests can drive it directly. */
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import type { Phase, RejectCode, RoomView, SeatedMessage } from '../shared/protocol';
+import { SEAT_LINK_MS, type Phase, type RejectCode, type RoomView, type SeatedMessage } from '../shared/protocol';
 import type { MatchOptions } from '../engine/match';
 import { SEATS, type Seat } from '../shared/seats';
 import { systemTime } from './clock';
@@ -24,6 +24,16 @@ interface Occupant {
   lastSeq: number;
   /** Sat at the table in the latest match, and so may see its final result. */
   played: boolean;
+  /** The link that gives this seat to whoever opens it first. */
+  link: { secret: string; until: number } | null;
+  newLinks: number;
+}
+
+const newSecret = () => randomBytes(32).toString('base64url');
+
+function same(one: string, other: string): boolean {
+  const [a, b] = [Buffer.from(one), Buffer.from(other)];
+  return a.length === b.length && timingSafeEqual(a, b);
 }
 
 /** What the caller must do to connections after a message was applied. */
@@ -43,7 +53,7 @@ export interface RoomOptions {
 export class Room {
   phase: Phase = 'lobby';
   epoch = 0;
-  private host: Seat | null = null;
+  host: Seat | null = null;
   private table: Table | null = null;
   private players: string[] = [];
   private matches = 0;
@@ -90,23 +100,46 @@ export class Room {
   claim(seat: Seat, name: string): string {
     if (this.phase === 'table') throw new Rejection('wrong_phase', 'The match has already started.');
     if (this.occupants[seat]) throw new Rejection('seat_taken', 'Someone else just took that seat.');
-    const credential = randomBytes(32).toString('base64url');
-    this.occupants[seat] = { name, credential, ready: false, connected: true, lastSeq: 0, played: false };
+    const credential = newSecret();
+    this.occupants[seat] = { name, credential, ready: false, connected: true, lastSeq: 0, played: false, link: null, newLinks: 0 };
     this.host ??= seat;
     return credential;
   }
 
   holdsCredential(seat: Seat, credential: string): boolean {
     const actual = this.occupants[seat]?.credential;
-    if (actual === undefined) return false;
-    const a = Buffer.from(actual);
-    const b = Buffer.from(credential);
-    return a.length === b.length && timingSafeEqual(a, b);
+    return actual !== undefined && same(actual, credential);
+  }
+
+  /** A secret that gives this seat to somebody else once. Only for a seat that has lost its window during a match. */
+  renew(seat: Seat): string {
+    if (this.phase !== 'table') throw new Rejection('wrong_phase', 'Seats get new links only during a match.');
+    const occupant = this.occupant(seat);
+    if (occupant.connected) throw new Rejection('seat_connected', 'That player is still connected.');
+    const secret = newSecret();
+    occupant.link = { secret, until: this.now() + SEAT_LINK_MS };
+    occupant.newLinks += 1;
+    return secret;
+  }
+
+  /** The seat's new credential, in exchange for the secret of its link. Neither the secret nor the old credential works again. */
+  redeem(seat: Seat, secret: string): string {
+    const occupant = this.occupants[seat];
+    const link = occupant?.link;
+    if (!occupant || !link || this.now() >= link.until || !same(link.secret, secret)) {
+      throw new Rejection('bad_link', 'This link for a seat does not work any more. Ask the host for a new one.');
+    }
+    occupant.link = null;
+    occupant.credential = newSecret();
+    return occupant.credential;
   }
 
   setConnected(seat: Seat, connected: boolean): void {
     const occupant = this.occupants[seat];
-    if (occupant) occupant.connected = connected;
+    if (!occupant) return;
+    occupant.connected = connected;
+    // A player who came back alone needs no link, and nobody else may use it later.
+    if (connected) occupant.link = null;
   }
 
   nextSeq(seat: Seat): number {
@@ -158,7 +191,7 @@ export class Room {
         this.phase = 'table';
         this.epoch += 1;
         this.table = this.newTable();
-        for (const occupant of this.occupants) occupant!.played = true;
+        for (const occupant of this.occupants) Object.assign(occupant!, { played: true, newLinks: 0 });
         this.players = this.occupants.map((occupant) => occupant!.name);
         return null;
     }
@@ -170,7 +203,7 @@ export class Room {
   }
 
   /** The only way room data leaves the server. Built field by field for one recipient. */
-  view(you: Seat | null): RoomView {
+  view(you: Seat | null, mayRenew = false): RoomView {
     const table = this.table && you !== null && this.occupants[you]?.played ? this.table.view(you) : null;
     return {
       roomId: this.id,
@@ -184,10 +217,12 @@ export class Room {
           ready: o?.ready ?? false,
           connected: o?.connected ?? false,
           host: this.host === seat,
+          newLinks: o?.newLinks ?? 0,
         };
       }),
       players: table && this.players,
       you,
+      mayRenew,
       table,
     };
   }

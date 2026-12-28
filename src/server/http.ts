@@ -37,7 +37,9 @@ const TYPES: Record<string, string> = {
 
 const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 
-/** Headers that Cloudflare adds to what it forwards. The tunnel connects from 127.0.0.1, so the address says nothing. */
+const QUICK_TUNNEL = '.trycloudflare.com';
+
+/** Headers that Cloudflare and Tailscale add to what they forward. Both connect from this computer, so the address says nothing. */
 const FORWARDED = /^(cf-|cdn-loop$|x-forwarded-)/;
 
 /**
@@ -52,7 +54,9 @@ function sourceOf(request: IncomingMessage, publicHost: string | null): Source |
     return origin === undefined || origin === `http://${host}` ? { visitor: null } : null;
   }
   if (host !== publicHost || (origin !== undefined && origin !== `https://${host}`)) return null;
-  return { visitor: visitorOf(String(request.headers['cf-connecting-ip'] ?? '')) };
+  // Each service sets one header itself, whatever the visitor sent under that name. Only that one can be believed.
+  const header = host.endsWith(QUICK_TUNNEL) ? 'cf-connecting-ip' : 'x-forwarded-for';
+  return { visitor: visitorOf(String(request.headers[header] ?? '')) };
 }
 
 /** One visitor is one address. With IPv6 it is the first half, because the other half is free to choose. */

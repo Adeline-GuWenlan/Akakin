@@ -25,6 +25,8 @@ export const cloudflareHeaders = (visitor = '203.0.113.7') => ({
 
 export interface Edge {
   port: number;
+  /** Break all connections, as when a tunnel ends. New ones are possible. */
+  cut(): void;
   close(): Promise<void>;
 }
 
@@ -75,12 +77,16 @@ export async function startEdge(target: number, { tls = false } = {}): Promise<E
     outgoing.end();
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const cut = () => {
+    for (const socket of open) socket.destroy();
+  };
   return {
     port: (server.address() as AddressInfo).port,
+    cut,
     close: () =>
       new Promise((resolve) => {
         server.close(() => resolve());
-        for (const socket of open) socket.destroy();
+        cut();
       }),
   };
 }

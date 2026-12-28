@@ -73,3 +73,28 @@ test('someone else can take the place of a player who leaves after the match', a
   await expect(late.getByTestId('table')).toHaveAttribute('data-you', '3');
   await expect(late.getByTestId('hand').getByRole('button')).toHaveCount(13);
 });
+
+test('a new public address between two matches: the host sees the new link of the room', async ({ table, context }) => {
+  const pages = await table.open([BUST]);
+  await playToTheEnd(table);
+  const host = pages[0]!;
+  table.goPublic('first.trycloudflare.com');
+  await expect(host.getByLabel('Join link')).toHaveCount(0);
+  await pages[3]!.close();
+  const { pathname } = new URL(host.url());
+  await expect(host.getByLabel('Join link')).toHaveValue(`https://first.trycloudflare.com${pathname}`);
+
+  // The same in a lobby, which this second room still is.
+  const lobby = await context.newPage();
+  await lobby.goto(new URL(host.url()).origin);
+  await lobby.getByLabel('Your name').fill('Host');
+  await lobby.getByRole('button', { name: 'Create room' }).click();
+  await expect(lobby.getByLabel('Join link')).toHaveValue(/^https:\/\/first\./);
+
+  table.goPublic(null);
+  for (const page of [host, lobby]) await expect(page.getByText('Opening the public link…')).toBeVisible();
+  table.goPublic('second.trycloudflare.com');
+  await expect(host.getByLabel('Join link')).toHaveValue(`https://second.trycloudflare.com${pathname}`);
+  await expect(lobby.getByLabel('Join link')).toHaveValue(/^https:\/\/second\./);
+  await expect(lobby.getByRole('alert')).toHaveText('The public address has changed. Your friends need a new link.');
+});

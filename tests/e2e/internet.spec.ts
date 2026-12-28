@@ -3,11 +3,12 @@
  * browser finds every `*.trycloudflare.com` there. No test opens a real tunnel or asks Cloudflare for anything.
  */
 import { execFile } from 'node:child_process';
+import { get } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
-import { startApp } from '../../src/server/http';
+import { startApp, type App } from '../../src/server/http';
 import type { Seat } from '../../src/shared/seats';
-import { fakeCloudflared, runs, startEdge } from '../support/edge';
+import { fakeCloudflared, runs, startEdge, type Edge } from '../support/edge';
 import { caller, sensible } from '../support/players';
 import { FakeTime } from '../support/time';
 import { checkTraffic } from '../support/traffic';
@@ -19,14 +20,19 @@ const PUBLIC_HOST = 'our-table.trycloudflare.com';
 interface Internet {
   /** A browser that finds the public address at the proxy in front of `port`. */
   browserFor(port: number): Promise<Browser>;
+  /** End every connection that goes through a proxy. */
+  cut(): void;
 }
 
 const test = base.extend<{ internet: Internet }>({
   internet: async ({ playwright, launchOptions }, use) => {
     const closing: (() => Promise<unknown>)[] = [];
+    const edges: Edge[] = [];
     await use({
+      cut: () => edges.forEach((edge) => edge.cut()),
       browserFor: async (port) => {
         const edge = await startEdge(port, { tls: true });
+        edges.push(edge);
         const args = [`--host-resolver-rules=MAP *.trycloudflare.com 127.0.0.1:${edge.port}`];
         const browser = await playwright.chromium.launch({ ...launchOptions, args });
         closing.push(() => browser.close(), () => edge.close());
@@ -40,9 +46,25 @@ const test = base.extend<{ internet: Internet }>({
 const newContext = (browser: Browser): Promise<BrowserContext> =>
   browser.newContext({ ignoreHTTPSErrors: true, reducedMotion: 'reduce', viewport: { width: 1280, height: 800 } });
 
-/** Play the first hand of a seeded match in four windows. Each seat of `reloads` refreshes once, in the middle of a decision. */
+interface Interruption {
+  app: App;
+  pages: Page[];
+  /** The seat that is about to act. */
+  seat: Seat;
+}
+
+/**
+ * Play the first hand of a seeded match in four windows. Each seat of `reloads` refreshes once, in the middle of a decision.
+ * `interrupt` runs once in the middle of the hand, and may put other windows into `pages`.
+ */
 async function playHand(
-  { internet, seed, style, reloads }: { internet: Internet; seed: number; style: typeof caller; reloads: Seat[] },
+  { internet, seed, style, reloads, interrupt }: {
+    internet: Internet;
+    seed: number;
+    style: typeof caller;
+    reloads: Seat[];
+    interrupt?: (now: Interruption) => Promise<void>;
+  },
   arrange: (browser: Browser) => Promise<{ host: BrowserContext; guests: BrowserContext[] }>,
 ) {
   const time = new FakeTime();
@@ -63,7 +85,15 @@ async function playHand(
     await startMatch(pages);
     const match = new ClickedMatch(pages, `clicked-${seed}`, time);
     const waiting = new Set(reloads);
+    const windows = pages.map((page) => [page]);
+    let interrupted = false;
     await match.play(style, seed, (state) => state.deal === 1, async (seat, action) => {
+      if (action >= 12 && interrupt && !interrupted) {
+        interrupted = true;
+        await interrupt({ app, pages, seat });
+        pages.forEach((page, i) => windows[i]!.includes(page) || windows[i]!.push(page));
+        await match.check();
+      }
       if (action < 6 || !waiting.delete(seat)) return;
       const page = pages[seat]!;
       const deadline = await page.getByRole('timer').first().getAttribute('data-deadline');
@@ -73,9 +103,10 @@ async function playHand(
       await match.check();
     });
     expect([...waiting]).toEqual([]);
-    const summary = checkTraffic(pages.map((page) => received.get(page)!), match.states);
+    expect(interrupted).toBe(interrupt !== undefined);
+    const summary = checkTraffic(windows.map((own) => own.flatMap((page) => received.get(page)!)), match.states);
     expect(summary.refused).toEqual([]);
-    expect(summary.byType.seated).toBe(4 + reloads.length);
+    expect(summary.byType.seated).toBe(windows.flat().length + reloads.length);
     return { pages, match };
   } finally {
     await app.close();
@@ -100,6 +131,60 @@ test('two people with two windows each: four seats, all of them play, and each w
   });
   expect(pages.map((page) => new URL(page.url()).hostname)).toEqual(['localhost', 'localhost', PUBLIC_HOST, PUBLIC_HOST]);
   expect(new Set(match.states.flatMap((state) => state.seats.flatMap((seat, i) => (seat.discards.length > 0 ? [i] : [])))).size).toBe(4);
+});
+
+test('the public address changes in the middle of a hand, and each friend goes on with the same hand through a link of the host', async ({ internet }) => {
+  test.setTimeout(90_000);
+  const nextHost = 'the-next-one.trycloudflare.com';
+  await playHand(
+    {
+      internet,
+      seed: 13,
+      style: caller,
+      reloads: [2],
+      interrupt: async ({ app, pages, seat }) => {
+        const host = pages[0]!;
+        const deadline = () => pages[seat]!.getByRole('timer').first().getAttribute('data-deadline');
+        const before = await deadline();
+        app.setPublicHost(null);
+        internet.cut();
+        for (const friend of [1, 2, 3]) await expect(host.getByTestId(`plate-${friend}`)).toContainText('Offline');
+        app.setPublicHost(nextHost);
+        await expect(host.getByRole('alert')).toContainText('The public address has changed');
+        await host.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(host.url()).origin });
+
+        for (const friend of [2, 1, 3]) {
+          await expect(pages[friend]!.getByText('Reconnecting…')).toBeVisible();
+          await host.getByTestId(`plate-${friend}`).getByRole('button', { name: 'New link for this seat' }).click();
+          const panel = host.getByRole('region', { name: 'New link for a seat' });
+          const link = await panel.getByLabel(`Link for the seat of Player ${friend}`).inputValue();
+          expect(link).toMatch(new RegExp(`^https://${nextHost}/r/[a-z0-9]{12}#seat=${friend}\\.[\\w-]{43}$`));
+          await expect(panel.getByRole('button', { name: 'Copied' })).toBeVisible();
+          expect(await host.evaluate(() => navigator.clipboard.readText())).toBe(link);
+
+          const page = await pages[friend]!.context().newPage();
+          await pages[friend]!.close();
+          await page.goto(link);
+          await expect(page.getByTestId('table')).toHaveAttribute('data-you', String(friend));
+          expect(page.url()).toBe(link.slice(0, link.indexOf('#')));
+          await expect(panel).toBeHidden();
+          pages[friend] = page;
+        }
+        expect(await deadline()).toBe(before);
+        for (const page of pages) {
+          for (const friend of [1, 2, 3]) {
+            await expect(page.getByTestId(`plate-${friend}`)).toContainText('New link by the host');
+            await expect(page.getByTestId(`plate-${friend}`)).not.toContainText('Offline');
+          }
+          await expect(page.getByTestId('plate-0')).not.toContainText('New link');
+        }
+      },
+    },
+    async (browser) => ({
+      host: await newContext(browser),
+      guests: await Promise.all([1, 2, 3].map(() => newContext(browser))),
+    }),
+  );
 });
 
 test('npm run host: one link, a new one after the tunnel broke, the match goes on, and Ctrl+C ends both programs', async ({ internet }) => {
@@ -151,4 +236,31 @@ test('npm run host without cloudflared says how to install it, and starts nothin
   expect(code).toBe(1);
   expect(text).toContain('To let friends join over the internet, install cloudflared');
   expect(text).not.toContain('Akakin is running');
+});
+
+test('npm run host with an address of Tailscale Funnel opens the game under that name, without cloudflared', async () => {
+  const wrong = await new Promise<string>((resolve) =>
+    execFile(process.execPath, ['scripts/start.mjs', 'host', 'https://evil.example'], { env: { ...process.env, AKAKIN_UPDATE: 'off', PORT: '0' } }, (_error, _out, err) => resolve(err)),
+  );
+  expect(wrong).toContain('is not an address of Tailscale Funnel');
+
+  const fake = fakeCloudflared();
+  const server = await startServer(['host', 'https://table.tail1234.ts.net/'], fake.env);
+  try {
+    await expect.poll(server.output).toContain('Public link:  https://table.tail1234.ts.net');
+    const status = (host: string) =>
+      new Promise<number>((resolve, reject) =>
+        get({ host: '127.0.0.1', port: new URL(server.origin).port, path: '/r/abcdefghijkm', headers: { host, 'x-forwarded-for': '203.0.113.1' } }, (answer) =>
+          resolve(answer.resume().statusCode!),
+        ).on('error', reject),
+      );
+    expect(await status('table.tail1234.ts.net')).toBe(200);
+    expect(await status('other.tail1234.ts.net')).toBe(403);
+    expect(await status(new URL(server.origin).host)).toBe(403);
+    expect(fake.starts()).toEqual([]);
+  } finally {
+    await server.stop();
+    server.remove();
+    fake.remove();
+  }
 });

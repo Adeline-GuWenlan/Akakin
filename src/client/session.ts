@@ -27,6 +27,8 @@ export interface SessionState {
   missing: boolean;
   /** Where friends reach this server. Null while the tunnel to it is down, and undefined if this address is the right one. */
   publicOrigin?: string | null;
+  /** The link that this window has just asked for, to send to the player of an offline seat. */
+  seatLink: SeatLink | null;
   notice: string | null;
   /** The server's clock minus this computer's, from the latest message. */
   clockOffset: number;
@@ -38,6 +40,21 @@ export interface SessionState {
 export const decisionKey = (room: RoomView): string | null =>
   room.table?.decision ? `${room.epoch}:${room.table.decision.id}` : null;
 
+export interface SeatLink {
+  seat: Seat;
+  secret: string;
+  /** For somebody at this computer. */
+  local: boolean;
+}
+
+/** The secret stands behind the `#`, which browsers never send to a server, so it cannot get into any log on the way. */
+export const seatHash = ({ seat, secret }: Omit<SeatLink, 'local'>): string => `#seat=${seat}.${secret}`;
+
+function readSeatHash(): Omit<SeatLink, 'local'> | null {
+  const [, seat, secret] = /^#seat=([0-3])\.([\w-]+)$/.exec(location.hash) ?? [];
+  return seat && secret ? { seat: Number(seat) as Seat, secret } : null;
+}
+
 interface StoredSeat {
   seat: Seat;
   credential: string;
@@ -45,7 +62,7 @@ interface StoredSeat {
 
 type Without<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 export type SeatAction = Without<SeatedMessage, 'v' | 'seat' | 'epoch' | 'seq'>;
-type Opening = Extract<ClientMessage, { type: 'create_room' | 'claim_seat' | 'resume_seat' | 'watch_room' }>;
+type Opening = Extract<ClientMessage, { type: 'create_room' | 'claim_seat' | 'resume_seat' | 'watch_room' | 'open_link' }>;
 
 const storageKey = (roomId: string) => `akakin:seat:${roomId}`;
 
@@ -55,6 +72,11 @@ export class Session {
   private socket: WebSocket | null = null;
   private nextSeq = 1;
   private retryDelay = 250;
+  /** The link for a seat that opened this window, until the server has answered. */
+  private link: Omit<SeatLink, 'local'> | null = null;
+  private lastOrigin: string | null = null;
+  /** To say as soon as this window has its seat back. */
+  private warning: string | null = null;
 
   constructor() {
     const roomId = /^\/r\/([a-z0-9]+)$/.exec(location.pathname)?.[1] ?? null;
@@ -64,13 +86,21 @@ export class Session {
       control: 'visitor',
       online: false,
       missing: false,
+      seatLink: null,
       notice: null,
       clockOffset: 0,
       answered: null,
     };
     // Back and forward between the start page and a room: a fresh load is the simplest correct answer.
     addEventListener('popstate', () => location.reload());
-    if (roomId) this.connect();
+    if (!roomId) return;
+    this.link = readSeatHash();
+    const stored = this.load(roomId);
+    if (this.link && stored && stored.seat !== this.link.seat) {
+      this.dropLink();
+      this.warning = 'This window has another seat already. Open the link in a new window.';
+    }
+    this.connect();
   }
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -122,6 +152,15 @@ export class Session {
     this.update({ answered: key });
   }
 
+  /** Ask for a link that gives an offline seat a new window. Only the host's window may. */
+  renewSeat(seat: Seat): void {
+    this.transmit({ v: 1, type: 'renew_seat', seat });
+  }
+
+  closeSeatLink(): void {
+    this.update({ seatLink: null });
+  }
+
   dismissNotice(): void {
     this.update({ notice: null });
   }
@@ -153,6 +192,7 @@ export class Session {
   private returning(): Opening | null {
     const { roomId, control } = this.state;
     if (!roomId) return null;
+    if (this.link) return { v: 1, type: 'open_link', roomId, ...this.link };
     const stored = this.load(roomId);
     // A window that was told the seat is in use only watches, until the player asks for the seat.
     if (!stored || control === 'in_use') return { v: 1, type: 'watch_room', roomId };
@@ -162,19 +202,28 @@ export class Session {
   private receive(message: ServerMessage): void {
     switch (message.type) {
       case 'room':
-        return this.update({ room: message.room, clockOffset: message.now - Date.now() });
+        return this.showRoom(message.room, message.now);
       case 'seated': {
         const { roomId, seat, credential } = message;
         sessionStorage.setItem(storageKey(roomId), JSON.stringify({ seat, credential } satisfies StoredSeat));
         this.nextSeq = message.nextSeq;
+        this.dropLink();
         if (location.pathname !== `/r/${roomId}`) history.pushState(null, '', `/r/${roomId}`);
-        return this.update({ roomId, control: 'seated', notice: null, answered: null });
+        return this.update({ roomId, control: 'seated', notice: this.warning, answered: null });
       }
       case 'unseated':
         this.forget();
         return this.update({ control: 'visitor', notice: message.reason === 'freed' ? 'Your seat was freed.' : null });
       case 'public_address':
+        if (message.origin && this.lastOrigin && message.origin !== this.lastOrigin && this.state.room) {
+          this.update({ notice: 'The public address has changed. Your friends need a new link.' });
+        }
+        this.lastOrigin = message.origin ?? this.lastOrigin;
         return this.update({ publicOrigin: message.origin });
+      case 'seat_link': {
+        const { seat, secret, local } = message;
+        return this.update({ seatLink: { seat, secret, local } });
+      }
       case 'superseded':
         return this.update({ control: 'superseded', notice: null });
       case 'rejected':
@@ -185,12 +234,37 @@ export class Session {
           this.forget();
           return this.update({ missing: true });
         }
+        if (message.code === 'bad_link') {
+          this.dropLink();
+          // Perhaps its player opened it again, in a window that has the seat.
+          const again = this.returning();
+          if (again?.type === 'resume_seat') this.transmit(again);
+        }
         if (message.code === 'bad_credential') {
           this.forget();
           this.update({ control: 'visitor' });
         }
         return this.update({ notice: message.message });
     }
+  }
+
+  private showRoom(room: RoomView, now: number): void {
+    const before = this.state.room;
+    const renewed = room.seats.find(({ seat, newLinks }) => before?.epoch === room.epoch && newLinks > before.seats[seat]!.newLinks);
+    const { seatLink } = this.state;
+    this.update({
+      room,
+      clockOffset: now - Date.now(),
+      ...(renewed ? { notice: `The host made a new link for the seat of ${renewed.name}. Whoever opens it gets that hand.` } : {}),
+      // Used, or not needed any more.
+      ...(seatLink && room.seats[seatLink.seat]!.connected ? { seatLink: null } : {}),
+    });
+  }
+
+  /** Its secret must not stay in the address bar, where it could be copied or seen. */
+  private dropLink(): void {
+    this.link = null;
+    if (location.hash) history.replaceState(null, '', location.pathname);
   }
 
   private load(roomId: string): StoredSeat | null {

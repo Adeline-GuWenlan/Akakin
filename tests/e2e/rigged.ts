@@ -42,6 +42,11 @@ export class RiggedTable {
     return this.pages;
   }
 
+  /** Give the server a public address, or a new one, or none while a tunnel is down. */
+  goPublic(host: string | null): void {
+    this.apps.at(-1)!.setPublicHost(host);
+  }
+
   async close(): Promise<void> {
     await Promise.all(this.apps.map((app) => app.close()));
   }

@@ -42,6 +42,8 @@ interface RoomEntry {
   connections: Set<Connection>;
   /** At most one controlling connection per seat. This array is the single source of truth for control. */
   controllers: (Connection | null)[];
+  /** Whether the latest window of each seat was on this computer. */
+  local: boolean[];
   cancelTimer: (() => void) | null;
 }
 
@@ -161,6 +163,23 @@ export class Hub {
         );
         return;
       }
+      case 'renew_seat': {
+        const { entry } = connection;
+        if (!entry || !this.mayRenew(connection)) {
+          throw new Rejection('not_host', 'Only the host can make a new link for a seat, on the computer that runs the game.');
+        }
+        const secret = entry.room.renew(message.seat);
+        this.send(connection, { v: PROTOCOL_VERSION, type: 'seat_link', seat: message.seat, secret, local: entry.local[message.seat]! });
+        this.broadcast(entry);
+        return;
+      }
+      case 'open_link': {
+        requireUnseated(connection);
+        const entry = this.find(message.roomId);
+        this.enter(connection, entry);
+        this.openLink(connection, entry, message.seat, message.secret);
+        return;
+      }
       default: {
         const { entry, seat } = connection;
         if (!entry || seat === null) throw new Rejection('not_seated', 'This window has no seat.');
@@ -199,6 +218,31 @@ export class Hub {
   private claim(connection: Connection, entry: RoomEntry, seat: Seat, name: string): void {
     const credential = entry.room.claim(seat, name);
     this.enter(connection, entry);
+    this.control(connection, entry, seat, credential);
+  }
+
+  /**
+   * The new owner of a link sees the hand, so only the host may make one: a window on this computer, and the one in the
+   * host's seat if that is here. A friend who comes through SSH looks local too, and must not get at an absent player's hand.
+   */
+  private mayRenew(connection: Connection): boolean {
+    const { entry, visitor } = connection;
+    if (!entry || visitor !== null || entry.room.phase !== 'table') return false;
+    const host = entry.room.host === null ? null : entry.controllers[entry.room.host];
+    return !host || host === connection || host.visitor !== null;
+  }
+
+  /** Give a lost seat to whoever has the host's link for it. The seat is offline, or its link would be dead. */
+  private openLink(connection: Connection, entry: RoomEntry, seat: Seat, secret: string): void {
+    let credential: string;
+    try {
+      credential = entry.room.redeem(seat, secret);
+    } catch (error) {
+      if (!(error instanceof Rejection)) throw error;
+      this.reject(connection, error.code, error.message);
+      this.sendRoom(connection);
+      return;
+    }
     this.control(connection, entry, seat, credential);
   }
 
@@ -246,6 +290,7 @@ export class Hub {
   private control(connection: Connection, entry: RoomEntry, seat: Seat, credential: string): void {
     connection.seat = seat;
     entry.controllers[seat] = connection;
+    entry.local[seat] = connection.visitor === null;
     entry.room.setConnected(seat, true);
     this.send(connection, {
       v: PROTOCOL_VERSION,
@@ -321,6 +366,7 @@ export class Hub {
       room: new Room(id, { now: () => this.time.now(), ...(newMatch ? { newMatch } : {}), ...(recordDeal ? { recordDeal } : {}) }),
       connections: new Set(),
       controllers: SEATS.map(() => null),
+      local: SEATS.map(() => false),
       cancelTimer: null,
     };
     this.rooms.set(id, entry);
@@ -372,7 +418,7 @@ export class Hub {
 
   private sendRoom(connection: Connection, onlyNews = false): void {
     if (!connection.entry) return;
-    const room = connection.entry.room.view(connection.seat);
+    const room = connection.entry.room.view(connection.seat, this.mayRenew(connection));
     const shown = JSON.stringify(room);
     if (onlyNews && connection.shown === shown) return;
     connection.shown = shown;

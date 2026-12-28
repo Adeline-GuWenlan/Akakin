@@ -85,13 +85,10 @@ export function addressesOf(interfaces) {
 export const message = (user, address, port) => `\
 1. Open a new terminal (Windows: PowerShell), paste this line, and leave the window open while we play.
    The first time, answer "yes". After that it prints nothing: that means it works.
-   打开一个新的终端（Windows 用 PowerShell），粘贴下面这一行，玩的时候不要关掉这个窗口。
-   第一次会问你，回答 yes。之后什么都不显示，就是连上了。
 
 cd ~; ssh -N -i akakin -o IdentitiesOnly=yes -L ${port}:127.0.0.1:${port} ${user}@${address}
 
-2. Then open the join link that I send you. It starts with http://localhost:${port}
-   然后打开我发给你的房间链接，开头是 http://localhost:${port}`;
+2. Then open the join link that I send you. It starts with http://localhost:${port}`;
 
 // --- The command ---
 

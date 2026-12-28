@@ -13,8 +13,8 @@ import { checkText, tilesIn } from './leaks';
 const FIELDS = new Set(
   [
     'v type now room',
-    'roomId phase epoch seats players you table'.replace(/\w+/g, 'room.$&'),
-    'seat name ready connected host'.replace(/\w+/g, 'room.seats[].$&'),
+    'roomId phase epoch seats players you mayRenew table'.replace(/\w+/g, 'room.$&'),
+    'seat name ready connected host newLinks'.replace(/\w+/g, 'room.seats[].$&'),
     'you shuffleId round roundWinds dealer honba bets remaining doraIndicators active players hand drawn decision events result final clock'.replace(/\w+/g, 'room.table.$&'),
     'seat wind points chips concealedCount hasDrawn melds discards riichi stick shown'.replace(/\w+/g, 'room.table.players[].$&'),
     'type tiles called from'.replace(/\w+/g, 'room.table.players[].melds[].$&'),
@@ -72,7 +72,7 @@ export interface TrafficSummary {
 export function checkTraffic(received: readonly string[][], states: readonly MatchState[]): TrafficSummary {
   const summary: TrafficSummary = { messages: 0, byType: {}, refused: [] };
   const credentials = received.map((texts) =>
-    texts.map((text) => JSON.parse(text) as ServerMessage).flatMap((m) => (m.type === 'seated' ? [m.credential] : [])),
+    texts.map((text) => JSON.parse(text) as ServerMessage).flatMap((m) => (m.type === 'seated' ? [m.credential] : m.type === 'seat_link' ? [m.secret] : [])),
   );
   received.forEach((texts, index) => {
     const seat = index as Seat;
@@ -109,6 +109,8 @@ export function checkTraffic(received: readonly string[][], states: readonly Mat
         if (!isDeepStrictEqual(view, views[at]?.view)) fail(`gets something else than its view number ${at}`);
         // The room id is random, and a part of it may read like a tile.
         checkText(text.replaceAll(message.room.roomId, 'room'), views[at]!.state, seat);
+      } else if (message.type === 'seat_link') {
+        if (keysOf(message) !== 'local seat secret type v') fail('gets more than the link of a seat');
       } else if (message.type === 'public_address') {
         if (keysOf(message) !== 'origin type v') fail('gets more than the public address');
       } else fail(`gets an unexpected ${message.type} message`);
