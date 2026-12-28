@@ -7,12 +7,12 @@ const WINDOWS = [[1280, 720], [1366, 768], [1440, 900], [1920, 1080], [1280, 600
 const BUTTONS = '.actions button';
 const SWITCHES = '.switches button';
 /** What no button may cover. */
-const PLAYER = ['.clock', '.prompt', '.own-tile .tile', '.own-melds .tile', '.chooser', '.plate', SWITCHES];
+const PLAYER = ['.clock', '.prompt', '.own-tile .tile', '.own-melds .tile', '.chooser', '.words', '.numbers', SWITCHES];
 /** What no switch may touch: everything else on the table. */
-const TABLE = ['.plate', '.hand-info > *', '.tile', '.centre-box', '.clock', '.prompt', '.chooser', BUTTONS];
+const TABLE = ['.words', '.numbers', '.hand-info > *', '.tile', '.middle', '.clock', '.prompt', '.chooser', BUTTONS];
 
 /** What the tiles of an Open Riichi may not touch. */
-const AROUND = ['.plate', '.hand-info > *', '.river .tile', '.own-tile .tile', '.centre-box', '.clock', '.prompt', BUTTONS, SWITCHES];
+const AROUND = ['.words', '.numbers', '.hand-info > *', '.river .tile', '.own-tile .tile', '.middle', '.clock', '.prompt', BUTTONS, SWITCHES];
 
 /** Every pair of these that overlaps, and what is not inside the window. */
 const collisions = (page: Page, things: string, others: readonly string[]) =>

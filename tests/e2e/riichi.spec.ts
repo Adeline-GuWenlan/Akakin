@@ -38,12 +38,12 @@ test('Riichi: only eligible discards, cancelled twice, then declared', async ({ 
     await expect(page.getByTestId('bets')).toHaveText('1 riichi stick');
     // The stick lies in the middle, on the side of the player who paid it.
     const stick = (await page.getByRole('img', { name: 'Riichi stick of Player 0' }).boundingBox())!;
-    const box = (await page.getByRole('region', { name: 'Wall and winds' }).boundingBox())!;
+    const box = (await page.getByRole('region', { name: 'Round and wall' }).boundingBox())!;
     const river = (await page.getByTestId('area-0').getByRole('list').boundingBox())!;
     expect(stick.x >= box.x && stick.y >= box.y && stick.x + stick.width <= box.x + box.width && stick.y + stick.height <= box.y + box.height).toBe(true);
     const away = (a: typeof stick, b: typeof stick) => Math.hypot(a.x + a.width / 2 - b.x - b.width / 2, a.y + a.height / 2 - b.y - b.height / 2);
     expect(away(stick, river)).toBeLessThan(away(box, river));
-    await expect(page.locator('.bet')).toHaveCount(1);
+    await expect(page.locator('.stick')).toHaveCount(1);
     await expect(page.getByTestId('area-0').locator('.river .sideways[data-tile="9ma"]')).toBeVisible();
   }
 });
@@ -61,7 +61,7 @@ test('Open Riichi: free, shows only the tiles around the wait, and a Ron on a pl
     const plate = page.getByTestId('plate-0');
     await expect(plate.getByText('Open Riichi')).toBeVisible();
     await expect(plate).toContainText('25,000');
-    await expect(page.locator('.bet')).toHaveCount(0);
+    await expect(page.locator('.stick')).toHaveCount(0);
     // Nothing on the plate tells the wait.
     await expect(plate.getByRole('img')).toHaveCount(0);
     expect(await tilesIn(page.getByTestId('concealed-0'))).toEqual(['5sa', '6sa']);
