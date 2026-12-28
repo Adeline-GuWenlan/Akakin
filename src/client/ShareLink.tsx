@@ -56,7 +56,7 @@ export function SeatLinkPanel({ session, state, room }: SeatLinkProps) {
   return (
     <section className="seat-link" aria-label="New link for a seat">
       <p>
-        {seatLink.local ? 'Open this link in a new window on this computer' : `Send this link to ${name}, and to nobody else`}. It gives the
+        {seatLink.local ? 'Open this link in a browser on the same computer as before' : `Send this link to ${name}, and to nobody else`}. It gives the
         seat of {name} to whoever opens it first, and works once, for 10 minutes.
       </p>
       <ShareLink origin={seatLink.local ? undefined : state.publicOrigin} label={`Link for the seat of ${name}`} hash={seatHash(seatLink)} />
