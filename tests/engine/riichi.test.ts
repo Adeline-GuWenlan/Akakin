@@ -28,6 +28,24 @@ describe('declaring', () => {
     expect(g.state.seats[0]!.ippatsu).toBe(true);
   });
 
+  test('another player who wins takes the riichi bet; an Open Riichi leaves nothing to take', () => {
+    // South waits for 6s 9s. West discards the 9s after East's riichi.
+    const hands: Hands = [READY, '234m345p78s11p222z', JUNK[2], '19m369p28s13567z'];
+    const play = (open: boolean) => {
+      const g = Game.deal({ hands, draws: '9m 9p 9s', dora: '1z', ura: '1z' }, (s) => (s.interrupted = true));
+      g.do(0, 'riichi', '9m', open).pass();
+      expect(g.state).toMatchObject({ bets: open ? 0 : 1, points: [open ? 25_000 : 24_000, 25_000, 25_000, 25_000] });
+      return g.discard(1, '9p').discard(2, '9s', true).do(1, 'ron').state;
+    };
+    const [closed, open] = [play(false), play(true)];
+    const value = open.result!.pointDeltas[1]!;
+    expect(value).toBeGreaterThan(0);
+    expect(open.points).toEqual([25_000, 25_000 + value, 25_000 - value, 25_000]);
+    expect(closed.points).toEqual([24_000, 25_000 + value + 1_000, 25_000 - value, 25_000]);
+    expect(closed.result!.bets).toBe(1);
+    expect(closed.bets).toBe(0);
+  });
+
   test('a riichi whose discard deals in is not established and pays no bet', () => {
     const hands: Hands = [READY, '78m234p345s55522z', JUNK[2], '19m369p128s12367z'];
     const g = Game.deal({ hands, draws: '9m' }).do(0, 'riichi', '9m', false).do(1, 'ron');

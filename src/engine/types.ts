@@ -82,6 +82,8 @@ export interface HandResult {
   bets: number;
   /** The change by this settlement. Riichi bets that were paid earlier in the hand are not part of it. */
   pointDeltas: number[];
+  /** What `pointDeltas` is made of: the hands or the noten payment, the honba, and the riichi bets taken by winners. */
+  pointLines: { id: 'hand' | 'noten' | 'honba' | 'riichi'; deltas: number[] }[];
   /** All chips of the hand, including those paid at once for the Golden Pei. */
   chips: { id: string; deltas: number[] }[];
   chipDeltas: number[];

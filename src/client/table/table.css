@@ -183,6 +183,7 @@
 .loss { color: #ff9a8d; }
 .even { color: var(--muted); }
 .chip-lines { margin-top: 16px; font-size: 14px; }
+.chip-lines + .chip-lines { margin-top: 8px; }
 .chip-lines caption { caption-side: bottom; text-align: left; color: var(--muted); font-size: 13px; padding-top: 6px; }
 .overlay .chip-lines th, .overlay .chip-lines td { padding: 3px 8px; }
 .result footer { grid-column: 1 / -1; display: flex; justify-content: flex-end; align-items: center; gap: 18px; min-height: 38px; }

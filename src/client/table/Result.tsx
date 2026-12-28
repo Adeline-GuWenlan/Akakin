@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { meldFu } from '../../engine/scoring/fu';
+import { RULES } from '../../engine/scoring/config';
 import type { HandResult } from '../../engine/types';
 import { kindOf } from '../../engine/tiles';
 import { SEATS, type Seat } from '../../shared/seats';
@@ -146,7 +147,8 @@ function valueOf({ result }: Win): string {
   return result.limit ? `${limitLabel(result.limit)}: ${value}` : value;
 }
 
-function NoWin({ room, table, result }: Props) {
+function NoWin(props: Props) {
+  const { room, table, result } = props;
   const player = (seat: Seat) => table.players[seat]!;
   if (result.special.length > 0) {
     return result.special.map(({ seat, from, limit }) => (
@@ -176,6 +178,7 @@ function NoWin({ room, table, result }: Props) {
     return (
       <article className="win">
         <p>All four players discarded the same wind in the first go-around.</p>
+        <CarriedOver {...props} />
         {SEATS.map((seat) => (
           <Rows key={seat} {...{ room, table }} seat={seat} most={1} />
         ))}
@@ -190,6 +193,7 @@ function NoWin({ room, table, result }: Props) {
           {result.shown.length === 0 ? 'Nobody is tenpai.' : result.shown.length === 4 ? 'All four players are tenpai.' : 'The other players pay the tenpai hands.'}
         </p>
       )}
+      <CarriedOver {...props} />
       {result.shown.map(({ seat, tiles }) => (
         <div key={seat} className="shown" data-testid={`shown-${seat}`}>
           <h3>
@@ -221,7 +225,28 @@ function chipLines(chips: HandResult['chips']): HandResult['chips'] {
   });
 }
 
+/** What comes on top of the hands: 1,500 for each honba, and every riichi stick on the table. */
+function pointLabel(id: HandResult['pointLines'][number]['id'], { honba, bets }: HandResult): string {
+  if (id === 'honba') return `${count(honba, 'honba', 'honba')} × ${points(RULES.honba)}`;
+  if (id === 'riichi') return `${count(bets, 'stick')} × ${points(RULES.riichiBet)}`;
+  return id === 'hand' ? 'Hand' : 'Noten';
+}
+
+/** What the next winner gets on top. A draw always adds a honba, unless it ends the match. */
+function CarriedOver({ result }: Props) {
+  const sticks = result.bets > 0 && `${count(result.bets, 'riichi stick')} (${points(result.bets * RULES.riichiBet)} points)`;
+  if (result.last) return sticks && <p data-testid="carried">First place gets {sticks}.</p>;
+  const honba = `${count(result.honba + 1, 'honba', 'honba')} (${points((result.honba + 1) * RULES.honba)} points)`;
+  return (
+    <p data-testid="carried">
+      The next winner also gets {honba}
+      {sticks && ` and ${sticks}`}.
+    </p>
+  );
+}
+
 function Settlement({ room, table, result }: Props) {
+  const lines = result.pointLines.filter(({ deltas }) => deltas.some((delta) => delta !== 0));
   return (
     <>
       <table data-testid="settlement">
@@ -246,6 +271,31 @@ function Settlement({ room, table, result }: Props) {
           ))}
         </tbody>
       </table>
+      {lines.some(({ id }) => id === 'honba' || id === 'riichi') && (
+        <table className="chip-lines" data-testid="point-lines">
+          <thead>
+            <tr>
+              <th>Points for</th>
+              {SEATS.map((seat) => (
+                <th key={seat} title={nameOf(room, seat)}>
+                  {nameOf(room, seat)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map(({ id, deltas }) => (
+              <tr key={id}>
+                <th>{pointLabel(id, result)}</th>
+                {deltas.map((delta, seat) => (
+                  <Change key={seat} value={delta} />
+                ))}
+              </tr>
+            ))}
+          </tbody>
+          {result.bets > 0 && <caption>Each riichi paid its stick when it was declared.</caption>}
+        </table>
+      )}
       {result.chips.length > 0 && (
         <table className="chip-lines" data-testid="chip-lines">
           <thead>

@@ -71,11 +71,11 @@ class Witness {
     const winds = [27, 28, 29, 30];
     const left = 122 - kans - before.drawIndex;
     const indicators = (offset: number) => Array.from({ length: kans + 1 }, (_, i) => wall[126 + offset + 2 * i]!);
-    let expected = [0, 0, 0, 0];
+    let [hand, honbaLine, riichi] = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
     let expectedChips = [0, 0, 0, 0];
     let pot = bets;
     wins.forEach(({ seat, from, winningTile }) => {
-      const hand = before.seats[seat]!;
+      const held = before.seats[seat]!;
       const own = this.declared[seat]!;
       const tsumo = from === null;
       const other = tsumo ? null : this.declared[from];
@@ -88,8 +88,8 @@ class Witness {
         dealer,
         seatWind: winds[(seat - dealer + 4) % 4]!,
         roundWinds: round === 0 ? [27, 29] : [28, 30],
-        concealed: hand.concealed,
-        melds: hand.melds,
+        concealed: held.concealed,
+        melds: held.melds,
         winningTile,
         method: tsumo ? 'tsumo' : 'ron',
         from,
@@ -107,13 +107,17 @@ class Witness {
       const honbaPaid = SEATS.map((s) => (s === seat ? 1_500 * honba : tsumo || s === from ? -perPayer : 0));
       const paid = own !== null && !own.open;
       if (paid) pot -= 1;
-      expected = add(expected, value.points, honbaPaid, SEATS.map((s) => (s === seat && paid ? 1_000 : 0)));
+      hand = add(hand, value.points);
+      honbaLine = add(honbaLine, honbaPaid);
+      riichi = add(riichi, SEATS.map((s) => (s === seat && paid ? 1_000 : 0)));
       expectedChips = add(expectedChips, value.chips);
       this.settled += 1;
     });
     // The other bets go to the winner who sits first after the discarder.
     const first = wins.length === 1 ? wins[0]!.seat : ([1, 2, 3].map((n) => (wins[0]!.from! + n) % 4) as Seat[]).find((s) => wins.some((w) => w.seat === s))!;
-    expected[first]! += pot * 1_000;
+    riichi[first]! += pot * 1_000;
+    const expected = add(hand, honbaLine, riichi);
+    expect(result!.pointLines.map((line) => line.deltas)).toEqual([hand, honbaLine, riichi]);
     // Chips paid for the Golden Pei during the hand are part of the result, too.
     const earlier = add(before.chips, this.chips.map((n) => -n));
     expect({ deltas: result!.pointDeltas, chips: result!.chipDeltas, points, totals: chips }).toEqual({

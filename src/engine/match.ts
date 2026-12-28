@@ -310,23 +310,33 @@ function payChips(state: MatchState, id: string, deltas: number[]): void {
 type Special = HandResult['special'][number];
 type Ending = Pick<HandResult, 'reason'> & Partial<Pick<HandResult, 'wins' | 'special' | 'shown'>>;
 
+type PointLines = HandResult['pointLines'];
+
 /**
- * Settle honba and riichi bets for several winners. Each winner gets the honba in full and their own bet back. All
- * other bets go to the first winner. `winners` must be in turn order after the player who paid.
+ * Add honba and riichi bets to what the hands of the winners are worth. Each winner gets the honba in full and their own
+ * bet back. All other bets, also those of earlier hands, go to the first winner. `winners` must be in turn order after the
+ * player who paid.
  */
 function settleTable(
   state: MatchState,
   winners: { seat: Seat; from: Seat | null; liable?: Seat | null }[],
-  deltas: number[],
-): void {
-  for (const winner of winners) addDeltas(deltas, honbaPayment(winner, state.honba * RULES.honba));
+  hand: number[],
+): PointLines {
+  const honba = noDeltas();
+  for (const winner of winners) addDeltas(honba, honbaPayment(winner, state.honba * RULES.honba));
+  const riichi = noDeltas();
   let bets = state.bets;
   for (const { seat } of winners) {
     if (!state.seats[seat]!.riichi?.paid) continue;
-    deltas[seat]! += RULES.riichiBet;
+    riichi[seat]! += RULES.riichiBet;
     bets -= 1;
   }
-  deltas[winners[0]!.seat]! += bets * RULES.riichiBet;
+  riichi[winners[0]!.seat]! += bets * RULES.riichiBet;
+  return [
+    { id: 'hand', deltas: hand },
+    { id: 'honba', deltas: honba },
+    { id: 'riichi', deltas: riichi },
+  ];
 }
 
 function settleWins(
@@ -348,10 +358,10 @@ function settleWins(
       uraIndicators: riichi ? uraIndicators(state.wall, state.kans) : [],
     };
   });
-  settleTable(state, winners.map(({ seat, from, result }) => ({ seat, from, liable: result.liable })), deltas);
+  const lines = settleTable(state, winners.map(({ seat, from, result }) => ({ seat, from, liable: result.liable })), deltas);
   const bets = state.bets;
   state.bets = 0;
-  endHand(state, { reason: 'win', wins }, deltas, bets, afterWin(state, winners));
+  endHand(state, { reason: 'win', wins }, lines, bets, afterWin(state, winners));
 }
 
 /** The dealer stays after winning. Otherwise the deal moves on and the honba are cleared. */
@@ -364,10 +374,10 @@ const afterWin = (state: MatchState, winners: { seat: Seat }[]) => {
 function settleSpecial(state: MatchState, reason: 'maneman' | 'nagashi-mangan', special: Special[]): void {
   const deltas = noDeltas();
   for (const win of special) addDeltas(deltas, pointPayment(win, state.dealer, RULES.limits[win.limit]));
-  settleTable(state, special, deltas);
+  const lines = settleTable(state, special, deltas);
   const bets = state.bets;
   state.bets = 0;
-  endHand(state, { reason, special }, deltas, bets, afterWin(state, special));
+  endHand(state, { reason, special }, lines, bets, afterWin(state, special));
 }
 
 function settleManeman(state: MatchState, seat: Seat): void {
@@ -399,7 +409,7 @@ function exhaustiveDraw(state: MatchState): void {
   }
   const shown = tenpai.map((seat) => ({ seat, tiles: state.seats[seat]!.concealed }));
   const stays = tenpai.includes(state.dealer);
-  endHand(state, { reason: 'exhaustive', shown }, deltas, state.bets, { stays, honba: state.honba + 1 });
+  endHand(state, { reason: 'exhaustive', shown }, [{ id: 'noten', deltas }], state.bets, { stays, honba: state.honba + 1 });
 }
 
 /** Suufuurenda: the first four discards are the same wind, with no call in between. */
@@ -410,16 +420,18 @@ function isFourWinds(state: MatchState): boolean {
 }
 
 function abort(state: MatchState, reason: 'four-winds' | 'nine-terminals', shown: HandResult['shown']): void {
-  endHand(state, { reason, shown }, noDeltas(), state.bets, { stays: true, honba: state.honba + 1 });
+  endHand(state, { reason, shown }, [], state.bets, { stays: true, honba: state.honba + 1 });
 }
 
 function endHand(
   state: MatchState,
   ending: Ending,
-  pointDeltas: number[],
+  pointLines: PointLines,
   bets: number,
   { stays, honba }: { stays: boolean; honba: number },
 ): void {
+  const pointDeltas = noDeltas();
+  for (const line of pointLines) addDeltas(pointDeltas, line.deltas);
   addDeltas(state.points, pointDeltas);
   const chipDeltas = noDeltas();
   for (const line of state.handChips) addDeltas(chipDeltas, line.deltas);
@@ -444,6 +456,7 @@ function endHand(
     honba: state.honba,
     bets,
     pointDeltas,
+    pointLines,
     chips: structuredClone(state.handChips),
     chipDeltas,
     points: [...state.points],

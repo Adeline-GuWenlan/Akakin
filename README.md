@@ -66,8 +66,10 @@ Good to know:
 - **Discard:** click a tile to select it, and click it again to discard it. Clicking another tile moves the selection.
 - **Riichi and Open Riichi:** press the button, then choose one of the bright tiles in the same way. **Cancel** or Escape
   takes it back until the second click. A Riichi costs 1,000 points, and its blue stick lies in the middle.
-  The top left corner counts all sticks that wait for a winner. Open Riichi costs nothing and shows your wait to everybody.
-  An open hand can declare neither.
+  Whoever wins takes all sticks, also those of others, and the top left corner counts them. Open Riichi costs nothing and
+  shows your wait to everybody. An open hand can declare neither.
+- **Honba and sticks:** each hand without a winner, and each win of the dealer, adds a honba. The next winner gets 1,500 points
+  for each honba and all riichi sticks on the table, also those of earlier hands. The result lists both in lines of their own.
 - **After a riichi** your hand is locked, and the server discards what you draw after one second. It asks you only when you
   could win or make a closed kan.
 - **Calls and wins:** buttons appear above the right end of your hand when you have a choice. If you could use different

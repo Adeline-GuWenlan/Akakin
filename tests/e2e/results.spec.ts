@@ -42,6 +42,7 @@ test('Tsumo with a wild tile, dora, ura dora and chips; all four must continue',
     }
     await expect(page.getByTestId('dora')).toHaveText('Dora2 hanUra dora3 hanRed tiles1 han');
     await expect(page.getByTestId('win-chips')).toHaveText('Red tiles3 chipsIppatsu3 chipsUra dora9 chips');
+    await expect(page.getByTestId('point-lines').locator('tbody tr')).toHaveText(['Hand+24,000−8,000−8,000−8,000', '1 stick × 1,000+1,000000']);
     expect(await tilesIn(page.getByRole('group', { name: 'Ura dora indicators' }))).toEqual(['3za']);
   });
 
@@ -201,6 +202,8 @@ test('four equal winds', async ({ table }) => {
   await expectResult(table, 'four-winds', NO_CHIPS, NO_CHIPS, async (page) => {
     await expect(page.getByTestId('result').getByRole('heading', { name: 'Aborted: four equal winds' })).toBeVisible();
     await expect(page.getByTestId('result').getByRole('img', { name: 'Golden Pei' })).toBeVisible();
+    await expect(page.getByTestId('carried')).toHaveText('The next winner also gets 1 honba (1,500 points).');
+    await expect(page.getByTestId('point-lines')).toHaveCount(0);
   });
 });
 

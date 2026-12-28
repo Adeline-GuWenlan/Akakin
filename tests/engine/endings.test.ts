@@ -118,6 +118,49 @@ describe('an exhaustive draw', () => {
   });
 });
 
+describe('several hands without a winner', () => {
+  const [EAST, SOUTH] = ['234678m234p56s88s', '234678m345p56s22s'];
+  /** The next hand with chosen tiles. East has to be the dealer still. */
+  const again = (g: Game, hands: Hands, draws: string) => {
+    const { round, dealer, honba, bets, points, chips: stacks, deal } = g.next().state;
+    expect(dealer).toBe(0);
+    g.state = { ...Game.deal({ hands, draws, dora: '1z' }).state, round, dealer, honba, bets, points, chips: stacks, deal };
+    return g;
+  };
+
+  test('whoever wins at last gets 1,500 for each honba and all riichi sticks, also those of earlier hands', () => {
+    // Two riichi and a draw. Both wait for 4s 7s, and nobody discards one.
+    const g = Game.deal({ hands: [EAST, SOUTH, JUNK[2], JUNK[3]], draws: '8p 8p 6p', dora: '1z' });
+    g.do(0, 'riichi', '8p', false).pass().do(1, 'riichi', '8p', false).pass().emptyWall().discard(2, '6p', true).pass();
+    // Each of the two paid 1,000 and gets 1,500 from the others.
+    expect(g.state).toMatchObject({ bets: 2, points: [25_500, 25_500, 23_500, 23_500], result: { reason: 'exhaustive' } });
+
+    // One more riichi, by North, and another draw. East is tenpai as well and stays.
+    again(g, [EAST, JUNK[1], JUNK[2], SOUTH], '8p 8p 6p 6p 8s');
+    expect(g.state).toMatchObject({ honba: 1, bets: 2 });
+    g.discards(0, '8p8p6p').do(3, 'riichi', '6p', false).pass().emptyWall().discard(0, '8s');
+    expect(g.state).toMatchObject({ bets: 3, points: [27_000, 24_000, 22_000, 24_000], result: { reason: 'exhaustive' } });
+
+    // East deals in to West, who never declared a riichi: Pinfu 1 and All Simples 1 = 2 han 30 fu = 2,000.
+    again(g, ['4s147m369p28s1235z', JUNK[1], SOUTH, JUNK[3]], '9p');
+    expect(g.state).toMatchObject({ honba: 2, bets: 3 });
+    g.discard(0, '4s', true).do(2, 'ron');
+    expect(g.state.result).toMatchObject({
+      honba: 2,
+      bets: 3,
+      pointLines: [
+        { id: 'hand', deltas: [-2_000, 0, 2_000, 0] },
+        { id: 'honba', deltas: [-3_000, 0, 3_000, 0] },
+        { id: 'riichi', deltas: [0, 0, 3_000, 0] },
+      ],
+      pointDeltas: [-5_000, 0, 8_000, 0],
+      points: [22_000, 24_000, 30_000, 24_000],
+    });
+    // Both start again from nothing.
+    expect(g.next().state).toMatchObject({ dealer: 1, honba: 0, bets: 0 });
+  });
+});
+
 describe('Nagashi Mangan', () => {
   const start = (change: (state: MatchState) => void = () => {}) => {
     const g = Game.deal({ hands: QUIET, draws: '9p' }, (s) => {
