@@ -99,7 +99,7 @@ test('after a riichi the drawn tile goes by itself, and only a win is asked for'
   }
   await expect(table.river(1, 0).locator('[data-tile]')).toHaveCount(1);
   table.time.advance(RIICHI_DISCARD_MS);
-  for (const viewer of [0, 1, 2, 3]) expect.soft(await tilesIn(table.river(viewer, 0))).toEqual(['9ma', '1pb']);
+  for (const viewer of [0, 1, 2, 3]) await expect.poll(() => tilesIn(table.river(viewer, 0))).toEqual(['9ma', '1pb']);
 
   await table.runOutUntil(table.action(0, 'Tsumo'));
   await expect(east!.getByRole('timer', { name: 'Time left' })).toBeVisible();
