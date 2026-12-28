@@ -143,7 +143,7 @@ test('a pon goes before a chi that was clicked first', async ({ table }) => {
   expect(await tilesIn(pages[1]!.getByTestId('hand'))).toHaveLength(13);
 });
 
-test('chi and pon stand right of the middle, just above the thirteenth tile: chi on the left, pon lower on the right', async ({ table }) => {
+test('chi and pon stand in one line right of the middle, just above the hand: chi on the left, pon above the thirteenth tile', async ({ table }) => {
   const pages = await table.open([{ hands: ['4p147m39p147s1234z', '44p56p19m19s12345z', JUNK[2], JUNK[3]], draws: '9p' }]);
   await table.discard(0, '4pa');
   await expect(table.action(1, 'Pon')).toBeVisible();
@@ -154,12 +154,14 @@ test('chi and pon stand right of the middle, just above the thirteenth tile: chi
   const middle = (b: { x: number; width: number }) => b.x + b.width / 2;
   expect(Math.abs(middle(pon) - middle(last))).toBeLessThan(last.width / 2);
   const gap = last.y - pon.y - pon.height;
-  expect(gap).toBeGreaterThan(15);
+  expect(gap).toBeGreaterThan(10);
   expect(gap).toBeLessThan(60);
   expect(middle(chi)).toBeGreaterThan(1280 / 2);
   expect(chi.x + chi.width).toBeLessThan(pon.x);
   expect(pon.x + pon.width).toBeLessThan(pass.x);
-  expect(chi.y + chi.height).toBeLessThan(pon.y + pon.height);
+  for (const other of [chi, pass]) expect([other.y, other.height]).toEqual([pon.y, pon.height]);
+  expect(pon.width).toBeGreaterThan(130);
+  expect(pon.height).toBeGreaterThan(60);
 });
 
 test('a furiten player sees nothing at all: no Ron and no word about it', async ({ table }) => {

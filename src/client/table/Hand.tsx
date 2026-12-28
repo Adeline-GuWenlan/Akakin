@@ -18,6 +18,10 @@ interface Draft {
   riichi: Riichi | null;
   choosing: 'Chi' | 'Pon' | 'Kan' | null;
 }
+/** Loaded with the page, so that the first offer does not wait for its pictures. */
+const BUTTONS = import.meta.glob<string>('../buttons/*.png', { eager: true, query: '?url', import: 'default' });
+for (const url of Object.values(BUTTONS)) new Image().src = url;
+
 const EMPTY = { selected: null, riichi: null, choosing: null };
 
 /** Your own tiles and everything you can do now. It offers what the server listed and knows no other rules. */
@@ -86,17 +90,11 @@ export function Hand({ session, state, room, table }: TableProps) {
     ['Kan', of('ankan', 'kakan', 'kan')],
   ];
   const variants = calls.find(([name]) => name === choosing)?.[1] ?? [];
-  const simple = (type: Of<'tsumo' | 'ron' | 'maneman' | 'nine-terminals' | 'pass'>['type'], text: string, style: string) =>
-    of(type).length > 0 && (
-      <button type="button" className={style} onClick={() => session.answer({ type })}>
-        {text}
-      </button>
-    );
+  const simple = (type: Of<'tsumo' | 'ron' | 'maneman' | 'nine-terminals' | 'pass'>['type'], text: string) =>
+    of(type).length > 0 && <ActionButton look={type} text={text} onClick={() => session.answer({ type })} />;
   const declare = (kind: Riichi, text: string) =>
     of('riichi').some((action) => action.open === (kind === 'open')) && (
-      <button type="button" className={`declare ${kind}`} onClick={() => change({ riichi: kind, selected: null, choosing: null })}>
-        {text}
-      </button>
+      <ActionButton look={kind === 'open' ? 'open-riichi' : 'riichi'} text={text} onClick={() => change({ riichi: kind, selected: null, choosing: null })} />
     );
 
   return (
@@ -133,36 +131,28 @@ export function Hand({ session, state, room, table }: TableProps) {
       )}
       <div className="actions" role="group" aria-label="Actions">
         {riichi || choosing ? (
-          <button type="button" className="quiet" onClick={() => change(EMPTY)}>
-            Cancel
-          </button>
+          <ActionButton look="cancel" text="Cancel" onClick={() => change(EMPTY)} />
         ) : (
           <>
-            {simple('tsumo', 'Tsumo', 'win')}
-            {simple('ron', 'Ron', 'win')}
-            {simple('maneman', 'Maneman', 'win')}
+            {simple('tsumo', 'Tsumo')}
+            {simple('ron', 'Ron')}
+            {simple('maneman', 'Maneman')}
             {declare('riichi', 'Riichi')}
             {declare('open', 'Open Riichi')}
             {calls.map(
               ([name, options]) =>
                 options.length > 0 && (
-                  <button
+                  <ActionButton
                     key={name}
-                    type="button"
-                    className={`call ${name.toLowerCase()}`}
+                    look={name.toLowerCase()}
+                    text={name}
                     onClick={() => (options.length === 1 ? session.answer(options[0]!) : change({ choosing: name, selected: null }))}
-                  >
-                    {name}
-                  </button>
+                  />
                 ),
             )}
-            {simple('nine-terminals', 'Abort: nine terminals', 'quiet')}
-            {simple('pass', 'Pass', 'quiet')}
-            {passing && (
-              <button type="button" className="quiet" onClick={() => session.answer(passing)}>
-                Pass
-              </button>
-            )}
+            {simple('nine-terminals', 'Abort: nine terminals')}
+            {simple('pass', 'Pass')}
+            {passing && <ActionButton look="pass" text="Pass" onClick={() => session.answer(passing)} />}
           </>
         )}
       </div>
@@ -176,6 +166,13 @@ export function Hand({ session, state, room, table }: TableProps) {
     return discarding ? 'Your turn' : 'Your choice';
   }
 }
+
+/** A picture from `src/client/buttons`, with the name of the action for tests and screen readers. */
+const ActionButton = ({ look, text, onClick }: { look: string; text: string; onClick: () => void }) => (
+  <button type="button" onClick={onClick}>
+    <img src={BUTTONS[`../buttons/${look}.png`]} alt={text} draggable={false} />
+  </button>
+);
 
 /** Free seconds and the reserve, as the server counts them. It decides; this only shows. */
 function Clock({ clock, offset }: { clock: ClockView; offset: number }) {
