@@ -7,8 +7,19 @@ import { startApp, type App } from '../../src/server/http';
 import type { HubOptions } from '../../src/server/hub';
 import type { ClientMessage, RoomView, ServerMessage } from '../../src/shared/protocol';
 import type { Seat } from '../../src/shared/seats';
+import { startEdge, type Edge } from '../support/edge';
 
 type Seated = Extract<ServerMessage, { type: 'seated' }>;
+
+export const PUBLIC_HOST = 'our-table.trycloudflare.com';
+
+interface OpenOptions {
+  autoPong?: boolean;
+  origin?: string;
+  /** Come from the internet: through the tunnel, or with exactly these headers. */
+  tunnel?: boolean;
+  headers?: Record<string, string>;
+}
 
 /** A window: one socket, plus everything it was told. */
 export class Window {
@@ -89,6 +100,8 @@ export class Window {
 }
 
 export class Server {
+  private edge: Edge | null = null;
+
   private constructor(
     readonly app: App,
     private readonly dir: string,
@@ -100,13 +113,20 @@ export class Server {
     return new Server(await startApp({ clientDir: dir, port: 0, ...options }), dir);
   }
 
+  /** Open the server under `PUBLIC_HOST`, as `npm run host` does when the tunnel is there. */
+  async goPublic(): Promise<void> {
+    this.edge = await startEdge(this.app.port);
+    this.app.setPublicHost(PUBLIC_HOST);
+  }
+
   async stop(): Promise<void> {
-    await this.app.close();
+    await Promise.all([this.app.close(), this.edge?.close()]);
     rmSync(this.dir, { recursive: true });
   }
 
-  open(options: { autoPong?: boolean; origin?: string } = {}): Promise<Window> {
-    const socket = new WebSocket(`ws://127.0.0.1:${this.app.port}/ws`, options);
+  open({ tunnel, ...options }: OpenOptions = {}): Promise<Window> {
+    const visitor = tunnel ? { origin: `https://${PUBLIC_HOST}`, headers: { host: PUBLIC_HOST } } : {};
+    const socket = new WebSocket(`ws://127.0.0.1:${tunnel ? this.edge!.port : this.app.port}/ws`, { ...visitor, ...options });
     return new Promise((resolve, reject) => {
       socket.once('open', () => resolve(new Window(socket)));
       socket.once('error', reject);
@@ -121,7 +141,7 @@ export class Server {
     return window;
   }
 
-  async join(roomId: string, seat: Seat, options: { autoPong?: boolean } = {}): Promise<Window> {
+  async join(roomId: string, seat: Seat, options: OpenOptions = {}): Promise<Window> {
     const window = await this.open(options);
     window.send({ v: 1, type: 'claim_seat', roomId, seat, name: `P${seat}` });
     await window.next('seated');
@@ -136,9 +156,10 @@ export class Server {
     return window;
   }
 
-  async fourSeated(): Promise<Window[]> {
+  /** The host sits at this computer, and the others too unless `friends` says otherwise. */
+  async fourSeated(friends: OpenOptions = {}): Promise<Window[]> {
     const host = await this.create(0);
     const { roomId } = host.seated!;
-    return [host, ...(await Promise.all(([1, 2, 3] as const).map((seat) => this.join(roomId, seat))))];
+    return [host, ...(await Promise.all(([1, 2, 3] as const).map((seat) => this.join(roomId, seat, friends))))];
   }
 }

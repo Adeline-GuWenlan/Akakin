@@ -23,7 +23,12 @@ export interface HubOptions extends Pick<RoomOptions, 'newMatch' | 'recordDeal'>
   maxRooms?: number;
 }
 
-interface Connection {
+/** Where a connection comes from. `visitor` names somebody from the internet, and is null for windows on this computer. */
+export interface Source {
+  visitor: string | null;
+}
+
+interface Connection extends Source {
   socket: WebSocket;
   entry: RoomEntry | null;
   seat: Seat | null;
@@ -40,6 +45,17 @@ interface RoomEntry {
   cancelTimer: (() => void) | null;
 }
 
+/**
+ * Limits for the internet. Windows on the host's computer have none, and nobody in a room can be pushed out by a stranger.
+ * Three friends behind one address, with two windows each, stay far below them.
+ */
+const VISITOR_CONNECTIONS = 16;
+/** Visitors who have not named an existing room. The tunnel itself carries 200 requests at a time. */
+const STRANGERS = 32;
+/** Refused messages of one address without a room, each minute. Mostly these are guesses at the id of a room. */
+const VISITOR_REFUSALS = 10;
+const REFUSALS_MS = 60_000;
+
 const ROOM_ID_ALPHABET = 'abcdefghijkmnpqrstuvwxyz23456789';
 
 export class Hub {
@@ -49,6 +65,10 @@ export class Hub {
   private readonly probeTimeoutMs: number;
   private readonly maxRooms: number;
   private readonly time: TimeSource;
+  private refusals = new Map<string, number>();
+  private readonly forgiving: NodeJS.Timeout;
+  /** Undefined unless this server was opened to the internet, and null while the tunnel is down. */
+  private publicOrigin: string | null | undefined;
 
   constructor(private readonly options: HubOptions = {}) {
     this.time = options.time ?? systemTime;
@@ -56,17 +76,40 @@ export class Hub {
     this.maxRooms = options.maxRooms ?? 200;
     this.heartbeat = setInterval(() => this.checkConnections(), options.heartbeatMs ?? 10_000);
     this.heartbeat.unref();
+    this.forgiving = setInterval(() => this.refusals.clear(), REFUSALS_MS);
+    this.forgiving.unref();
   }
 
   close(): void {
     clearInterval(this.heartbeat);
+    clearInterval(this.forgiving);
     for (const entry of this.rooms.values()) this.end(entry);
     for (const c of this.connections) c.socket.terminate();
   }
 
-  accept(socket: WebSocket): void {
-    const connection: Connection = { socket, entry: null, seat: null, alive: true, shown: null };
+  /** Whether this visitor may open one more connection. */
+  admits({ visitor }: Source): boolean {
+    if (visitor === null) return true;
+    return !this.tooManyRefusals(visitor) && [...this.connections].filter((c) => c.visitor === visitor).length < VISITOR_CONNECTIONS;
+  }
+
+  /** Tell the windows on this computer where friends can reach the game. */
+  announce(origin: string | null): void {
+    this.publicOrigin = origin;
+    for (const connection of this.connections) this.sendAddress(connection);
+  }
+
+  openRooms(): string[] {
+    return [...this.rooms.values()].filter((entry) => entry.connections.size > 0).map((entry) => entry.room.id);
+  }
+
+  accept(socket: WebSocket, { visitor }: Source): void {
+    const connection: Connection = { socket, visitor, entry: null, seat: null, alive: true, shown: null };
+    const strangers = [...this.connections].filter(isStranger);
+    // Whoever has the link names the room at once. So the oldest stranger is the one that is not going to.
+    if (visitor !== null && strangers.length >= STRANGERS) this.dismiss(strangers[0]!);
     this.connections.add(connection);
+    this.sendAddress(connection);
     socket.on('message', (data, isBinary) => this.receive(connection, isBinary ? null : data.toString()));
     socket.on('pong', () => (connection.alive = true));
     socket.on('error', () => socket.terminate());
@@ -74,11 +117,15 @@ export class Hub {
   }
 
   private receive(connection: Connection, text: string | null): void {
+    // From here on not even the right id is accepted. Otherwise guessing could go on.
+    if (isStranger(connection) && this.tooManyRefusals(connection.visitor)) return this.dismiss(connection);
     try {
       this.handle(connection, parse(text));
     } catch (error) {
-      if (error instanceof Rejection) this.reject(connection, error.code, error.message);
-      else this.fail(connection, error);
+      if (error instanceof Rejection) {
+        if (isStranger(connection)) this.refusals.set(connection.visitor, (this.refusals.get(connection.visitor) ?? 0) + 1);
+        this.reject(connection, error.code, error.message);
+      } else this.fail(connection, error);
     }
   }
 
@@ -86,6 +133,7 @@ export class Hub {
     switch (message.type) {
       case 'create_room': {
         requireUnseated(connection);
+        if (connection.visitor !== null) throw new Rejection('not_local', 'Only the host can create a room. Ask for the link of the room.');
         const entry = this.createRoom();
         this.claim(connection, entry, message.seat, message.name);
         return;
@@ -221,6 +269,15 @@ export class Hub {
     this.send(controller, { v: PROTOCOL_VERSION, type: 'unseated', reason });
   }
 
+  private tooManyRefusals(visitor: string): boolean {
+    return (this.refusals.get(visitor) ?? 0) >= VISITOR_REFUSALS;
+  }
+
+  private dismiss(connection: Connection): void {
+    this.drop(connection);
+    connection.socket.terminate();
+  }
+
   /** Forget a connection. Safe to call twice: the socket's own close event may follow. */
   private drop(connection: Connection): void {
     this.connections.delete(connection);
@@ -319,6 +376,11 @@ export class Hub {
     this.send(connection, { v: PROTOCOL_VERSION, type: 'room', now: this.time.now(), room });
   }
 
+  private sendAddress(connection: Connection): void {
+    if (connection.visitor !== null || this.publicOrigin === undefined) return;
+    this.send(connection, { v: PROTOCOL_VERSION, type: 'public_address', origin: this.publicOrigin });
+  }
+
   private reject(connection: Connection, code: RejectCode, message: string): void {
     const { entry, seat } = connection;
     this.send(connection, {
@@ -339,6 +401,11 @@ export class Hub {
   private send(connection: Connection, message: ServerMessage): void {
     if (connection.socket.readyState === connection.socket.OPEN) connection.socket.send(JSON.stringify(message));
   }
+}
+
+/** Came from the internet and has not shown that it knows a room. */
+function isStranger(connection: Connection): connection is Connection & { visitor: string } {
+  return connection.visitor !== null && connection.entry === null;
 }
 
 function requireUnseated(connection: Connection): void {

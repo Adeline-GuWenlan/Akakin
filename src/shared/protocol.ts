@@ -23,6 +23,8 @@ export type RejectCode =
   | 'bad_version'
   | 'no_such_room'
   | 'room_limit'
+  /** Only the host's own computer may create rooms. */
+  | 'not_local'
   | 'already_seated'
   | 'seat_taken'
   | 'bad_credential'
@@ -99,5 +101,10 @@ export type ServerMessage =
   /** The seat was given up; the credential is dead and the window is a visitor again. */
   | { v: 1; type: 'unseated'; reason: 'left' | 'freed' }
   | { v: 1; type: 'superseded' }
+  /**
+   * Only for windows on the host's computer, and only while the game is open to the internet: where friends reach it, for
+   * the join link. Null while there is no tunnel. Friends have the right address in their own browser already.
+   */
+  | { v: 1; type: 'public_address'; origin: string | null }
   /** `nextSeq` is present for rejected seated messages, so the window can realign its counter. */
   | { v: 1; type: 'rejected'; code: RejectCode; message: string; nextSeq?: number };

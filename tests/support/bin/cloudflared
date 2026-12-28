@@ -1,0 +1,29 @@
+#!/usr/bin/env node
+// Stands in for Cloudflare's program in tests. It prints what the real one prints, and opens nothing.
+// FAKE_CLOUDFLARED names a folder: `starts` gets a line for each start, and `fail` makes it fail like a missing network.
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const args = process.argv.slice(2).join(' ');
+if (args === '--version') {
+  console.log('cloudflared version 2026.12.2 (built 2026-12-17-10:00 UTC)');
+  process.exit(0);
+}
+const folder = process.env.FAKE_CLOUDFLARED;
+const starts = join(folder, 'starts');
+const number = existsSync(starts) ? readFileSync(starts, 'utf8').trim().split('\n').length + 1 : 1;
+appendFileSync(starts, `${process.pid} ${args}\n`);
+
+const say = (level, text) => process.stderr.write(`${new Date().toISOString().slice(0, 19)}Z ${level} ${text}\n`);
+say('INF', 'Requesting new quick Tunnel on trycloudflare.com...');
+if (existsSync(join(folder, 'fail'))) {
+  process.stderr.write('failed to request quick Tunnel: Post "https://api.trycloudflare.com/tunnel": dial tcp: lookup api.trycloudflare.com: no such host\n');
+  process.exit(1);
+}
+const lines = ['Your quick Tunnel has been created! Visit it at (it may take some time to be reachable):', `https://fake-tunnel-${number}.trycloudflare.com`];
+const width = Math.max(...lines.map((line) => line.length));
+say('INF', `+${'-'.repeat(width + 4)}+`);
+for (const line of lines) say('INF', `|  ${line.padEnd(width)}  |`);
+say('INF', `+${'-'.repeat(width + 4)}+`);
+setTimeout(() => say('INF', 'Registered tunnel connection connIndex=0 event=0 ip=198.41.192.7 location=ewr01 protocol=quic'), 50);
+setInterval(() => {}, 60_000);

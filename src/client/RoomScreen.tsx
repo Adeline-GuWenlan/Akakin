@@ -35,7 +35,7 @@ export function RoomScreen({ session, state, room }: Props) {
               </label>
             )}
             <LobbyStatus session={session} state={state} room={room} />
-            <ShareLink />
+            <ShareLink origin={state.publicOrigin} />
           </>
         )}
       </div>

@@ -17,6 +17,7 @@ let seed = '';
 beforeAll(async () => {
   time = new FakeTime();
   server = await Server.start({ time, newMatch: () => ({ seed }) });
+  await server.goPublic();
 });
 afterAll(() => server.stop());
 
@@ -34,9 +35,10 @@ class Match {
     this.shown = SEATS.map((seat) => JSON.stringify(viewFor(truth, seat)));
   }
 
-  static async start(matchSeed = 'integration'): Promise<Match> {
+  /** With `tunnel`, the host plays at this computer and the three others come from the internet. */
+  static async start(matchSeed = 'integration', tunnel = false): Promise<Match> {
     seed = matchSeed;
-    const windows = await server.fourSeated();
+    const windows = await server.fourSeated({ tunnel });
     await Promise.all(windows.map((w) => w.ready()));
     await windows[0]!.until(() => windows[0]!.room!.seats.every((s) => s.ready), 'four ready');
     windows[0]!.act({ type: 'start_match' });
@@ -94,11 +96,15 @@ class Match {
 }
 
 /** Seeds whose matches go through both rounds to the last dealer without a bust. A change in scoring may need others. */
-test.each([12, 9])(
-  'four windows play a complete hanchan (seed %i), and each message holds only what its seat may see',
+test.each([
+  [12, 'at one computer', false],
+  [9, 'at one computer', false],
+  [9, 'three of them through the tunnel', true],
+])(
+  'four windows play a complete hanchan (seed %i, %s), and each message holds only what its seat may see',
   { timeout: 60_000 },
-  async (n) => {
-    const match = await Match.start(`hanchan-${n}`);
+  async (n, _where, tunnel) => {
+    const match = await Match.start(`hanchan-${n}`, tunnel);
     await match.playOut(sensible, n);
     match.expectNothingElse();
     expect(match.truth).toMatchObject({ round: 1, dealer: 3 });

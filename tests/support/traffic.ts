@@ -109,6 +109,8 @@ export function checkTraffic(received: readonly string[][], states: readonly Mat
         if (!isDeepStrictEqual(view, views[at]?.view)) fail(`gets something else than its view number ${at}`);
         // The room id is random, and a part of it may read like a tile.
         checkText(text.replaceAll(message.room.roomId, 'room'), views[at]!.state, seat);
+      } else if (message.type === 'public_address') {
+        if (keysOf(message) !== 'origin type v') fail('gets more than the public address');
       } else fail(`gets an unexpected ${message.type} message`);
     }
     if (at !== views.length - 1) throw new Error(`Seat ${seat} got ${at + 1} of ${views.length} views.`);

@@ -25,6 +25,8 @@ export interface SessionState {
   control: Control;
   online: boolean;
   missing: boolean;
+  /** Where friends reach this server. Null while the tunnel to it is down, and undefined if this address is the right one. */
+  publicOrigin?: string | null;
   notice: string | null;
   /** The server's clock minus this computer's, from the latest message. */
   clockOffset: number;
@@ -126,7 +128,7 @@ export class Session {
 
   private connect(opening?: Opening): void {
     const url = new URL(WS_PATH, location.href);
-    url.protocol = 'ws:';
+    url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const socket = new WebSocket(url);
     this.socket = socket;
     socket.onopen = () => {
@@ -171,6 +173,8 @@ export class Session {
       case 'unseated':
         this.forget();
         return this.update({ control: 'visitor', notice: message.reason === 'freed' ? 'Your seat was freed.' : null });
+      case 'public_address':
+        return this.update({ publicOrigin: message.origin });
       case 'superseded':
         return this.update({ control: 'superseded', notice: null });
       case 'rejected':

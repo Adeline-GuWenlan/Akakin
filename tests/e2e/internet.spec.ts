@@ -1,0 +1,154 @@
+/**
+ * Friends on the internet. An https proxy on this computer takes the place of Cloudflare (tests/support/edge.ts), and the
+ * browser finds every `*.trycloudflare.com` there. No test opens a real tunnel or asks Cloudflare for anything.
+ */
+import { execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import type { Browser, BrowserContext, Page } from '@playwright/test';
+import { startApp } from '../../src/server/http';
+import type { Seat } from '../../src/shared/seats';
+import { fakeCloudflared, runs, startEdge } from '../support/edge';
+import { caller, sensible } from '../support/players';
+import { FakeTime } from '../support/time';
+import { checkTraffic } from '../support/traffic';
+import { expect, seatFour, startMatch, startServer, test as base } from './fixtures';
+import { ClickedMatch } from './play';
+
+const PUBLIC_HOST = 'our-table.trycloudflare.com';
+
+interface Internet {
+  /** A browser that finds the public address at the proxy in front of `port`. */
+  browserFor(port: number): Promise<Browser>;
+}
+
+const test = base.extend<{ internet: Internet }>({
+  internet: async ({ playwright, launchOptions }, use) => {
+    const closing: (() => Promise<unknown>)[] = [];
+    await use({
+      browserFor: async (port) => {
+        const edge = await startEdge(port, { tls: true });
+        const args = [`--host-resolver-rules=MAP *.trycloudflare.com 127.0.0.1:${edge.port}`];
+        const browser = await playwright.chromium.launch({ ...launchOptions, args });
+        closing.push(() => browser.close(), () => edge.close());
+        return browser;
+      },
+    });
+    for (const close of closing) await close();
+  },
+});
+
+const newContext = (browser: Browser): Promise<BrowserContext> =>
+  browser.newContext({ ignoreHTTPSErrors: true, reducedMotion: 'reduce', viewport: { width: 1280, height: 800 } });
+
+/** Play the first hand of a seeded match in four windows. Each seat of `reloads` refreshes once, in the middle of a decision. */
+async function playHand(
+  { internet, seed, style, reloads }: { internet: Internet; seed: number; style: typeof caller; reloads: Seat[] },
+  arrange: (browser: Browser) => Promise<{ host: BrowserContext; guests: BrowserContext[] }>,
+) {
+  const time = new FakeTime();
+  const clientDir = fileURLToPath(new URL('../../dist/client', import.meta.url));
+  const app = await startApp({ port: 0, clientDir, time, newMatch: () => ({ seed: `clicked-${seed}` }) });
+  try {
+    app.setPublicHost(PUBLIC_HOST);
+    const { host, guests } = await arrange(await internet.browserFor(app.port));
+    const received = new Map<Page, string[]>();
+    for (const context of new Set([host, ...guests])) {
+      context.on('page', (page) => {
+        const texts: string[] = [];
+        received.set(page, texts);
+        page.on('websocket', (socket) => socket.on('framereceived', ({ payload }) => void texts.push(payload.toString())));
+      });
+    }
+    const pages = await seatFour(host, `http://localhost:${app.port}`, guests);
+    await startMatch(pages);
+    const match = new ClickedMatch(pages, `clicked-${seed}`, time);
+    const waiting = new Set(reloads);
+    await match.play(style, seed, (state) => state.deal === 1, async (seat, action) => {
+      if (action < 6 || !waiting.delete(seat)) return;
+      const page = pages[seat]!;
+      const deadline = await page.getByRole('timer').first().getAttribute('data-deadline');
+      await page.reload();
+      await expect(page.getByTestId('table')).toHaveAttribute('data-you', String(seat));
+      expect(await page.getByRole('timer').first().getAttribute('data-deadline')).toBe(deadline);
+      await match.check();
+    });
+    expect([...waiting]).toEqual([]);
+    const summary = checkTraffic(pages.map((page) => received.get(page)!), match.states);
+    expect(summary.refused).toEqual([]);
+    expect(summary.byType.seated).toBe(4 + reloads.length);
+    return { pages, match };
+  } finally {
+    await app.close();
+  }
+}
+
+test('the host and three friends on the internet play a hand over https, and one of them reloads', async ({ internet }) => {
+  test.setTimeout(90_000);
+  const { pages } = await playHand({ internet, seed: 13, style: caller, reloads: [2] }, async (browser) => ({
+    host: await newContext(browser),
+    guests: await Promise.all([1, 2, 3].map(() => newContext(browser))),
+  }));
+  expect(new URL(pages[0]!.url()).hostname).toBe('localhost');
+  for (const page of pages.slice(1)) expect(page.url()).toMatch(`https://${PUBLIC_HOST}/r/`);
+});
+
+test('two people with two windows each: four seats, all of them play, and each window keeps its own after a reload', async ({ internet }) => {
+  test.setTimeout(90_000);
+  const { pages, match } = await playHand({ internet, seed: 14, style: sensible, reloads: [0, 1, 2, 3] }, async (browser) => {
+    const [host, friend] = [await newContext(browser), await newContext(browser)];
+    return { host, guests: [host, friend, friend] };
+  });
+  expect(pages.map((page) => new URL(page.url()).hostname)).toEqual(['localhost', 'localhost', PUBLIC_HOST, PUBLIC_HOST]);
+  expect(new Set(match.states.flatMap((state) => state.seats.flatMap((seat, i) => (seat.discards.length > 0 ? [i] : [])))).size).toBe(4);
+});
+
+test('npm run host: one link, a new one after the tunnel broke, the match goes on, and Ctrl+C ends both programs', async ({ internet }) => {
+  test.setTimeout(60_000);
+  const fake = fakeCloudflared();
+  const server = await startServer(['host'], fake.env);
+  try {
+    await expect.poll(server.output).toContain('Public link:  https://fake-tunnel-1.trycloudflare.com');
+    const browser = await internet.browserFor(Number(new URL(server.origin).port));
+    const [host, friend] = [await newContext(browser), await newContext(browser)];
+    const visitor = await friend.newPage();
+    await visitor.goto('https://fake-tunnel-1.trycloudflare.com/');
+    await expect(visitor.getByText('ask the host for the link of the room')).toBeVisible();
+
+    const pages = await seatFour(host, server.origin, [host, friend, friend]);
+    const room = new URL(pages[0]!.url()).pathname;
+    await expect(pages[0]!.getByLabel('Join link')).toHaveValue(`https://fake-tunnel-1.trycloudflare.com${room}`);
+    await expect(pages[2]!.getByLabel('Join link')).toHaveValue(`https://fake-tunnel-1.trycloudflare.com${room}`);
+    await startMatch(pages);
+    const shuffle = await pages[0]!.getByTestId('shuffle-id').textContent();
+
+    process.kill(fake.starts()[0]!.pid, 'SIGKILL');
+    await expect.poll(server.output, { timeout: 15_000 }).toContain(`https://fake-tunnel-2.trycloudflare.com${room}`);
+    expect((await visitor.goto(`https://fake-tunnel-1.trycloudflare.com${room}`))!.status()).toBe(403);
+    await visitor.goto(`https://fake-tunnel-2.trycloudflare.com${room}`);
+    await expect(visitor.getByText('The match is in progress.')).toBeVisible();
+    // The players at the host's computer have not noticed anything.
+    await expect(pages[0]!.getByTestId('shuffle-id')).toHaveText(shuffle!);
+    await expect(pages[1]!.getByTestId('table')).toHaveAttribute('data-you', '1');
+
+    const [, second] = fake.starts();
+    expect(runs(second!.pid)).toBe(true);
+    await server.stop('SIGINT');
+    expect(runs(second!.pid)).toBe(false);
+    expect(fake.starts()).toHaveLength(2);
+  } finally {
+    await server.stop();
+    server.remove();
+    fake.remove();
+  }
+});
+
+test('npm run host without cloudflared says how to install it, and starts nothing', async () => {
+  const node = fileURLToPath(new URL('.', `file://${process.execPath}`));
+  const env = { ...process.env, PATH: `${node}:/usr/bin:/bin`, AKAKIN_UPDATE: 'off', PORT: '0' };
+  const { code, text } = await new Promise<{ code: unknown; text: string }>((resolve) =>
+    execFile('npm', ['run', '--silent', 'host'], { env }, (error, out, err) => resolve({ code: error?.code, text: out + err })),
+  );
+  expect(code).toBe(1);
+  expect(text).toContain('To let friends join over the internet, install cloudflared');
+  expect(text).not.toContain('Akakin is running');
+});
