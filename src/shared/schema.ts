@@ -45,6 +45,10 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
     /** Set only by an explicit click: move the seat here from the window that controls it now. */
     takeover: z.boolean(),
   }),
+  /** The host makes a link for a seat without a window. It has no `seq`: the host may have lost their own seat. */
+  z.strictObject({ v, type: z.literal('renew_seat'), seat }),
+  /** Somebody has opened such a link. */
+  z.strictObject({ v, type: z.literal('open_link'), roomId, seat, secret: z.string().min(1).max(128) }),
   z.strictObject({ ...seated, type: z.literal('set_ready'), ready: z.boolean() }),
   z.strictObject({ ...seated, type: z.literal('leave_seat') }),
   z.strictObject({ ...seated, type: z.literal('free_seat'), target: seat }),

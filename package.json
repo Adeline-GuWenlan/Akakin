@@ -7,7 +7,9 @@
   "engines": { "node": ">=22.12" },
   "scripts": {
     "start": "node scripts/start.mjs",
+    "host": "node scripts/start.mjs host",
     "shuffles": "node scripts/shuffles.mjs",
+    "matches": "node scripts/matches.mjs",
     "invite": "node scripts/invite.mjs",
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",

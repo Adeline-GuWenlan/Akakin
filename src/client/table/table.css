@@ -90,6 +90,8 @@
 .plate p { display: flex; align-items: center; gap: 14px; }
 .points { font-size: 20px; font-variant-numeric: tabular-nums; }
 .chips { color: var(--muted); }
+/* Everybody has to know that somebody else may have this hand now. */
+.link-tag { color: #ffd87a; font-size: 13px; }
 .riichi-tag { font-weight: 700; color: #ffb4a8; }
 .riichi-tag.open { color: #ffd87a; }
 
@@ -146,6 +148,9 @@
 @keyframes banner { 0% { opacity: 0; } 10%, 75% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
 .messages { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 6; display: grid; gap: 6px; }
 .messages p { background: #3a2220; border: 1px solid var(--aka); border-radius: 8px; padding: 6px 16px; }
+
+.stage .seat-link { position: absolute; left: 640px; top: 56px; width: 500px; transform: translateX(-50%); z-index: 6; background: #10211f;
+  border: 1px solid var(--kin); border-radius: 12px; padding: 14px 18px; box-shadow: 0 8px 30px #000a; }
 
 /* Results */
 .overlay { position: absolute; inset: 20px 30px; z-index: 5; background: #10211f; box-shadow: 0 0 0 1400px #0a1514e0; border: 1px solid #4d766f; border-radius: 16px;

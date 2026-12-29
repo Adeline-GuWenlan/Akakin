@@ -3,7 +3,8 @@ import { RULES } from '../../engine/scoring/config';
 import { SEATS } from '../../shared/seats';
 import { ShareLink } from '../ShareLink';
 import { Change } from './Result';
-import { nameOf, type TableProps } from './Table';
+import { nameOf } from '../../shared/protocol';
+import type { TableProps } from './Table';
 import { change, points } from './labels';
 
 /** The final placements, and the way into a rematch. Seats work as in the lobby now. */
@@ -11,7 +12,7 @@ export function FinalScreen({ session, state, room, table, final }: TableProps &
   const me = room.seats[table.you]!;
   const host = room.seats.find((seat) => seat.host);
   const ready = room.seats.filter((seat) => seat.ready && seat.connected).length;
-  const free = room.seats.some((seat) => seat.name === null);
+  const missing = room.seats.some((seat) => !seat.connected);
   return (
     <section className="overlay final" role="dialog" aria-label="Final standings" data-testid="final">
       <header>
@@ -71,7 +72,7 @@ export function FinalScreen({ session, state, room, table, final }: TableProps &
             );
           })}
         </ul>
-        {free && <ShareLink />}
+        {missing && <ShareLink origin={state.publicOrigin} />}
         <div className="row">
           <button type="button" className={me.ready ? 'quiet' : ''} disabled={!state.online} onClick={() => session.act({ type: 'set_ready', ready: !me.ready })}>
             {me.ready ? 'No rematch' : 'Rematch'}

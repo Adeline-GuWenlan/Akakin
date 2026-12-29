@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { NAME_MAX, type RoomView, type SeatSummary } from '../shared/protocol';
 import { STARTING_WINDS, positionOf } from '../shared/seats';
 import { cleanName } from './name';
-import { ShareLink } from './ShareLink';
+import { NewLinkButton, SeatLinkPanel, ShareLink } from './ShareLink';
 import type { Session, SessionState } from './session';
 
 interface Props {
@@ -25,7 +25,11 @@ export function RoomScreen({ session, state, room }: Props) {
       ))}
       <div className="centre">
         {room.phase === 'table' ? (
-          <p role="status">The match is in progress. All four seats are taken.</p>
+          <>
+            <p role="status">The match is in progress. All four seats are taken.</p>
+            {!room.mayRenew && <p>If one of them is yours, ask the host for a new link for your seat.</p>}
+            <SeatLinkPanel session={session} state={state} room={room} />
+          </>
         ) : (
           <>
             {visitor && (
@@ -35,7 +39,8 @@ export function RoomScreen({ session, state, room }: Props) {
               </label>
             )}
             <LobbyStatus session={session} state={state} room={room} />
-            <ShareLink />
+            <ShareLink origin={state.publicOrigin} />
+            {room.recorded && <p className="recorded">The host's computer records every match: names, tiles, actions, times and results.</p>}
           </>
         )}
       </div>
@@ -59,9 +64,11 @@ function SeatCard({ seat, session, state, room, name }: Props & { seat: SeatSumm
           {you && <li>You</li>}
           {seat.host && <li>Host</li>}
           {!seat.connected && <li className="offline">Offline</li>}
+          {seat.newLinks > 0 && <li>New link by the host</li>}
           {lobby && <li className={seat.ready ? 'ready' : ''}>{seat.ready ? 'Ready' : 'Not ready'}</li>}
         </ul>
       )}
+      <NewLinkButton session={session} state={state} room={room} seat={seat.seat} />
       {lobby && you && (
         <div className="row">
           <button disabled={!state.online} onClick={() => session.act({ type: 'set_ready', ready: !seat.ready })}>

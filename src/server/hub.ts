@@ -13,7 +13,7 @@ import { SEATS, type Seat } from '../shared/seats';
 import { systemTime, type TimeSource } from './clock';
 import { Rejection, Room, type RoomOptions } from './room';
 
-export interface HubOptions extends Pick<RoomOptions, 'newMatch' | 'recordDeal'> {
+export interface HubOptions extends Pick<RoomOptions, 'newMatch' | 'recordDeal' | 'recordMatch'> {
   /** The time behind the game clock. Connection checks always use real time. */
   time?: TimeSource;
   /** How long the window that controls a seat has to answer a ping before another window may have the seat. */
@@ -23,7 +23,12 @@ export interface HubOptions extends Pick<RoomOptions, 'newMatch' | 'recordDeal'>
   maxRooms?: number;
 }
 
-interface Connection {
+/** Where a connection comes from. `visitor` names somebody from the internet, and is null for windows on this computer. */
+export interface Source {
+  visitor: string | null;
+}
+
+interface Connection extends Source {
   socket: WebSocket;
   entry: RoomEntry | null;
   seat: Seat | null;
@@ -37,8 +42,21 @@ interface RoomEntry {
   connections: Set<Connection>;
   /** At most one controlling connection per seat. This array is the single source of truth for control. */
   controllers: (Connection | null)[];
+  /** Whether the latest window of each seat was on this computer. */
+  local: boolean[];
   cancelTimer: (() => void) | null;
 }
+
+/**
+ * Limits for the internet. Windows on the host's computer have none, and nobody in a room can be pushed out by a stranger.
+ * Three friends behind one address, with two windows each, stay far below them.
+ */
+const VISITOR_CONNECTIONS = 16;
+/** Visitors who have not named an existing room. The tunnel itself carries 200 requests at a time. */
+const STRANGERS = 32;
+/** Wrong room ids of one address each minute, and other refused messages from outside a room. */
+const VISITOR_REFUSALS = 10;
+const REFUSALS_MS = 60_000;
 
 const ROOM_ID_ALPHABET = 'abcdefghijkmnpqrstuvwxyz23456789';
 
@@ -49,6 +67,10 @@ export class Hub {
   private readonly probeTimeoutMs: number;
   private readonly maxRooms: number;
   private readonly time: TimeSource;
+  private refusals = new Map<string, number>();
+  private readonly forgiving: NodeJS.Timeout;
+  /** Undefined unless this server was opened to the internet, and null while the tunnel is down. */
+  private publicOrigin: string | null | undefined;
 
   constructor(private readonly options: HubOptions = {}) {
     this.time = options.time ?? systemTime;
@@ -56,17 +78,40 @@ export class Hub {
     this.maxRooms = options.maxRooms ?? 200;
     this.heartbeat = setInterval(() => this.checkConnections(), options.heartbeatMs ?? 10_000);
     this.heartbeat.unref();
+    this.forgiving = setInterval(() => this.refusals.clear(), REFUSALS_MS);
+    this.forgiving.unref();
   }
 
   close(): void {
     clearInterval(this.heartbeat);
+    clearInterval(this.forgiving);
     for (const entry of this.rooms.values()) this.end(entry);
     for (const c of this.connections) c.socket.terminate();
   }
 
-  accept(socket: WebSocket): void {
-    const connection: Connection = { socket, entry: null, seat: null, alive: true, shown: null };
+  /** Whether this visitor may open one more connection. */
+  admits({ visitor }: Source): boolean {
+    if (visitor === null) return true;
+    return !this.tooManyRefusals(visitor) && [...this.connections].filter((c) => c.visitor === visitor).length < VISITOR_CONNECTIONS;
+  }
+
+  /** Tell the windows on this computer where friends can reach the game. */
+  announce(origin: string | null): void {
+    this.publicOrigin = origin;
+    for (const connection of this.connections) this.sendAddress(connection);
+  }
+
+  openRooms(): string[] {
+    return [...this.rooms.values()].filter((entry) => entry.connections.size > 0).map((entry) => entry.room.id);
+  }
+
+  accept(socket: WebSocket, { visitor }: Source): void {
+    const connection: Connection = { socket, visitor, entry: null, seat: null, alive: true, shown: null };
+    const strangers = [...this.connections].filter(isStranger);
+    // Whoever has the link names the room at once. So the oldest stranger is the one that is not going to.
+    if (visitor !== null && strangers.length >= STRANGERS) this.dismiss(strangers[0]!);
     this.connections.add(connection);
+    this.sendAddress(connection);
     socket.on('message', (data, isBinary) => this.receive(connection, isBinary ? null : data.toString()));
     socket.on('pong', () => (connection.alive = true));
     socket.on('error', () => socket.terminate());
@@ -74,11 +119,18 @@ export class Hub {
   }
 
   private receive(connection: Connection, text: string | null): void {
+    // From here on not even the right id is accepted. Otherwise guessing could go on.
+    const { visitor, seat } = connection;
+    if (visitor !== null && seat === null && this.tooManyRefusals(visitor)) return this.dismiss(connection);
     try {
       this.handle(connection, parse(text));
     } catch (error) {
-      if (error instanceof Rejection) this.reject(connection, error.code, error.message);
-      else this.fail(connection, error);
+      if (error instanceof Rejection) {
+        if (visitor !== null && (error.code === 'no_such_room' || isStranger(connection))) {
+          this.refusals.set(visitor, (this.refusals.get(visitor) ?? 0) + 1);
+        }
+        this.reject(connection, error.code, error.message);
+      } else this.fail(connection, error);
     }
   }
 
@@ -86,6 +138,7 @@ export class Hub {
     switch (message.type) {
       case 'create_room': {
         requireUnseated(connection);
+        if (connection.visitor !== null) throw new Rejection('not_local', 'Only the host can create a room. Ask for the link of the room.');
         const entry = this.createRoom();
         this.claim(connection, entry, message.seat, message.name);
         return;
@@ -108,6 +161,23 @@ export class Hub {
         this.resume(connection, entry, message.seat, message.credential, message.takeover).catch((error: unknown) =>
           this.fail(connection, error),
         );
+        return;
+      }
+      case 'renew_seat': {
+        const { entry } = connection;
+        if (!entry || !this.mayRenew(connection)) {
+          throw new Rejection('not_host', 'Only the host can make a new link for a seat, on the computer that runs the game.');
+        }
+        const secret = entry.room.renew(message.seat);
+        this.send(connection, { v: PROTOCOL_VERSION, type: 'seat_link', seat: message.seat, secret, local: entry.local[message.seat]! });
+        this.broadcast(entry);
+        return;
+      }
+      case 'open_link': {
+        requireUnseated(connection);
+        const entry = this.find(message.roomId);
+        this.enter(connection, entry);
+        this.openLink(connection, entry, message.seat, message.secret);
         return;
       }
       default: {
@@ -148,6 +218,31 @@ export class Hub {
   private claim(connection: Connection, entry: RoomEntry, seat: Seat, name: string): void {
     const credential = entry.room.claim(seat, name);
     this.enter(connection, entry);
+    this.control(connection, entry, seat, credential);
+  }
+
+  /**
+   * The new owner of a link sees the hand, so only the host may make one: a window on this computer, and the one in the
+   * host's seat if that is here. A friend who comes through SSH looks local too, and must not get at an absent player's hand.
+   */
+  private mayRenew(connection: Connection): boolean {
+    const { entry, visitor } = connection;
+    if (!entry || visitor !== null || entry.room.phase !== 'table') return false;
+    const host = entry.room.host === null ? null : entry.controllers[entry.room.host];
+    return !host || host === connection || host.visitor !== null;
+  }
+
+  /** Give a lost seat to whoever has the host's link for it. The seat is offline, or its link would be dead. */
+  private openLink(connection: Connection, entry: RoomEntry, seat: Seat, secret: string): void {
+    let credential: string;
+    try {
+      credential = entry.room.redeem(seat, secret);
+    } catch (error) {
+      if (!(error instanceof Rejection)) throw error;
+      this.reject(connection, error.code, error.message);
+      this.sendRoom(connection);
+      return;
+    }
     this.control(connection, entry, seat, credential);
   }
 
@@ -195,6 +290,7 @@ export class Hub {
   private control(connection: Connection, entry: RoomEntry, seat: Seat, credential: string): void {
     connection.seat = seat;
     entry.controllers[seat] = connection;
+    entry.local[seat] = connection.visitor === null;
     entry.room.setConnected(seat, true);
     this.send(connection, {
       v: PROTOCOL_VERSION,
@@ -219,6 +315,15 @@ export class Hub {
     if (!controller) return;
     controller.seat = null;
     this.send(controller, { v: PROTOCOL_VERSION, type: 'unseated', reason });
+  }
+
+  private tooManyRefusals(visitor: string): boolean {
+    return (this.refusals.get(visitor) ?? 0) >= VISITOR_REFUSALS;
+  }
+
+  private dismiss(connection: Connection): void {
+    this.drop(connection);
+    connection.socket.terminate();
   }
 
   /** Forget a connection. Safe to call twice: the socket's own close event may follow. */
@@ -256,11 +361,17 @@ export class Hub {
       this.rooms.delete(abandoned.room.id);
     }
     const id = Array.from({ length: 12 }, () => ROOM_ID_ALPHABET[randomInt(ROOM_ID_ALPHABET.length)]).join('');
-    const { newMatch, recordDeal } = this.options;
+    const { newMatch, recordDeal, recordMatch } = this.options;
     const entry: RoomEntry = {
-      room: new Room(id, { now: () => this.time.now(), ...(newMatch ? { newMatch } : {}), ...(recordDeal ? { recordDeal } : {}) }),
+      room: new Room(id, {
+        now: () => this.time.now(),
+        ...(newMatch ? { newMatch } : {}),
+        ...(recordDeal ? { recordDeal } : {}),
+        ...(recordMatch ? { recordMatch } : {}),
+      }),
       connections: new Set(),
       controllers: SEATS.map(() => null),
+      local: SEATS.map(() => false),
       cancelTimer: null,
     };
     this.rooms.set(id, entry);
@@ -312,11 +423,16 @@ export class Hub {
 
   private sendRoom(connection: Connection, onlyNews = false): void {
     if (!connection.entry) return;
-    const room = connection.entry.room.view(connection.seat);
+    const room = connection.entry.room.view(connection.seat, this.mayRenew(connection));
     const shown = JSON.stringify(room);
     if (onlyNews && connection.shown === shown) return;
     connection.shown = shown;
     this.send(connection, { v: PROTOCOL_VERSION, type: 'room', now: this.time.now(), room });
+  }
+
+  private sendAddress(connection: Connection): void {
+    if (connection.visitor !== null || this.publicOrigin === undefined) return;
+    this.send(connection, { v: PROTOCOL_VERSION, type: 'public_address', origin: this.publicOrigin });
   }
 
   private reject(connection: Connection, code: RejectCode, message: string): void {
@@ -339,6 +455,11 @@ export class Hub {
   private send(connection: Connection, message: ServerMessage): void {
     if (connection.socket.readyState === connection.socket.OPEN) connection.socket.send(JSON.stringify(message));
   }
+}
+
+/** Came from the internet and has not shown that it knows a room. */
+function isStranger(connection: Connection): boolean {
+  return connection.visitor !== null && connection.entry === null;
 }
 
 function requireUnseated(connection: Connection): void {

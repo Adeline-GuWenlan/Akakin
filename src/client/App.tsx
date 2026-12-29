@@ -4,6 +4,9 @@ import { RoomScreen } from './RoomScreen';
 import type { Session } from './session';
 import { Table } from './table/Table';
 
+/** Only windows on the host's own computer can create rooms. */
+const ON_HOST = location.protocol === 'http:';
+
 export function App({ session }: { session: Session }) {
   const state = useSyncExternalStore(session.subscribe, session.snapshot);
   // The table needs the whole window.
@@ -39,10 +42,12 @@ function Screen({ session }: { session: Session }) {
     return (
       <section className="panel">
         <h2>This room does not exist</h2>
-        <p>Rooms end when the server stops. Ask the host for a new link, or create a room.</p>
-        <a className="button" href="/">
-          Go to the start page
-        </a>
+        <p>Rooms end when the server stops. Ask the host for a new link{ON_HOST ? ', or create a room' : ''}.</p>
+        {ON_HOST && (
+          <a className="button" href="/">
+            Go to the start page
+          </a>
+        )}
       </section>
     );
   }

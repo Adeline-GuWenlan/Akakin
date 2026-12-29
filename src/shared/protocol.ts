@@ -7,7 +7,7 @@
 import type { z } from 'zod';
 import type { SeatView } from '../engine/view';
 import type { clientMessageSchema } from './schema';
-import type { Seat } from './seats';
+import { STARTING_WINDS, type Seat } from './seats';
 
 export const PROTOCOL_VERSION = 1;
 export const WS_PATH = '/ws';
@@ -23,10 +23,14 @@ export type RejectCode =
   | 'bad_version'
   | 'no_such_room'
   | 'room_limit'
+  /** Only the host's own computer may create rooms. */
+  | 'not_local'
   | 'already_seated'
   | 'seat_taken'
   | 'bad_credential'
   | 'seat_in_use'
+  /** The link for a seat was used before, is too old, or its player came back first. */
+  | 'bad_link'
   | 'not_seated'
   | 'wrong_seat'
   | 'duplicate_or_stale_seq'
@@ -48,6 +52,9 @@ export const RESERVE_MS = 20_000;
 export const RIICHI_DISCARD_MS = 1_000;
 /** A result screen closes by itself after this long, so an absent player cannot stop the match. */
 export const RESULT_MS = 30_000;
+
+/** How long the host's new link for a lost seat can be used. */
+export const SEAT_LINK_MS = 10 * 60_000;
 
 /** The clock of one open decision. Times are the server's, in milliseconds since the epoch. */
 export interface ClockView {
@@ -76,6 +83,8 @@ export interface SeatSummary {
   ready: boolean;
   connected: boolean;
   host: boolean;
+  /** How many new links the host has made for this seat in this match. Whoever opened one has seen the hand. */
+  newLinks: number;
 }
 
 export interface RoomView {
@@ -87,17 +96,34 @@ export interface RoomView {
   players: string[] | null;
   /** The recipient's own seat, or null for a visitor. */
   you: Seat | null;
+  /** This window may make a new link for a seat that has lost its window. */
+  mayRenew: boolean;
+  /** The host's computer keeps a record of every match in this room. */
+  recorded: boolean;
   /** This recipient's view of the table. Null in the lobby, for visitors, and for players who joined after the match. */
   table: TableView | null;
 }
+
+/** What the screens call the player of a seat during a match and after it. */
+export const nameOf = (room: RoomView, seat: Seat): string => room.players?.[seat] ?? room.seats[seat]!.name ?? STARTING_WINDS[seat];
 
 export type ServerMessage =
   /** Sent when this recipient's view changed. `now` is the server's time, for showing the clock. */
   | { v: 1; type: 'room'; now: number; room: RoomView }
   /** Sent only to the window that just claimed or resumed the seat. `nextSeq` is the next sequence number to use. */
   | { v: 1; type: 'seated'; roomId: string; seat: Seat; credential: string; nextSeq: number }
+  /**
+   * Sent only to the window that asked for it: the secret of a link that gives the seat away once. `local`: the window that
+   * was lost was on the host's computer, so the link is for that computer too.
+   */
+  | { v: 1; type: 'seat_link'; seat: Seat; secret: string; local: boolean }
   /** The seat was given up; the credential is dead and the window is a visitor again. */
   | { v: 1; type: 'unseated'; reason: 'left' | 'freed' }
   | { v: 1; type: 'superseded' }
+  /**
+   * Only for windows on the host's computer, and only while the game is open to the internet: where friends reach it, for
+   * the join link. Null while there is no tunnel. Friends have the right address in their own browser already.
+   */
+  | { v: 1; type: 'public_address'; origin: string | null }
   /** `nextSeq` is present for rejected seated messages, so the window can realign its counter. */
   | { v: 1; type: 'rejected'; code: RejectCode; message: string; nextSeq?: number };

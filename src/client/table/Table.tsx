@@ -3,9 +3,10 @@ import type { Meld } from '../../engine/scoring/types';
 import { isSpecial, sortTiles, type Kind, type TileId } from '../../engine/tiles';
 import type { PlayerView } from '../../engine/view';
 import { kindLabel, roundLabel } from '../../shared/names';
-import type { RoomView, TableView } from '../../shared/protocol';
-import { SEATS, STARTING_WINDS, positionOf, type Seat } from '../../shared/seats';
+import { nameOf, type RoomView, type TableView } from '../../shared/protocol';
+import { SEATS, positionOf, type Seat } from '../../shared/seats';
 import type { Session, SessionState } from '../session';
+import { NewLinkButton, SeatLinkPanel } from '../ShareLink';
 import { FinalScreen } from './Final';
 import { Hand } from './Hand';
 import { ResultScreen } from './Result';
@@ -22,8 +23,6 @@ export interface TableProps {
   room: RoomView;
   table: TableView;
 }
-
-export const nameOf = (room: RoomView, seat: Seat): string => room.players?.[seat] ?? STARTING_WINDS[seat];
 
 /** The whole table is laid out for 1280×720 and scaled as one piece, so nothing can overlap in a larger window. */
 export function Table(props: TableProps) {
@@ -50,12 +49,13 @@ export function Table(props: TableProps) {
             <SeatArea key={seat} room={room} table={table} seat={seat} latest={latest?.type === 'discard' ? latest.tile : null} />
           ))}
           {SEATS.map((seat) => (
-            <Plate key={seat} room={room} table={table} seat={seat} />
+            <Plate key={seat} {...props} seat={seat} />
           ))}
           {!table.result && <Hand key={table.shuffleId} session={session} state={state} room={room} table={table} />}
           <Banners table={table} />
           {table.result && !table.final && <ResultScreen {...props} result={table.result} />}
           {table.final && <FinalScreen {...props} final={table.final} />}
+          <SeatLinkPanel session={session} state={state} room={room} />
           <Messages session={session} state={state} />
         </PointedKind>
       </section>
@@ -250,9 +250,9 @@ function MeldTiles({ meld, seat }: { meld: Meld; seat: Seat }) {
 }
 
 /** Name, points and chips. Always upright, whatever side of the table the player sits on. */
-function Plate({ room, table, seat }: { room: RoomView; table: TableView; seat: Seat }) {
+function Plate({ session, state, room, table, seat }: TableProps & { seat: Seat }) {
   const player = table.players[seat]!;
-  const { connected } = room.seats[seat]!;
+  const { connected, newLinks } = room.seats[seat]!;
   return (
     <article
       className={`plate ${positionOf(table.you, seat)}${table.active === seat ? ' active' : ''}`}
@@ -269,6 +269,8 @@ function Plate({ room, table, seat }: { room: RoomView; table: TableView; seat: 
           <i className="chip" aria-hidden /> {count(player.chips, 'chip')}
         </span>
       </p>
+      {newLinks > 0 && <p className="link-tag">New link by the host</p>}
+      <NewLinkButton session={session} state={state} room={room} seat={seat} />
       {player.riichi && (
         <p className={`riichi-tag ${player.riichi}`}>{player.riichi === 'open' ? 'Open Riichi' : 'Riichi'}</p>
       )}
@@ -303,7 +305,7 @@ function Messages({ session, state }: { session: Session; state: SessionState })
   }, [notice, session]);
   return (
     <div className="messages">
-      {!online && <p role="status">Reconnecting… The clock goes on.</p>}
+      {!online && <p role="status">Reconnecting… The clock goes on. If it takes long, ask the host for a new link.</p>}
       {notice && <p role="alert">{notice}</p>}
     </div>
   );

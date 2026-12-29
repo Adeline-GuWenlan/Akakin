@@ -1,4 +1,5 @@
-// The single startup command: offer a newer version, build when the sources changed, then serve.
+// The single startup command: offer a newer version, build when the sources changed, then serve. With the word `host`
+// (`npm run host`), src/server/main.ts also opens a public link.
 import { update } from './update.mjs';
 
 try {

@@ -128,6 +128,8 @@ export type PublicEvent =
 
 export interface MatchState {
   seed: string;
+  /** Special tiles that this match replaces by ordinary ones. Empty in every game that people play. */
+  plain: readonly TileId[];
   /** Counts the deals of this match, from 0. */
   deal: number;
   /** Index into `RULES.roundWinds`. */

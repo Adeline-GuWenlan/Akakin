@@ -1,24 +1,133 @@
 # Akakin Mahjong
 
-A four-player Akakin Mahjong client. One local server, four ordinary browser windows, on one laptop or
-[on four computers](docs/PLAY_TOGETHER.md).
+A four-player Akakin Mahjong client. One player's computer runs the game. Everybody plays in an ordinary browser window, on
+that computer or anywhere else.
 
 It plays complete matches: every call, Riichi and Open Riichi, the 20+5 clock, full scoring with chips, final placements
 and a rematch.
 
 ![The table during a hand](docs/table.png)
 
-## Set up and start
+## Which of these are you?
 
-You need Node.js 22.12 or newer.
+1. [One computer, four windows](#1-one-computer-four-windows)
+2. [Several computers, anywhere](#2-several-computers-anywhere): friends join with one link
+3. [Two people with two hands each](#3-two-people-with-two-hands-each)
+4. [Playing again another day](#4-playing-again-another-day)
 
-```sh
-npm install
-npm start
-```
+The **Host** is the player whose computer runs the game. A **Friend** is anybody else, and only needs a browser.
 
-Open the address it prints, normally <http://localhost:5170>. `npm start` builds first whenever the sources have changed.
-To use another port, run `PORT=8080 npm start`. The server accepts connections from this computer only.
+Once, before the first game, on the Host's computer:
+
+1. **Host:** install [Node.js](https://nodejs.org/en/download) 22.12 or newer. `node --version` shows which one you have.
+2. **Host:** open a terminal in the folder of this game, the one with `package.json`, and run:
+
+   ```sh
+   npm install
+   ```
+
+   You should see a line that starts with `added`.
+
+### 1. One computer, four windows
+
+Everything happens on the Host's computer.
+
+1. **Host:** in the folder of the game, run:
+
+   ```sh
+   npm start
+   ```
+
+   You should see `Akakin is running at http://localhost:5170`. Leave this terminal open.
+2. **Host:** open <http://localhost:5170>, enter a name, choose a seat and press **Create room**. You should see a table with
+   four seats, and a **Join link** in the middle.
+3. **Host:** press **Copy link**, and open that link in three more windows.
+4. **In each of the three windows:** enter a name and press **Sit** on a free seat. "East (东)" is the first dealer, then come
+   "South (南)", "West (西)" and "North (北)". The seat should now say "You".
+5. **In all four windows:** press **Ready**.
+6. **Host, in the first window:** press **Start match**. All four windows should show the table with tiles.
+
+### 2. Several computers, anywhere
+
+The computers do not have to be on the same Wi-Fi. Friends install nothing, and need no account and no key.
+
+**Once, on the Host's computer:** install `cloudflared`, a free program by Cloudflare. It needs no account.
+
+- macOS with [Homebrew](https://brew.sh): `brew install cloudflared`
+- Windows: `winget install --id Cloudflare.cloudflared`
+- Linux: skip this. Step 1 below prints the command for your system.
+
+Then open a new terminal.
+
+**Every game:**
+
+1. **Host, on the Host's computer:** in the folder of the game, run:
+
+   ```sh
+   npm run host
+   ```
+
+   You should see a box with `Public link:`. Leave this terminal open, and keep the computer awake.
+2. **Host:** open <http://localhost:5170> on the same computer, enter a name, choose a seat and press **Create room**.
+3. **Host:** press **Copy link** in the room, and send the link to your friends. It starts with `https://` and has `/r/` in it.
+4. **Each Friend, on their own computer:** open the link in a browser, enter a name and press **Sit** on a free seat. The seat
+   should say "You", and the Host should see your name.
+5. **Everybody:** press **Ready**.
+6. **Host:** press **Start match**. Everybody should see their own tiles.
+7. **Host, after the game:** press Ctrl+C in the terminal. The game ends and the link is dead.
+
+Send the link only to people you want at the table: whoever has it can take a free seat.
+[Questions, problems and other ways to connect](docs/PLAY_TOGETHER.md)
+
+### 3. Two people with two hands each
+
+This works on the same Wi-Fi and on different ones.
+
+1. **Host and Friend:** do steps 1 to 3 of [Several computers, anywhere](#2-several-computers-anywhere).
+2. **Host, on the Host's computer:** open <http://localhost:5170> in the first window as above. Copy the address of the room
+   from its address bar, open it in a second window, and take a second seat there.
+3. **Friend, on the Friend's computer:** open the link from the Host in **two** windows, and take a **different** seat in each.
+4. **Host and Friend:** put your two windows side by side, so that you see both all the time.
+5. **Host and Friend:** press **Ready** in both of your windows. The room should say "4 of 4 players ready".
+6. **Host:** press **Start match** in the first window.
+
+Good to know: each seat has its own clock, so both of your hands can be waiting for you at the same time. The title of a window
+starts with ● when that seat has something to decide. Each of you sees both of your own hands, so agree before you start that
+this is fine.
+
+### 4. Playing again another day
+
+| | Again each time | Not again |
+| --- | --- | --- |
+| **Host** | `npm start` or `npm run host`, create a room, send the new link | Node.js, `npm install`, `cloudflared` |
+| **Friend** | Open the new link, choose a name and a seat | Nothing was installed |
+
+Yesterday's link does not work today: rooms end when the server stops, and `npm run host` gets a new address each time.
+
+For another match with the same players on the same day, do not stop anything: press **Rematch** after the final standings.
+
+## If a window is lost
+
+- **Reloaded page or lost connection:** the window returns to its seat by itself. The clock goes on meanwhile.
+- **Closed window during a match, or a new public link:** the Host sees "Offline" at that seat.
+  1. **Host, on the Host's computer:** press **New link for this seat** next to the name. The link is copied. If it is not,
+     press **Copy link**.
+  2. **Host:** send it to that player only. Everybody at the table sees that you made it.
+  3. **The player:** open it. You go on with the same hand, and the clock was not stopped.
+
+  The link works once, for 10 minutes. It cannot take a seat from a player who is connected.
+- **The Host's own window is closed:** open the closed tab again (Ctrl+Shift+T, on macOS Cmd+Shift+T). If that does not bring the
+  seat back, open the address of the room from the history of the browser, press **New link for this seat** at your seat, and
+  open that link.
+- **Closed window before the match:** another player presses **Free this seat**, and the player joins again with the room link.
+- **Copied tab:** only one window controls a seat. The copy says so, and lets you move the seat there.
+
+Rooms are kept in the server's memory. They end when the server stops.
+
+## Start options
+
+`npm start` and `npm run host` build the game first whenever its sources have changed. For another port, run
+`PORT=8080 npm start` (in PowerShell: `$env:PORT=8080; npm start`). `npm start` accepts connections from this computer only.
 
 ### Updates
 
@@ -43,23 +152,6 @@ git config akakin.update off     # never look
 `AKAKIN_UPDATE=off npm start` does it for one start. Without a connection, the game starts after a few seconds with the version
 you have. If the new version touches a file that you changed yourself, nothing is updated, and it says so. This works in a
 copy made with `git clone`, not in a downloaded ZIP. A copy from before this feature needs one last `git pull && npm install`.
-
-## Join a room
-
-1. In the first window, enter a name, choose a starting seat and select **Create room**. You are the host.
-2. Copy the join link and open it in three more windows. They can all be in the same browser profile.
-3. In each window, enter a name and choose a free seat. 东 deals first.
-4. Select **Ready** in all four windows. The host then selects **Start match**.
-
-Good to know:
-
-- **Refresh or lost connection:** the window returns to its seat by itself.
-- **Duplicated tab:** only one window controls a seat. The copy says so, and lets you move the seat there or join as a
-  new player.
-- **Someone closed their window before the start:** another seated player can select **Free this seat**.
-- **Closed window during a match:** its seat credential is gone with it, unless the browser can reopen the closed tab. The
-  clock plays for that seat until the match ends. Then the seat can be freed for somebody else.
-- Rooms live in the server's memory. They end when the server stops.
 
 ## Play
 
@@ -87,7 +179,7 @@ Good to know:
   discard, and all of them are paid.
 - **Maneman:** if your first six discards are the same kinds, in the same order, as those of another player, that player pays you
   a mangan and the hand ends. This happens by itself. Only a Ron on your sixth discard goes first.
-- **Kans:** a closed kan (暗杠) has twice the fu of an open one (明杠), and only a closed one keeps the hand closed. The result
+- **Kans:** a closed kan has twice the fu of an open one, and only a closed one keeps the hand closed. The result
   names each kan with its fu.
 - **Same tiles:** point at any open tile, and every tile of that kind on the table lights up, whatever its color. This works
   for your own hand, discards, melds, indicators and the tiles of an Open Riichi, also when it is not your turn.
@@ -124,24 +216,42 @@ The statistics count repeated orders, compare each deal with the one before it, 
 each hand, in the live wall and in the dead wall. They name what chance would give, and judge only with enough deals (53 for
 the special tiles). To keep the log somewhere else, set `SHUFFLE_LOG` to a file name. Delete the file to start again.
 
+## Recorded matches
+
+**The Host's computer records every match: names, tiles, actions, thinking times and results.** The room says so before the
+start. The files stay in `logs/matches/` on that computer, and a hand is written only when it is over.
+`MATCH_LOG=off npm start` (or `npm run host`) records nothing.
+
+```sh
+npm run matches                            # the recorded matches
+npm run matches -- --check                 # play all of them again and compare every result
+npm run matches -- --export training-data  # what each player saw and did, without names, for training an AI
+```
+
+A match takes about 50 kB, and its export about 1.7 MB. [docs/MATCH_LOG.md](docs/MATCH_LOG.md) describes both formats.
+
 ## Development
 
 | Command | What it does |
 | --- | --- |
 | `npm start` | Offer a newer version, build if needed, then serve the UI and the WebSocket |
+| `npm run host` | The same, and open a public link for friends |
 | `npm run verify` | Type check, unit and integration tests, and the production build, all at once |
 | `npm run e2e` | Build, then run the browser tests in a few minutes (run `npx playwright install chromium` once first) |
 | `npm run e2e -- hanchan` | Only the release check: four windows click through a full hanchan and start a rematch |
 | `npm test` | Unit and integration tests only |
 | `npm run shuffles` | Trace a shuffle or check many of them (see above) |
+| `npm run matches` | List, check or export the recorded matches (see above) |
 
 ```
 src/shared/   seats, names of tiles, message types (protocol.ts), runtime validation (schema.ts, server only)
 src/engine/   pure game rules: no sockets or timers, and all randomness comes from a seed
               match.ts (state + action -> state), legal.ts, shape.ts, view.ts, scoring/, connector.ts
 src/server/   room.ts: room rules without sockets; table.ts and clock.ts: a match and its 20+5 clock
-              hub.ts: connections, seat control and timers; http.ts; main.ts
+              hub.ts: connections, seat control, limits and timers; http.ts: who may connect; main.ts
+              tunnel.ts runs cloudflared for `npm run host`
               shuffle-log.ts writes the log of all deals; shuffles.ts and shuffle-report.ts read it
+              match-log.ts writes the record of each match; matches.ts and match-report.ts read it
 src/client/   session.ts: this window's connection; the rest is React. table/: the table, results and final standings
               tiles/: tile images, made by scripts/make-tiles.mjs (docs/ASSETS.md)
 tests/        engine, unit, integration (real sockets), e2e (four pages of one browser context)
@@ -159,6 +269,12 @@ How seats and messages work:
 - Each outgoing room view is built for one recipient by `Room.view`, and is sent only when it changed for that recipient.
 - During a match, a view lists the legal actions of its own seat. A window answers with `play`, the number of the decision
   and one of these actions. An answer to a closed decision is refused, so a late or repeated click changes nothing.
+- During a match, a seat without a window can get a new one through a link of the host. Its secret stands behind the `#` of the
+  address, works once for ten minutes, and is exchanged for a new credential. Only a window on the host's computer may ask for
+  it, and the count `newLinks` in the room view tells everybody.
+- With `npm run host`, the server also accepts the host name of the current tunnel, with an https Origin. A request is local only
+  if its Host is localhost and it has none of the headers that Cloudflare or Tailscale add. The remote address proves nothing, because the
+  tunnel connects from this computer. Visitors have limits on connections and on wrong room ids (`src/server/hub.ts`).
 - The server's clock plays for a seat when its time is up, whether or not any window is awake.
 
 A future AI would use the contract in [docs/AI_CONNECTOR.md](docs/AI_CONNECTOR.md). It is not connected.
@@ -166,6 +282,9 @@ A future AI would use the contract in [docs/AI_CONNECTOR.md](docs/AI_CONNECTOR.m
 Tests that need a certain deal start the server in their own process and pass it a seed or a wall (`newMatch` in
 `src/server/room.ts`). `npm start` passes nothing, so its deals are always random. No message, address or environment
 variable can change that.
+
+No test opens a real tunnel. A fake `cloudflared` and a local https proxy stand in for it (`tests/support/edge.ts`, which needs
+`openssl` for the browser tests).
 
 The release check (`tests/e2e/hanchan.spec.ts`) plays one seeded hanchan, compares all four windows with a copy of the engine
 after every click, and checks every settlement screen. On the way it refreshes windows and sends wrong messages. At the end

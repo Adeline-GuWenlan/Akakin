@@ -1,6 +1,7 @@
 // Lets friends reach this computer's Akakin server through SSH, and nothing else on it. See docs/PLAY_TOGETHER.md.
 //
-//   npm run invite               add the public keys that you paste, then print what to send to your friends
+//   npm run invite               add the public keys that you paste, then print what to send to your friends. Without a
+//                                key it prints that again, with the address that this computer has now
 //   npm run invite -- --remove   remove every key that was added here
 import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
@@ -85,13 +86,10 @@ export function addressesOf(interfaces) {
 export const message = (user, address, port) => `\
 1. Open a new terminal (Windows: PowerShell), paste this line, and leave the window open while we play.
    The first time, answer "yes". After that it prints nothing: that means it works.
-   打开一个新的终端（Windows 用 PowerShell），粘贴下面这一行，玩的时候不要关掉这个窗口。
-   第一次会问你，回答 yes。之后什么都不显示，就是连上了。
 
 cd ~; ssh -N -i akakin -o IdentitiesOnly=yes -L ${port}:127.0.0.1:${port} ${user}@${address}
 
-2. Then open the join link that I send you. It starts with http://localhost:${port}
-   然后打开我发给你的房间链接，开头是 http://localhost:${port}`;
+2. Then open the join link that I send you. It starts with http://localhost:${port}`;
 
 // --- The command ---
 
@@ -145,9 +143,13 @@ async function invite(port) {
     if (terminal) lines.prompt();
   }
   lines.close();
-  if (good === 0) return console.log('No key was added.');
+  if (good === 0) {
+    console.log('No key was added.');
+    // Friends whose keys are here may still need the message again, because the address has changed.
+    if (!readFile().split('\n').some(isGuest)) return;
+  }
 
-  if (!(await sshIsOn())) console.log('\nSSH does not answer on this computer yet. Switch it on first: docs/PLAY_TOGETHER.md, step 1.');
+  if (!(await sshIsOn())) console.log('\nSSH does not answer on this computer yet. Switch it on first: docs/PLAY_TOGETHER.md, "SSH with keys".');
   const { wifi, tailscale, other } = addressesOf(networkInterfaces());
   const user = userInfo().username;
   const send = (who, address) => console.log(`\n=== Send this to ${who} ===\n\n${message(user, address, port)}`);
