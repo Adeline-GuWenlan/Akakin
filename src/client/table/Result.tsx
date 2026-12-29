@@ -113,9 +113,9 @@ function WinDetails({ room, win, crowded }: Props & { win: Win; crowded: boolean
   );
 }
 
-/** Whether each kan is closed or open, and the fu that it adds. A yakuman counts no fu. */
+/** Whether each kan is closed or open, and the fu that it adds, in the order of the melds above. A yakuman counts no fu. */
 function Kans({ win: { melds, result } }: { win: Win }) {
-  const kans = melds.filter((meld) => meld.tiles.length === 4);
+  const kans = melds.filter((meld) => meld.tiles.length === 4).toReversed();
   if (kans.length === 0) return null;
   return (
     <p className="kans" data-testid="kans">
