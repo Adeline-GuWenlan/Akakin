@@ -177,12 +177,13 @@ const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 const amounts = (deltas: number[]) => ({ by: deltas.flatMap((delta, seat) => (delta === 0 ? [] : [`${seat}: ${signed(delta)}`])) });
 const nonEmpty = ({ by }: { by: string[] }) => by.length > 0;
 
-function settlementOf(result: HandResult) {
+export function settlementOf(result: HandResult) {
   return {
     wins: result.wins.map(({ seat, concealed, melds, winningTile, uraIndicators, result: win }) => ({
       seat,
       concealed,
-      melds: melds.length,
+      // The first meld lies at the far right.
+      melds: melds.toReversed().map(({ type, tiles }) => `${type} ${sorted(tiles)[0]!.slice(0, 2)}`),
       winningTile,
       value:
         win.yakuman > 0
@@ -211,7 +212,7 @@ function settlementOf(result: HandResult) {
   };
 }
 
-function settlementOn(page: Page): Promise<unknown> {
+export function settlementOn(page: Page): Promise<unknown> {
   return page.evaluate(() => {
     const all = (selector: string, root: ParentNode = document) => [...root.querySelectorAll<HTMLElement>(selector)];
     const plain = (cell: Element | null) => (cell?.textContent ?? '').replaceAll('−', '-').replaceAll(',', '');
@@ -223,7 +224,7 @@ function settlementOn(page: Page): Promise<unknown> {
       wins: all('[data-testid^="win-"]:not([data-testid="win-chips"])').map((win) => ({
         seat: Number(win.dataset.testid!.slice(4)),
         concealed: tiles('[aria-label="Concealed tiles"]', win),
-        melds: all('[data-meld]', win).length,
+        melds: all('[data-meld]', win).map((meld) => `${meld.dataset.meld} ${all('[data-tile]', meld).map((t) => t.dataset.tile!).sort()[0]!.slice(0, 2)}`),
         winningTile: tiles('[aria-label="Winning tile"]', win)[0],
         value: win.querySelector('[data-testid="value"]')!.textContent,
         yaku: lines('yaku', win),

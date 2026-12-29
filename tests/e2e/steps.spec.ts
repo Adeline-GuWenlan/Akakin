@@ -4,10 +4,8 @@ import type { HandResult } from '../../src/engine/types';
 import type { RoomView, ServerMessage } from '../../src/shared/protocol';
 import { JUNK, type Deal } from '../support/deal';
 import { expect, showAll, test, type RiggedTable } from './rigged';
-import { FITS, fits } from './settlement';
+import { FITS, RON, fits, watch } from './settlement';
 
-/** South wins on 4s with Pinfu and All Simples: 2,000 from East. */
-const RON: Deal = { hands: ['4s147m369p28s1235z', '234678m234p56s88s', JUNK[2], '19m169p19s123467z'], draws: '9p', dora: '4z' };
 const NINE: Deal = { hands: ['19m19p19s1234z258m', JUNK[1], JUNK[2], JUNK[3]], draws: '8p' };
 const THREE: Deal = {
   hands: ['1z1z1z2z2z2z3z3z3z9p9p9p1p', '3mr5mr3pr4p5pr3sr4s5sr678s88p', '56m234p567p234s22p', '23m678m678p789s22s'],
@@ -32,47 +30,6 @@ async function threeWinners(table: RiggedTable): Promise<void> {
   table.time.advance(1_000);
   for (const seat of [1, 2, 3]) await table.press(seat, 'Ron');
 }
-
-type Part = 'hand' | 'value' | 'changes' | 'button' | `hand ${number}` | `value ${number}`;
-
-/**
- * Watches the page until the button is there: when each part came, in milliseconds after the result, and what moved in
- * the meantime. Start it before the hand ends.
- */
-const watch = (page: Page) =>
-  page.evaluate(
-    () =>
-      new Promise<{ order: string[]; at: Record<string, number>; moved: string[]; timer: boolean }>((resolve) => {
-        const at: Record<string, number> = {};
-        const order: string[] = [];
-        let places: Map<Element, string> | null = null;
-        let start = 0;
-        let timer = true;
-        const seen = (element: Element | null) => element !== null && element.closest('.later') === null;
-        const look = () => {
-          const result = document.querySelector('[data-testid="result"]');
-          if (!result) return void setTimeout(look, 5);
-          const where = () => new Map([...result.querySelectorAll('*')].map((element) => [element, JSON.stringify(element.getBoundingClientRect())]));
-          places ??= ((start = performance.now()), where());
-          const parts: [string, boolean][] = [...result.querySelectorAll('.win')].flatMap((win, i): [string, boolean][] => [
-            [i ? `hand ${i + 1}` : 'hand', seen(win)],
-            [i ? `value ${i + 1}` : 'value', seen(win.querySelector('.value'))],
-          ]);
-          parts.push(['changes', seen(result.querySelector('aside'))], ['button', result.querySelector('.next:not(.unseen) button') !== null]);
-          for (const [name, there] of parts) {
-            if (!there || name in at) continue;
-            at[name] = performance.now() - start;
-            order.push(name);
-          }
-          timer &&= /^Continues in \d+ s$/.test(result.querySelector('[role="timer"]')?.textContent ?? '');
-          if (!('button' in at)) return void setTimeout(look, 10);
-          const after = where();
-          const moved = [...places].filter(([element, place]) => after.get(element) !== place).map(([element]) => element.outerHTML.slice(0, 80));
-          resolve({ order, at, moved, timer });
-        };
-        look();
-      }),
-  ) as Promise<{ order: Part[]; at: Record<Part, number>; moved: string[]; timer: boolean }>;
 
 const value = (page: Page) => page.getByTestId('value');
 const aside = (page: Page) => page.getByTestId('result').locator('aside');

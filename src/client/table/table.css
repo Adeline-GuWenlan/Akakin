@@ -151,6 +151,10 @@
 
 .stage .seat-link { position: absolute; left: 640px; top: 56px; width: 500px; transform: translateX(-50%); z-index: 6; background: #10211f;
   border: 1px solid var(--kin); border-radius: 12px; padding: 14px 18px; box-shadow: 0 8px 30px #000a; }
+/* Below the winning hand while a result shows, so that both can be read. */
+.stage .result ~ .seat-link { left: 54px; top: auto; bottom: 44px; width: 706px; transform: none; grid-template-columns: 1fr auto; align-items: end; text-align: left; }
+.result ~ .seat-link p { grid-column: 1 / -1; }
+.result ~ .seat-link .share { grid-template-columns: 1fr auto; align-items: end; }
 
 /* Results */
 .overlay { position: absolute; inset: 20px 30px; z-index: 5; background: #10211f; box-shadow: 0 0 0 1400px #0a1514e0; border: 1px solid #4d766f; border-radius: 16px;

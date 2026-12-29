@@ -3,19 +3,27 @@
  * browser finds every `*.trycloudflare.com` there. No test opens a real tunnel or asks Cloudflare for anything.
  */
 import { execFile } from 'node:child_process';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { get } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { startApp, type App } from '../../src/server/http';
+import { matchLog } from '../../src/server/match-log';
+import { parseMatch, replay } from '../../src/server/match-report';
 import type { Seat } from '../../src/shared/seats';
+import { rig } from '../support/deal';
 import { fakeCloudflared, runs, startEdge, type Edge } from '../support/edge';
 import { caller, sensible } from '../support/players';
 import { FakeTime } from '../support/time';
 import { checkTraffic } from '../support/traffic';
 import { expect, seatFour, startMatch, startServer, test as base } from './fixtures';
-import { ClickedMatch } from './play';
+import { ClickedMatch, settlementOf, settlementOn } from './play';
+import { RON, watch } from './settlement';
 
 const PUBLIC_HOST = 'our-table.trycloudflare.com';
+const CLIENT = fileURLToPath(new URL('../../dist/client', import.meta.url));
 
 interface Internet {
   /** A browser that finds the public address at the proxy in front of `port`. */
@@ -68,8 +76,7 @@ async function playHand(
   arrange: (browser: Browser) => Promise<{ host: BrowserContext; guests: BrowserContext[] }>,
 ) {
   const time = new FakeTime();
-  const clientDir = fileURLToPath(new URL('../../dist/client', import.meta.url));
-  const app = await startApp({ port: 0, clientDir, time, newMatch: () => ({ seed: `clicked-${seed}` }) });
+  const app = await startApp({ port: 0, clientDir: CLIENT, time, newMatch: () => ({ seed: `clicked-${seed}` }) });
   try {
     app.setPublicHost(PUBLIC_HOST);
     const { host, guests } = await arrange(await internet.browserFor(app.port));
@@ -185,6 +192,79 @@ test('the public address changes in the middle of a hand, and each friend goes o
       guests: await Promise.all([1, 2, 3].map(() => newContext(browser))),
     }),
   );
+});
+
+test('the result in steps, for friends who come through the public link, load it again or open a new link in the middle of it', async ({ internet }) => {
+  const time = new FakeTime();
+  const folder = mkdtempSync(join(tmpdir(), 'akakin-result-'));
+  const app = await startApp({ port: 0, clientDir: CLIENT, time, newMatch: () => ({ seed: 'rigged', firstWall: rig(RON) }), recordMatch: matchLog(folder) });
+  try {
+    app.setPublicHost(PUBLIC_HOST);
+    const browser = await internet.browserFor(app.port);
+    const guests = await Promise.all([1, 2, 3].map(() => newContext(browser)));
+    const pages = await seatFour(await newContext(browser), `http://localhost:${app.port}`, guests);
+    const [host, south, west, north] = pages as [Page, Page, Page, Page];
+    await startMatch(pages);
+
+    // West has lost their window, and the host has made a link for them before the hand ends.
+    await west.close();
+    await host.getByTestId('plate-2').getByRole('button', { name: 'New link for this seat' }).click();
+    const link = await host.getByLabel('Link for the seat of Player 2').inputValue();
+    expect(link).toContain(`https://${PUBLIC_HOST}/`);
+    const watching = [host, north].map(watch);
+    const tile = host.getByTestId('hand').locator('button:has([data-tile="4sa"])');
+    await tile.click();
+    await tile.click();
+    await south.getByRole('group', { name: 'Actions' }).getByRole('button', { name: 'Ron' }).click();
+    await expect(south.getByTestId('result')).toBeVisible();
+    // The link stays in the host's window, and covers nothing of the result.
+    await expect(host.getByTestId('result')).toBeVisible();
+    const covered = await host.getByRole('region', { name: 'New link for a seat' }).evaluate((panel) => {
+      const box = panel.getBoundingClientRect();
+      return [...document.querySelectorAll('.result header, .win > *, .result aside > *, .result footer > *')]
+        .filter((element) => {
+          const { left, right, top, bottom } = element.getBoundingClientRect();
+          return left < box.right && box.left < right && top < box.bottom && box.top < bottom;
+        })
+        .map((element) => element.className || element.tagName);
+    });
+    expect(covered).toEqual([]);
+
+    // The server's clock stands at 1.8 seconds: after the value, before the changes.
+    time.advance(1_800);
+    const late = await guests[1]!.newPage();
+    const again = [south.reload().then(() => watch(south)), late.goto(link).then(() => watch(late))];
+    for (const { order, at, moved } of await Promise.all(again)) {
+      expect(order).toEqual(['hand', 'value', 'changes', 'button']);
+      expect(at.value).toBeLessThan(300);
+      expect(at.changes).toBeGreaterThan(800);
+      expect(at.changes).toBeLessThan(3_000);
+      expect(moved).toEqual([]);
+    }
+    await expect(late.getByTestId('table')).toHaveAttribute('data-you', '2');
+    expect(late.url()).toBe(link.slice(0, link.indexOf('#')));
+    // Nobody else's steps have noticed.
+    for (const { order, moved } of await Promise.all(watching)) {
+      expect(order).toEqual(['hand', 'value', 'changes', 'button']);
+      expect(moved).toEqual([]);
+    }
+
+    // The match log, played again, has the result that is on every screen.
+    const [name] = readdirSync(folder);
+    const record = parseMatch(readFileSync(join(folder, name!), 'utf8'));
+    replay(record);
+    const windows = [host, south, late, north];
+    for (const page of windows) expect(await settlementOn(page)).toEqual(settlementOf(record.hands[0]!.result!));
+
+    for (const page of windows) await page.getByRole('button', { name: 'Next hand' }).click();
+    for (const page of windows) {
+      await expect(page.getByTestId('result')).toHaveCount(0);
+      for (const [seat, points] of ['23,000', '27,000', '25,000', '25,000'].entries()) await expect(page.getByTestId(`plate-${seat}`)).toContainText(points);
+    }
+  } finally {
+    await app.close();
+    rmSync(folder, { recursive: true });
+  }
 });
 
 test('npm run host: one link, a new one after the tunnel broke, the match goes on, and Ctrl+C ends both programs', async ({ internet }) => {
