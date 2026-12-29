@@ -228,7 +228,7 @@ npm run matches -- --check                 # play all of them again and compare 
 npm run matches -- --export training-data  # what each player saw and did, without names, for training an AI
 ```
 
-A match takes about 40 kB, and its export about 1.5 MB. [docs/MATCH_LOG.md](docs/MATCH_LOG.md) describes both formats.
+A match takes about 50 kB, and its export about 1.7 MB. [docs/MATCH_LOG.md](docs/MATCH_LOG.md) describes both formats.
 
 ## Development
 
