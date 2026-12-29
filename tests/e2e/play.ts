@@ -10,6 +10,7 @@ import { RIICHI_DISCARD_MS } from '../../src/shared/protocol';
 import { SEATS, type Seat } from '../../src/shared/seats';
 import { seededRandom, type Style } from '../support/players';
 import type { FakeTime } from '../support/time';
+import { showAll } from './rigged';
 
 const SIMPLE: Partial<Record<Action['type'], string>> = {
   tsumo: 'Tsumo',
@@ -92,13 +93,15 @@ export class ClickedMatch {
       .click();
   }
 
-  /** Every window shows the whole settlement: hands, winning tiles, yaku, wild tiles, dora, values and all totals. */
+  /** Every window shows the whole settlement: hands, winning tiles, yaku, wild tiles, dora, values and all changes. */
   private async checkSettlement(result: HandResult): Promise<void> {
     await Promise.all(this.pages.map(async (page) => expect(await settlementOn(page)).toEqual(settlementOf(result))));
   }
 
   /** What the windows show is what the engine says each seat may see. */
   async check(): Promise<void> {
+    // Nobody waits for the steps of a result here. A window that was loaded again starts with them once more.
+    if (this.truth.result && !this.truth.final) await Promise.all(this.pages.map(showAll));
     await Promise.all(SEATS.map((seat) => expect.poll(() => shown(this.pages[seat]!), { intervals: [5, 10, 20, 50] }).toEqual(expected(this.truth, seat))));
   }
 }
@@ -107,7 +110,7 @@ const sorted = (tiles: readonly string[]) => [...tiles].sort();
 
 function expected(state: MatchState, seat: Seat) {
   const view = viewFor(state, seat);
-  if (view.final) return { final: view.final.standings.map((s) => s.total) };
+  if (view.final) return { final: view.final.standings.map((s) => [s.points, s.chips, s.total]) };
   const own = view.drawn ? [...view.hand, view.drawn] : view.hand;
   return {
     result: view.result ? { reason: view.result.reason, deltas: view.result.pointDeltas, chips: view.result.chipDeltas } : null,
@@ -139,14 +142,17 @@ function shown(page: Page): Promise<unknown> {
     const id = (name: string) => document.querySelector<HTMLElement>(`[data-testid="${name}"]`);
     const tiles = (root: ParentNode | null) => (root ? all('[data-tile]', root).map((t) => t.dataset.tile!) : []);
     const seats = [0, 1, 2, 3];
-    if (id('final')) return { final: all('[data-testid^="standing-"] .total').map((cell) => number(cell.textContent)) };
+    if (id('final')) {
+      return { final: all('[data-testid^="standing-"]').map((row) => [1, 4, 6].map((n) => number(row.querySelectorAll('td')[n]!.textContent))) };
+    }
     const result = id('result');
-    const cell = (seat: number, n: number) => number(id(`settlement-${seat}`)!.querySelectorAll('td')[n]!.textContent);
+    // A player without a change has no row.
+    const cell = (seat: number, n: number) => number(id(`settlement-${seat}`)?.querySelectorAll('td')[n]!.textContent);
     const you = id('table')?.dataset.you;
     return {
-      result: result && { reason: result.dataset.reason, deltas: seats.map((s) => cell(s, 0)), chips: seats.map((s) => cell(s, 2)) },
+      result: result && { reason: result.dataset.reason, deltas: seats.map((s) => cell(s, 0)), chips: seats.map((s) => cell(s, 1)) },
       hand: tiles(id('hand')),
-      asked: result ? result.querySelector('footer button') !== null : document.querySelector('.clock') !== null,
+      asked: result ? result.querySelector('.next:not(.unseen) button') !== null : document.querySelector('.clock') !== null,
       active: seats.filter((s) => id(`wind-${s}`)?.dataset.active === 'true'),
       remaining: number(id('remaining')?.textContent),
       honba: number(id('honba')?.textContent),
@@ -167,6 +173,10 @@ function shown(page: Page): Promise<unknown> {
 
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
+/** What each seat gets or pays in one line, without the seats that have nothing to do with it. */
+const amounts = (deltas: number[]) => ({ by: deltas.flatMap((delta, seat) => (delta === 0 ? [] : [`${seat}: ${signed(delta)}`])) });
+const nonEmpty = ({ by }: { by: string[] }) => by.length > 0;
+
 function settlementOf(result: HandResult) {
   return {
     wins: result.wins.map(({ seat, concealed, melds, winningTile, uraIndicators, result: win }) => ({
@@ -184,17 +194,20 @@ function settlementOf(result: HandResult) {
       ura: uraIndicators,
     })),
     shown: result.reason === 'exhaustive' || result.reason === 'nine-terminals' ? result.shown.flatMap(({ tiles }) => tiles) : [],
-    table: SEATS.map((seat) => [
-      signed(result.pointDeltas[seat]!),
-      `${result.points[seat]!}`,
-      signed(result.chipDeltas[seat]!),
-      `${result.chipTotals[seat]!}`,
-    ]),
+    // Only players with a change. The totals are compared at the table of the next hand, and in the final standings.
+    changes: SEATS.filter((seat) => result.pointDeltas[seat] !== 0 || result.chipDeltas[seat] !== 0).map((seat) => ({
+      seat,
+      cells: [signed(result.pointDeltas[seat]!), signed(result.chipDeltas[seat]!)],
+    })),
+    points: result.pointLines.slice(1).some(({ deltas }) => deltas.some(Boolean)) ? result.pointLines.map(({ deltas }) => amounts(deltas)).filter(nonEmpty) : [],
     // The screen has one line for each reason, summed over all winners.
-    chips: [...new Set(result.chips.map(({ id }) => id))].map((id) => {
-      const lines = result.chips.filter((line) => line.id === id);
-      return [bonusLabel(id), ...SEATS.map((seat) => signed(lines.reduce((sum, line) => sum + line.deltas[seat]!, 0)))];
-    }),
+    chips: [...new Set(result.chips.map(({ id }) => id))]
+      .map((id) => {
+        const lines = result.chips.filter((line) => line.id === id);
+        return { reason: bonusLabel(id), ...amounts(SEATS.map((seat) => lines.reduce((sum, line) => sum + line.deltas[seat]!, 0))) };
+      })
+      .filter(nonEmpty),
+    later: 0,
   };
 }
 
@@ -202,6 +215,7 @@ function settlementOn(page: Page): Promise<unknown> {
   return page.evaluate(() => {
     const all = (selector: string, root: ParentNode = document) => [...root.querySelectorAll<HTMLElement>(selector)];
     const plain = (cell: Element | null) => (cell?.textContent ?? '').replaceAll('−', '-').replaceAll(',', '');
+    const by = (row: ParentNode) => all('td[data-seat]', row).map((cell) => `${cell.dataset.seat}: ${plain(cell)}`);
     const tiles = (selector: string, root: ParentNode) => all(`${selector} [data-tile]`, root).map((t) => t.dataset.tile!);
     const lines = (name: string, root: ParentNode) =>
       all(`[data-testid="${name}"] > div`, root).map((row) => `${row.querySelector('dt')!.textContent}: ${row.querySelector('dd')!.textContent}`);
@@ -218,8 +232,11 @@ function settlementOn(page: Page): Promise<unknown> {
         ura: tiles('.ura', win),
       })),
       shown: all('[data-testid^="shown-"]').flatMap((hand) => tiles('[aria-label="Concealed tiles"]', hand)),
-      table: [0, 1, 2, 3].map((seat) => all(`[data-testid="settlement-${seat}"] td`).map(plain)),
-      chips: all('[data-testid="chip-lines"] tbody tr').map((row) => [row.querySelector('th')!.textContent, ...all('td', row).map(plain)]),
+      changes: all('[data-testid^="settlement-"]').map((row) => ({ seat: Number(row.dataset.testid!.slice(11)), cells: all('td', row).map(plain) })),
+      points: all('[data-testid="point-lines"] tbody tr').map((row) => ({ by: by(row) })),
+      chips: all('[data-testid="chip-lines"] tbody tr').map((row) => ({ reason: row.querySelector('th')!.textContent, by: by(row) })),
+      // Nothing of it is still hidden.
+      later: all('[data-testid="result"] .later').length,
     };
   });
 }

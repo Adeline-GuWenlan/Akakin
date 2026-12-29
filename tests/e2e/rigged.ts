@@ -20,6 +20,14 @@ export { expect };
  */
 export const sourceOf = async (page: Page): Promise<string> => (await page.content()).replace(/(\/assets\/[^"]*)-[\w-]{8}\./g, '$1.');
 
+/** All steps of the result at once, as an impatient player gets them: by a click on the panel. */
+export async function showAll(page: Page): Promise<void> {
+  const result = page.getByTestId('result');
+  await result.waitFor();
+  if ((await result.locator('.later').count()) > 0) await result.getByRole('heading', { level: 2 }).click();
+  await expect(result.locator('.later')).toHaveCount(0);
+}
+
 export class RiggedTable {
   pages: Page[] = [];
   readonly time = new FakeTime();
@@ -94,6 +102,7 @@ export class RiggedTable {
   /** All four windows leave the result. */
   async continue(): Promise<void> {
     for (const page of this.pages) {
+      await showAll(page);
       await page.getByTestId('result').getByRole('button').click();
     }
   }
