@@ -9,17 +9,34 @@ import { Indicators, Melds, River, ShuffleId, nameOf, type TableProps } from './
 import { Tile, Tiles, tileSize } from './Tile';
 import { CALLS, ENDINGS, bonusLabel, change, count, limitLabel, points, yakuLabel } from './labels';
 import { discarded } from './river';
+import { stepTimes, useSteps } from './steps';
 
 type Props = TableProps & { result: HandResult };
 type Win = HandResult['wins'][number];
+
+/** Hidden until its step begins. Its room is kept, so nothing moves, and screen readers have the whole result from the start. */
+const step = (shown: number, index: number, name = ''): string => `${name} step${shown > index ? '' : ' later'}`.trim();
 
 /** The settlement of one hand. It covers the table until all four players continue, or the server moves on. */
 export function ResultScreen(props: Props) {
   const { session, state, table, result } = props;
   const waiting = table.decision === null;
   const crowded = result.wins.length > 1;
+  // Whoever continues has no clock any more, but the others still have this time.
+  const [deadline] = useState(table.clock?.deadline ?? null);
+  const times = stepTimes(result);
+  const [shown, showAll] = useSteps(times, deadline, state.clockOffset);
+  const done = shown === times.length;
+  useSkipKey(done, showAll);
   return (
-    <section className="overlay result" role="dialog" aria-label="Result of the hand" data-testid="result" data-reason={result.reason}>
+    <section
+      className="overlay result"
+      role="dialog"
+      aria-label="Result of the hand"
+      data-testid="result"
+      data-reason={result.reason}
+      onClick={done ? undefined : showAll}
+    >
       <header>
         <div>
           <h2>{ENDINGS[result.reason]}</h2>
@@ -31,40 +48,60 @@ export function ResultScreen(props: Props) {
         <Indicators tiles={table.doraIndicators} label="Dora indicators" />
       </header>
       <div className={`wins${crowded ? ' crowded' : ''}`}>
-        {result.wins.map((win) => (
-          <WinDetails key={win.seat} {...props} win={win} crowded={crowded} />
+        {result.wins.map((win, i) => (
+          <WinDetails key={win.seat} {...props} win={win} crowded={crowded} shown={shown - 2 * i} />
         ))}
-        {result.wins.length === 0 && <NoWin {...props} />}
+        {result.wins.length === 0 && <NoWin {...props} shown={shown} />}
       </div>
-      <aside>
-        <Settlement {...props} />
+      <aside className={step(shown, times.length - 1)}>
+        <Changes {...props} />
+        <Reasons {...props} />
       </aside>
       <footer>
-        {table.clock && <Countdown deadline={table.clock.deadline} offset={state.clockOffset} />}
-        {waiting ? (
-          <p role="status">Waiting for the other players</p>
-        ) : (
-          <button type="button" disabled={!state.online} onClick={() => session.answer({ type: 'continue' })}>
-            {result.last ? 'Final standings' : 'Next hand'}
-          </button>
-        )}
+        {deadline !== null && <Countdown deadline={deadline} offset={state.clockOffset} />}
+        <div className={`next${done ? '' : ' unseen'}`}>
+          {waiting ? (
+            <p role="status">Waiting for the other players</p>
+          ) : (
+            <button
+              type="button"
+              disabled={!state.online}
+              // The second click of a double click was meant for the panel, before the button was there.
+              onClick={({ detail }) => detail < 2 && session.answer({ type: 'continue' })}
+            >
+              {result.last ? 'Final standings' : 'Next hand'}
+            </button>
+          )}
+        </div>
       </footer>
     </section>
   );
 }
 
-function WinDetails({ room, win, crowded }: Props & { win: Win; crowded: boolean }) {
+/** Enter and Space show the rest, unless they are meant for a button that has the focus. */
+function useSkipKey(done: boolean, showAll: () => void): void {
+  useEffect(() => {
+    if (done) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.repeat || (event.key !== 'Enter' && event.key !== ' ')) return;
+      if (event.target instanceof Element && event.target.closest('button, a, input')) return;
+      event.preventDefault();
+      showAll();
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  });
+}
+
+function WinDetails({ room, win, crowded, shown }: Props & { win: Win; crowded: boolean; shown: number }) {
   const { result } = win;
   const width = tileWidth(win, crowded ? 30 : 46);
   const ownChips = result.chips.filter(({ deltas }) => deltas[win.seat] !== 0);
   return (
-    <article className="win" data-testid={`win-${win.seat}`}>
+    <article className={step(shown, 0, 'win')} data-testid={`win-${win.seat}`}>
       <h3>
-        <span>{nameOf(room, win.seat)}</span>
+        <span className="who">{nameOf(room, win.seat)}</span>
         <span className="method">{win.from === null ? 'Tsumo' : `Ron from ${nameOf(room, win.from)}`}</span>
-        <strong className="value" data-testid="value">
-          {valueOf(win)}
-        </strong>
       </h3>
       <div className="win-hand" style={tileSize(width)}>
         <Tiles tiles={win.concealed} label="Concealed tiles" />
@@ -73,9 +110,17 @@ function WinDetails({ room, win, crowded }: Props & { win: Win; crowded: boolean
           <Tile tile={win.winningTile} />
         </span>
       </div>
-      <Kans win={win} />
+      {win.uraIndicators.length > 0 && (
+        <p className="ura" style={tileSize(crowded ? 20 : 26)}>
+          Ura indicators <Tiles tiles={win.uraIndicators} label="Ura dora indicators" />
+        </p>
+      )}
+      <strong className={step(shown, 1, 'value')} data-testid="value">
+        {valueOf(win)}
+      </strong>
+      <Kans win={win} className={step(shown, 1, 'kans')} />
       {result.wilds.length > 0 && (
-        <p className="wilds" data-testid="wilds" style={tileSize(crowded ? 20 : 26)}>
+        <p className={step(shown, 1, 'wilds')} data-testid="wilds" style={tileSize(crowded ? 20 : 26)}>
           {result.wilds.map(({ tile, as }) => (
             <span key={tile}>
               <Tile tile={tile} /> {tileLabel(tile)} counts as {kindLabel(as)} <Tile kind={as} />
@@ -83,7 +128,7 @@ function WinDetails({ room, win, crowded }: Props & { win: Win; crowded: boolean
           ))}
         </p>
       )}
-      <div className="lines">
+      <div className={step(shown, 1, 'lines')}>
         <dl aria-label="Yaku" data-testid="yaku">
           {result.yaku.map(({ id, han, yakuman }, i) => (
             <Line key={i} name={yakuLabel(id)} value={yakuman > 0 ? 'Yakuman' : `${han} han`} />
@@ -102,22 +147,17 @@ function WinDetails({ room, win, crowded }: Props & { win: Win; crowded: boolean
           {ownChips.length === 0 && <Line name="No chips" value="0" />}
         </dl>
       </div>
-      {win.uraIndicators.length > 0 && (
-        <p className="ura" style={tileSize(crowded ? 20 : 26)}>
-          Ura indicators <Tiles tiles={win.uraIndicators} label="Ura dora indicators" />
-        </p>
-      )}
-      {result.liable !== null && <p>{nameOf(room, result.liable)} is liable for feeding the last set.</p>}
+      {result.liable !== null && <p className={step(shown, 1)}>{nameOf(room, result.liable)} is liable for feeding the last set.</p>}
     </article>
   );
 }
 
 /** Whether each kan is closed or open, and the fu that it adds. A yakuman counts no fu. */
-function Kans({ win: { melds, result } }: { win: Win }) {
+function Kans({ win: { melds, result }, className }: { win: Win; className: string }) {
   const kans = melds.filter((meld) => meld.tiles.length === 4);
   if (kans.length === 0) return null;
   return (
-    <p className="kans" data-testid="kans">
+    <p className={className} data-testid="kans">
       {kans.map((meld) => (
         <span key={meld.tiles[0]} data-kan={meld.type === 'ankan' ? 'closed' : 'open'}>
           <strong>{CALLS[meld.type]}</strong> {kindLabel(kindOf(meld.tiles[0]!))}
@@ -147,15 +187,14 @@ function valueOf({ result }: Win): string {
   return result.limit ? `${limitLabel(result.limit)}: ${value}` : value;
 }
 
-function NoWin(props: Props) {
-  const { room, table, result } = props;
+function NoWin(props: Props & { shown: number }) {
+  const { room, table, result, shown } = props;
   const player = (seat: Seat) => table.players[seat]!;
   if (result.special.length > 0) {
     return result.special.map(({ seat, from, limit }) => (
       <article key={seat} className="win" data-testid={`special-${seat}`}>
         <h3>
-          <span>{nameOf(room, seat)}</span>
-          <strong className="value">{limitLabel(limit)}</strong>
+          <span className="who">{nameOf(room, seat)}</span>
         </h3>
         {from === null ? (
           <>
@@ -171,6 +210,7 @@ function NoWin(props: Props) {
             <Rows {...{ room, table }} seat={from} most={limit === 'mangan' ? 6 : 12} />
           </>
         )}
+        <strong className={step(shown, 1, 'value')}>{limitLabel(limit)}</strong>
       </article>
     ));
   }
@@ -178,10 +218,10 @@ function NoWin(props: Props) {
     return (
       <article className="win">
         <p>All four players discarded the same wind in the first go-around.</p>
-        <CarriedOver {...props} />
         {SEATS.map((seat) => (
           <Rows key={seat} {...{ room, table }} seat={seat} most={1} />
         ))}
+        <CarriedOver {...props} />
       </article>
     );
   }
@@ -193,11 +233,10 @@ function NoWin(props: Props) {
           {result.shown.length === 0 ? 'Nobody is tenpai.' : result.shown.length === 4 ? 'All four players are tenpai.' : 'The other players pay the tenpai hands.'}
         </p>
       )}
-      <CarriedOver {...props} />
       {result.shown.map(({ seat, tiles }) => (
         <div key={seat} className="shown" data-testid={`shown-${seat}`}>
           <h3>
-            <span>{nameOf(room, seat)}</span>
+            <span className="who">{nameOf(room, seat)}</span>
             {ready && <span className="method">Tenpai</span>}
           </h3>
           <div className="win-hand" style={tileSize(34)}>
@@ -206,6 +245,7 @@ function NoWin(props: Props) {
           </div>
         </div>
       ))}
+      <CarriedOver {...props} />
     </article>
   );
 }
@@ -233,100 +273,107 @@ function pointLabel(id: HandResult['pointLines'][number]['id'], { honba, bets }:
 }
 
 /** What the next winner gets on top. A draw always adds a honba, unless it ends the match. */
-function CarriedOver({ result }: Props) {
+function CarriedOver({ result, shown }: Props & { shown: number }) {
   const sticks = result.bets > 0 && `${count(result.bets, 'riichi stick')} (${points(result.bets * RULES.riichiBet)} points)`;
-  if (result.last) return sticks && <p data-testid="carried">First place gets {sticks}.</p>;
+  if (result.last) return sticks && <p className={step(shown, 1)} data-testid="carried">First place gets {sticks}.</p>;
   const honba = `${count(result.honba + 1, 'honba', 'honba')} (${points((result.honba + 1) * RULES.honba)} points)`;
   return (
-    <p data-testid="carried">
+    <p className={step(shown, 1)} data-testid="carried">
       The next winner also gets {honba}
       {sticks && ` and ${sticks}`}.
     </p>
   );
 }
 
-function Settlement({ room, table, result }: Props) {
-  const lines = result.pointLines.filter(({ deltas }) => deltas.some((delta) => delta !== 0));
+/** The players whose points or chips changed, in the order of the seats. The final standings have the totals and places. */
+function Changes({ room, table, result }: Props) {
+  const changed = SEATS.filter((seat) => result.pointDeltas[seat] !== 0 || result.chipDeltas[seat] !== 0);
+  if (changed.length === 0) return <p className="changes" data-testid="no-changes">No points or chips change hands.</p>;
+  return (
+    <table className="changes" data-testid="settlement">
+      <thead>
+        <tr>
+          <th>Player</th>
+          <th>Points</th>
+          <th>Chips</th>
+        </tr>
+      </thead>
+      <tbody>
+        {changed.map((seat) => (
+          <tr key={seat} data-testid={`settlement-${seat}`} className={seat === table.you ? 'you' : ''}>
+            <th>
+              <span className="wind-tag">{kindLabel(table.players[seat]!.wind)}</span> {nameOf(room, seat)}
+            </th>
+            <Change value={result.pointDeltas[seat]!} />
+            <Change value={result.chipDeltas[seat]!} />
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** What the changes are made of, in small type: points only if there is more than the hands, and chips. */
+function Reasons({ room, table, result }: Props) {
+  const more = result.pointLines.some(({ id, deltas }) => (id === 'honba' || id === 'riichi') && deltas.some((delta) => delta !== 0));
   return (
     <>
-      <table data-testid="settlement">
-        <thead>
-          <tr>
-            <th>Player</th>
-            <th>Points</th>
-            <th>Total</th>
-            <th>Chips</th>
-            <th>Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          {SEATS.map((seat) => (
-            <tr key={seat} data-testid={`settlement-${seat}`} className={seat === table.you ? 'you' : ''}>
-              <th>{nameOf(room, seat)}</th>
-              <Change value={result.pointDeltas[seat]!} />
-              <td>{points(result.points[seat]!)}</td>
-              <Change value={result.chipDeltas[seat]!} />
-              <td>{points(result.chipTotals[seat]!)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {lines.some(({ id }) => id === 'honba' || id === 'riichi') && (
-        <table className="chip-lines" data-testid="point-lines">
-          <thead>
-            <tr>
-              <th>Points for</th>
-              {SEATS.map((seat) => (
-                <th key={seat} title={nameOf(room, seat)}>
-                  {nameOf(room, seat)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {lines.map(({ id, deltas }) => (
-              <tr key={id}>
-                <th>{pointLabel(id, result)}</th>
-                {deltas.map((delta, seat) => (
-                  <Change key={seat} value={delta} />
-                ))}
-              </tr>
-            ))}
-          </tbody>
-          {result.bets > 0 && <caption>Each riichi paid its stick when it was declared.</caption>}
-        </table>
+      {more && (
+        <Amounts
+          {...{ room, table }}
+          id="point-lines"
+          title="Points for"
+          lines={result.pointLines.map(({ id, deltas }) => ({ name: pointLabel(id, result), deltas }))}
+          note={result.bets > 0 ? 'Each riichi paid its stick when it was declared.' : null}
+        />
       )}
-      {result.chips.length > 0 && (
-        <table className="chip-lines" data-testid="chip-lines">
-          <thead>
-            <tr>
-              <th>Chips for</th>
-              {SEATS.map((seat) => (
-                <th key={seat} title={nameOf(room, seat)}>
-                  {nameOf(room, seat)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {chipLines(result.chips).map(({ id, deltas }) => (
-              <tr key={id}>
-                <th>{bonusLabel(id)}</th>
-                {deltas.map((delta, seat) => (
-                  <Change key={seat} value={delta} />
-                ))}
-              </tr>
-            ))}
-          </tbody>
-          <caption>Chips turn into points at the end of the match.</caption>
-        </table>
-      )}
+      <Amounts
+        {...{ room, table }}
+        id="chip-lines"
+        title="Chips for"
+        lines={chipLines(result.chips).map(({ id, deltas }) => ({ name: bonusLabel(id), deltas }))}
+        note="Chips turn into points at the end of the match."
+      />
     </>
   );
 }
 
-export const Change = ({ value }: { value: number }) => (
-  <td className={value > 0 ? 'gain' : value < 0 ? 'loss' : 'even'}>{change(value)}</td>
+type AmountsProps = Pick<TableProps, 'room' | 'table'> & { id: string; title: string; lines: { name: string; deltas: number[] }[]; note: string | null };
+
+/** One row for each reason and one column for each player, but only those with an amount. The winds stand for the names. */
+function Amounts({ room, table, id, title, lines, note }: AmountsProps) {
+  const rows = lines.filter(({ deltas }) => deltas.some((delta) => delta !== 0));
+  const seats = SEATS.filter((seat) => rows.some(({ deltas }) => deltas[seat] !== 0));
+  if (rows.length === 0) return null;
+  return (
+    <table className={`reasons ${id}`} data-testid={id}>
+      <thead>
+        <tr>
+          <th>{title}</th>
+          {seats.map((seat) => (
+            <th key={seat} title={nameOf(room, seat)} aria-label={nameOf(room, seat)}>
+              {kindLabel(table.players[seat]!.wind)}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(({ name, deltas }) => (
+          <tr key={name}>
+            <th>{name}</th>
+            {seats.map((seat) => (deltas[seat] === 0 ? <td key={seat} /> : <Change key={seat} value={deltas[seat]!} seat={seat} />))}
+          </tr>
+        ))}
+      </tbody>
+      {note && <caption>{note}</caption>}
+    </table>
+  );
+}
+
+export const Change = ({ value, seat }: { value: number; seat?: Seat }) => (
+  <td className={value > 0 ? 'gain' : value < 0 ? 'loss' : 'even'} data-seat={seat}>
+    {change(value)}
+  </td>
 );
 
 function Countdown({ deadline, offset }: { deadline: number; offset: number }) {
@@ -337,7 +384,7 @@ function Countdown({ deadline, offset }: { deadline: number; offset: number }) {
   }, []);
   const left = Math.max(0, Math.ceil((deadline - Date.now() - offset) / 1000));
   return (
-    <p role="timer" aria-label="Time left">
+    <p role="timer" aria-label="Time left" data-deadline={deadline}>
       Continues in {left} s
     </p>
   );

@@ -1,5 +1,5 @@
 import { JUNK, type Deal } from '../support/deal';
-import { expect, test, tilesIn, type RiggedTable } from './rigged';
+import { expect, showAll, test, tilesIn, type RiggedTable } from './rigged';
 
 /** South waits for all thirteen orphans. East discards one and goes bust. */
 const BUST: Deal = { hands: [JUNK[0], '19m19p19s1234567z', JUNK[2], '4z147m369p28s2356z'], draws: '9p' };
@@ -8,7 +8,10 @@ async function playToTheEnd(table: RiggedTable) {
   await table.own(0, '1za').click();
   await table.own(0, '1za').click();
   await table.press(1, 'Ron');
-  for (const page of table.pages) await page.getByRole('button', { name: 'Final standings' }).click();
+  for (const page of table.pages) {
+    await showAll(page);
+    await page.getByRole('button', { name: 'Final standings' }).click();
+  }
   for (const page of table.pages) await expect(page.getByTestId('final')).toBeVisible();
 }
 

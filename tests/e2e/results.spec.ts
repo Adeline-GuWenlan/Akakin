@@ -2,19 +2,23 @@
 import type { Page } from '@playwright/test';
 import { RIICHI_DISCARD_MS } from '../../src/shared/protocol';
 import { COPIED, JUNK, type Deal } from '../support/deal';
-import { expect, test, tilesIn, type RiggedTable } from './rigged';
+import { expect, showAll, test, tilesIn, type RiggedTable } from './rigged';
+import { FITS, fits } from './settlement';
 
 type Four = [string, string, string, string];
 
-/** The same result is on all four screens, with these changes of points and chips per seat. */
+/** The same result is on all four screens, with these changes of points and chips per seat, and without a row for no change. */
 async function expectResult(table: RiggedTable, reason: string, points: Four, chips: Four, more: (page: Page) => Promise<void>) {
   for (const page of table.pages) {
     await expect(page.getByTestId('result')).toHaveAttribute('data-reason', reason);
-    for (const seat of [0, 1, 2, 3]) {
-      const cells = page.getByTestId(`settlement-${seat}`).getByRole('cell');
-      await expect(cells.nth(0)).toHaveText(points[seat]!);
-      await expect(cells.nth(2)).toHaveText(chips[seat]!);
+    await showAll(page);
+    const changed = [0, 1, 2, 3].filter((seat) => points[seat] !== '0' || chips[seat] !== '0');
+    for (const seat of changed) {
+      await expect(page.getByTestId(`settlement-${seat}`).getByRole('cell')).toHaveText([points[seat]!, chips[seat]!]);
     }
+    await expect(page.locator('[data-testid^="settlement-"]')).toHaveCount(changed.length);
+    await expect(page.getByTestId('no-changes')).toHaveCount(changed.length === 0 ? 1 : 0);
+    expect(await fits(page)).toEqual(FITS);
     await more(page);
     // The table waits: nobody can discard or call behind the result.
     await expect(page.getByTestId('hand')).toHaveCount(0);
@@ -42,7 +46,7 @@ test('Tsumo with a wild tile, dora, ura dora and chips; all four must continue',
     }
     await expect(page.getByTestId('dora')).toHaveText('Dora2 hanUra dora3 hanRed tiles1 han');
     await expect(page.getByTestId('win-chips')).toHaveText('Red tiles3 chipsIppatsu3 chipsUra dora9 chips');
-    await expect(page.getByTestId('point-lines').locator('tbody tr')).toHaveText(['Hand+24,000−8,000−8,000−8,000', '1 stick × 1,000+1,000000']);
+    await expect(page.getByTestId('point-lines').locator('tbody tr')).toHaveText(['Hand+24,000−8,000−8,000−8,000', '1 stick × 1,000+1,000']);
     expect(await tilesIn(page.getByRole('group', { name: 'Ura dora indicators' }))).toEqual(['3za']);
   });
 
@@ -82,7 +86,6 @@ test('closed and open kans are told apart, with their fu', async ({ table }) => 
   await expectResult(table, 'win', ['+12,000', '−4,000', '−4,000', '−4,000'], NO_CHIPS, async (page) => {
     await expect(page.getByTestId('value')).toHaveText('Mangan: 3 han, 70 fu');
     await expect(page.getByTestId('kans').locator('span')).toHaveText(['Closed Kan 9 sou: 32 fu', 'Open Kan 东: 16 fu']);
-    expect(await fits(page)).toEqual({ cutOff: false, overlap: false });
   });
 });
 
@@ -105,14 +108,6 @@ test('two winners on one discard', async ({ table }) => {
     }
   });
 });
-
-/** Everything on the result screen can be read without scrolling, and nothing lies on top of something else. */
-const fits = (page: Page) =>
-  page.getByTestId('result').evaluate((result) => {
-    const [wins, aside, footer] = ['.wins', 'aside', 'footer'].map((name) => result.querySelector<HTMLElement>(name)!);
-    const bottom = Math.max(...[...aside!.children].map((child) => child.getBoundingClientRect().bottom));
-    return { cutOff: wins!.scrollHeight > wins!.clientHeight, overlap: bottom > footer!.getBoundingClientRect().top };
-  });
 
 test('three winners with long lists fit on the screen', async ({ table }) => {
   await table.open([
@@ -143,7 +138,8 @@ test('three winners with long lists fit on the screen', async ({ table }) => {
     // One line for each reason, whoever won: the hands on the left say who got what.
     await expect(page.getByTestId('chip-lines').locator('tbody th')).toHaveText(['Red tiles', 'Ippatsu', 'Ura dora']);
     await expect(page.getByTestId('chip-lines').locator('tbody tr').nth(1).getByRole('cell')).toHaveText(['−3', '+1', '+1', '+1']);
-    expect(await fits(page)).toEqual({ cutOff: false, overlap: false });
+    // The red tiles are between South and East alone.
+    await expect(page.getByTestId('chip-lines').locator('tbody tr').nth(0).getByRole('cell')).toHaveText(['−6', '+6', '', '']);
   });
 });
 
@@ -254,5 +250,10 @@ test('chips for the Golden Pei are part of the settlement', async ({ table }) =>
     await expect(page.getByTestId('plate-0')).toContainText('19 chips');
   }
   await table.runOutUntil(pages[0]!.getByTestId('result'));
-  for (const page of pages) await expect(page.getByTestId('chip-lines')).toContainText('Golden Pei, pon−10+10');
+  for (const page of pages) {
+    await showAll(page);
+    await expect(page.getByTestId('chip-lines').locator('tbody tr')).toHaveText(['Golden Pei, pon−1+1']);
+    await expect(page.getByTestId('chip-lines').getByRole('columnheader')).toHaveText(['Chips for', '东', '西']);
+    await expect(page.getByTestId('settlement-2').getByRole('cell').nth(1)).toHaveText('+1');
+  }
 });

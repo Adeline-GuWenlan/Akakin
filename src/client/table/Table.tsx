@@ -54,7 +54,7 @@ export function Table(props: TableProps) {
           ))}
           {!table.result && <Hand key={table.shuffleId} session={session} state={state} room={room} table={table} />}
           <Banners table={table} />
-          {table.result && !table.final && <ResultScreen {...props} result={table.result} />}
+          {table.result && !table.final && <ResultScreen key={table.shuffleId} {...props} result={table.result} />}
           {table.final && <FinalScreen {...props} final={table.final} />}
           <Messages session={session} state={state} />
         </PointedKind>

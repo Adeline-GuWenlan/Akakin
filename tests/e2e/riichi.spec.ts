@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { JUNK, type Deal } from '../support/deal';
 import { RIICHI_DISCARD_MS } from '../../src/shared/protocol';
-import { expect, sourceOf, test, tilesIn } from './rigged';
+import { expect, showAll, sourceOf, test, tilesIn } from './rigged';
 
 /** East draws 9m and is ready for 4s 7s. Discarding 9m or 6m keeps the hand ready. South can discard 4s. */
 const DEAL: Deal = {
@@ -77,9 +77,11 @@ test('Open Riichi: free, shows only the tiles around the wait, and a Ron on a pl
     await expect(page.getByTestId('yaku')).toHaveText('Open RiichiYakuman');
     await expect(page.getByTestId('value')).toHaveText('Yakuman');
     // A dealer's yakuman is 48,000. Chips: 10, one for the red 3m, one for ippatsu.
-    await expect(page.getByTestId('settlement-0')).toContainText('+48,000');
-    await expect(page.getByTestId('settlement-1')).toContainText('−48,000');
-    await expect(page.getByTestId('settlement-0')).toContainText('+12');
+    await showAll(page);
+    await expect(page.getByTestId('settlement-0').getByRole('cell')).toHaveText(['+48,000', '+12']);
+    await expect(page.getByTestId('settlement-1').getByRole('cell')).toHaveText(['−48,000', '−12']);
+    // West and North neither pay nor get anything.
+    await expect(page.getByTestId('settlement').locator('tbody tr')).toHaveCount(2);
   }
 });
 

@@ -71,7 +71,8 @@ Good to know:
   themselves. These tiles lie in the middle of your row, wherever they are in your hand, and you see an eye above each of
   them. An open hand can declare neither.
 - **Honba and sticks:** each hand without a winner, and each win of the dealer, adds a honba. The next winner gets 1,500 points
-  for each honba and all riichi sticks on the table, also those of earlier hands. The result lists both in lines of their own.
+  for each honba and all riichi sticks on the table, also those of earlier hands. The result lists both in small type
+  below the changes.
 - **After a riichi** your hand is locked, and the server discards what you draw after one second. It asks you only when you
   could win or make a closed kan.
 - **Calls and wins:** buttons appear above the right end of your hand when you have a choice. If you could use different
@@ -98,7 +99,9 @@ Good to know:
 - **Special tiles:** they look like the ordinary ones in other colors. Red tiles are red, the Aka Chun is orange, gold tiles
   are gold and black, and each coin of the Prismatic 5p has its own color. A dot marks the two red tiles that can be wild:
   Shiro Pocchi and the Aka Chun ([all of them](docs/ASSETS.md)).
-- **Results:** the next hand starts when all four players continue, or after 30 seconds.
+- **Results** come in steps: the hand and the dora, then the yaku and the value, then on the right who won or lost points and
+  chips. Players without a change are not listed. Click anywhere on the result, or press Enter or Space, to see the rest at
+  once. The next hand starts when all four players continue, or after 30 seconds.
 - **Rematch:** after the final standings all four players press **Rematch**, and the host presses **Start rematch**.
 
 The table is made for windows of 1280×720 and larger. It scales to fit any window.
