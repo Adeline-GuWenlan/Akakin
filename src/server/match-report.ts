@@ -1,6 +1,6 @@
 /** Reads the match log: plays each match again, compares every result, and makes the training data. See `docs/MATCH_LOG.md`. */
 import { isDeepStrictEqual } from 'node:util';
-import { IllegalAction, applyAction, createMatch, finalResult } from '../engine/match';
+import { IllegalAction, applyAction, claimManeman, createMatch, finalResult } from '../engine/match';
 import { forcedDiscard, sameAction, timeoutAction } from '../engine/legal';
 import { TILES, isSpecial, kindName, kindOf, sortTiles, type Kind, type TileId } from '../engine/tiles';
 import type { Action, FinalResult, HandResult, MatchState } from '../engine/types';
@@ -80,14 +80,15 @@ export function replay({ header, hands, final }: MatchRecord, watcher: Watcher =
       const before: MatchState = state!;
       if (before.result) fail(`action ${n + 1} comes after the end`);
       const { seat, by, action } = played;
-      const forced = forcedDiscard(before, seat) !== null;
+      const server = claimManeman(before) !== before ? 'maneman' : forcedDiscard(before, seat) ? 'riichi' : null;
       try {
         state = applyAction(before, seat, action);
       } catch (error) {
         if (!(error instanceof IllegalAction)) throw error;
         fail(`action ${n + 1} is not possible`);
       }
-      if (forced !== (by === 'riichi')) fail(`action ${n + 1} was not made by "${by}"`);
+      if (server ? by !== server : by === 'riichi' || by === 'maneman') fail(`action ${n + 1} was not made by "${by}"`);
+      if (by === 'maneman' && action.type !== 'maneman') fail(`action ${n + 1} is not a Maneman`);
       if (by === 'clock' && !sameAction(action, timeoutAction(before, seat)!)) fail(`action ${n + 1} is not what the clock plays`);
       watcher.played?.(before, played, state!);
     }
@@ -121,13 +122,15 @@ export function summary({ header, hands, final }: MatchRecord): string {
 
 // --- Training data ---
 
+const EXPORT_FORMAT = 2;
+
 /** What everybody could see and hear, one after the other. */
 export type HandEvent =
   | { type: 'deal'; indicator: TileId }
   /** `rinshan`: the replacement tile after a kan. */
   | { type: 'draw'; seat: Seat; rinshan: boolean }
-  /** Followed by the discard. `waits` only for an Open Riichi, which shows them. */
-  | { type: 'riichi'; seat: Seat; open: boolean; waits: Kind[] | null }
+  /** Followed by the discard. `shown`: the concealed tiles that an Open Riichi shows, otherwise null. */
+  | { type: 'riichi'; seat: Seat; open: boolean; shown: TileId[] | null }
   | { type: 'discard'; seat: Seat; tile: TileId; drawn: boolean; riichi: boolean }
   /** The meld as it lies on the table afterwards. */
   | { type: 'chi' | 'pon' | 'daiminkan' | 'ankan' | 'kakan'; seat: Seat; tiles: TileId[]; called: TileId | null; from: Seat | null }
@@ -136,7 +139,7 @@ export type HandEvent =
 
 export interface MatchExport {
   type: 'match';
-  format: 1;
+  format: typeof EXPORT_FORMAT;
   rulesVersion: number;
   rules: HeaderLine['rules'];
   /** Which special tiles were in the deck. */
@@ -168,7 +171,7 @@ export interface DecisionExport {
   view: SeatView;
   /** The index of the chosen action in `view.decision.actions`. */
   choice: number;
-  by: Exclude<Maker, 'riichi'>;
+  by: Extract<Maker, 'player' | 'clock'>;
   /** What came of it. The seat could not know this. */
   outcome: { points: number; chips: number; place: number | null; total: number | null };
 }
@@ -180,7 +183,7 @@ export function exportMatch(record: MatchRecord): (MatchExport | HandExport | De
   const lines: (MatchExport | HandExport | DecisionExport)[] = [
     {
       type: 'match',
-      format: 1,
+      format: EXPORT_FORMAT,
       rulesVersion: header.rulesVersion,
       rules: header.rules,
       specialTiles: sortTiles((hands[0]?.wall ?? []).filter(isSpecial)),
@@ -199,7 +202,7 @@ export function exportMatch(record: MatchRecord): (MatchExport | HandExport | De
     played(before, { seat, by, action }, after) {
       if (!current) return;
       const { hand, events, result, points, chips } = current;
-      if (by !== 'riichi') {
+      if (by === 'player' || by === 'clock') {
         const view = viewFor(before, seat);
         const own = standings?.find((line) => line.seat === seat);
         lines.push({
@@ -229,7 +232,7 @@ function eventsOf(state: MatchState, action: Action | null): HandEvent[] {
       case 'draw':
         return { type: 'draw', seat: event.seat, rinshan: state.step.type === 'turn' && state.step.draw === 'rinshan' };
       case 'riichi':
-        return { type: 'riichi', seat: event.seat, open: event.open, waits: event.open ? state.seats[event.seat]!.riichi!.waits : null };
+        return { type: 'riichi', seat: event.seat, open: event.open, shown: state.seats[event.seat]!.riichi!.shown };
       case 'discard': {
         const { drawn, riichi } = state.seats[event.seat]!.discards.at(-1)!;
         return { type: 'discard', seat: event.seat, tile: event.tile, drawn, riichi };

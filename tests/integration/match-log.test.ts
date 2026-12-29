@@ -5,13 +5,14 @@ import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { forcedDiscard, pendingSeats, timeoutAction } from '../../src/engine/legal';
-import { applyAction, createMatch } from '../../src/engine/match';
+import { applyAction, claimManeman, createMatch, type MatchOptions } from '../../src/engine/match';
 import type { Action, MatchState } from '../../src/engine/types';
 import { viewFor } from '../../src/engine/view';
 import { matchLog, type Maker } from '../../src/server/match-log';
 import { parseMatch, replay } from '../../src/server/match-report';
 import { RIICHI_DISCARD_MS } from '../../src/shared/protocol';
 import { SEATS, type Seat } from '../../src/shared/seats';
+import { COPIED, JUNK, rig } from '../support/deal';
 import { seededRandom, sensible } from '../support/players';
 import { FakeTime } from '../support/time';
 import { checkExport } from '../support/replays';
@@ -22,9 +23,11 @@ const SEED = 'recorded-5';
 
 const folder = mkdtempSync(join(tmpdir(), 'akakin-matches-'));
 const time = new FakeTime();
-const seeds = [SEED, 'recorded-rematch'];
+/** In the first hand of the rematch, West copies East if everybody discards what they draw. */
+const REMATCH: MatchOptions = { seed: 'recorded-rematch', firstWall: rig({ ...COPIED, hands: [...JUNK] }) };
+const matches = [{ seed: SEED }, REMATCH];
 let server: Server;
-beforeAll(async () => void (server = await Server.start({ time, newMatch: () => ({ seed: seeds.shift()! }), recordMatch: matchLog(folder) })));
+beforeAll(async () => void (server = await Server.start({ time, newMatch: () => matches.shift()!, recordMatch: matchLog(folder) })));
 afterAll(() => rmSync(folder, { recursive: true }));
 
 const file = (match: number) => readFileSync(join(folder, readdirSync(folder).find((name) => name.endsWith(`-${match}.jsonl`))!), 'utf8');
@@ -43,8 +46,10 @@ class Followed {
   async step(seat: Seat, action: Action, by: Maker): Promise<void> {
     const before = this.truth;
     if (by === 'player') this.windows[seat]!.act({ type: 'play', decision: before.decisions[seat]!, action });
-    this.truth = applyAction(before, seat, action);
+    const next = applyAction(before, seat, action);
+    this.truth = claimManeman(next);
     if (!before.result) this.actions.at(-1)!.push({ seat, by, action });
+    if (this.truth !== next) this.actions.at(-1)!.push({ seat, by: 'maneman', action: { type: 'maneman' } });
     if (this.truth.deal > before.deal) this.actions.push([]);
     if (!before.result && this.truth.result) this.ends.push(this.truth);
     await this.settled();
@@ -88,20 +93,20 @@ class Followed {
   }
 }
 
-async function start(windows: Window[], match: number, seed: string): Promise<Followed> {
+async function start(windows: Window[], match: number, options: MatchOptions): Promise<Followed> {
   await Promise.all(windows.map((w) => w.ready()));
   await windows[0]!.until(() => windows[0]!.room!.seats.every((s) => s.ready), 'four ready');
   windows[0]!.act({ type: 'start_match' });
   for (const w of windows) await w.until(() => w.room!.phase === 'table', 'the table');
-  const followed = new Followed(windows, match, createMatch({ seed }));
+  const followed = new Followed(windows, match, createMatch(options));
   await followed.settled();
   return followed;
 }
 
-test('a timeout, a riichi, a reconnect, a rematch and a stopped server give correct files', { timeout: 60_000 }, async () => {
+test('a timeout, a riichi, a reconnect, a rematch, a Maneman and a stopped server give correct files', { timeout: 60_000 }, async () => {
   const windows = await server.fourSeated();
   expect(windows[1]!.room!.recorded).toBe(true);
-  const first = await start(windows, 1, SEED);
+  const first = await start(windows, 1, { seed: SEED });
   const random = seededRandom(5);
 
   // East does nothing at first.
@@ -126,7 +131,14 @@ test('a timeout, a riichi, a reconnect, a rematch and a stopped server give corr
   expect(final!.standings).toEqual(first.truth.final!.standings);
   const finished = file(1);
 
-  const second = await start(windows, 2, 'recorded-rematch');
+  const second = await start(windows, 2, REMATCH);
+  while (!second.truth.result) {
+    const seat = pendingSeats(second.truth)[0]!;
+    const { drawn } = windows[seat]!.room!.table!;
+    await second.step(seat, drawn ? { type: 'discard', tile: drawn } : { type: 'pass' }, 'player');
+  }
+  expect(second.truth.result.reason).toBe('maneman');
+  expect(second.actions[0]!.at(-1)).toEqual({ seat: 2, by: 'maneman', action: { type: 'maneman' } });
   while (second.truth.deal < 1 || second.actions.at(-1)!.length < 9) await second.next(random);
   await server.stop();
   second.check();

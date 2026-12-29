@@ -50,7 +50,7 @@ export function checkExport(text: string): { decisions: DecisionExport[]; hands:
   replay(record, {
     played(before, { by }, after) {
       // The seed of a replay is empty, and every text contains that.
-      if (by !== 'riichi') truths.push({ ...before, seed: 'the seed' });
+      if (by === 'player' || by === 'clock') truths.push({ ...before, seed: 'the seed' });
       if (after.result) ends.push(after);
     },
   });

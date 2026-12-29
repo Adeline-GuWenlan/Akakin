@@ -75,9 +75,11 @@ export class Table {
 
   private advance(seat: Seat, action: Action, now: number, by: Maker): void {
     const { deal, result } = this.state;
-    this.state = claimManeman(applyAction(this.state, seat, action));
+    const next = applyAction(this.state, seat, action);
+    this.state = claimManeman(next);
     // Leaving the result is no longer a part of the hand.
     if (!result) this.notes.actions.push({ seat, ms: this.clock.waited(seat, now), by, action });
+    if (this.state !== next) this.notes.actions.push({ seat, ms: 0, by: 'maneman', action: { type: 'maneman' } });
     if (this.state.deal !== deal) {
       this.clock.newHand();
       this.notes = this.newNotes(now);

@@ -26,6 +26,8 @@ class Match {
   private readonly read: number[];
   private readonly shown: string[];
   messages = 0;
+  /** How many times a window saw the tiles of somebody else's Open Riichi in a new message. */
+  shownToOthers = 0;
 
   private constructor(
     readonly windows: Window[],
@@ -58,6 +60,7 @@ class Match {
       const view = viewFor(this.truth, s);
       const text = JSON.stringify(view);
       if (text === this.shown[s]) continue;
+      if (view.players.some((player) => player.shown && player.seat !== s)) this.shownToOthers += 1;
       this.shown[s] = text;
       const window = this.windows[s]!;
       await window.until(() => window.log.length > this.read[s]!, 'the news');
@@ -109,6 +112,7 @@ test.each([
     match.expectNothingElse();
     expect(match.truth).toMatchObject({ round: 1, dealer: 3 });
     expect(match.messages).toBeGreaterThan(500);
+    if (n === 9) expect(match.shownToOthers).toBeGreaterThan(0);
     for (const w of match.windows) {
       const { final, decision } = w.room!.table!;
       expect(final).toEqual(match.truth.final);

@@ -9,7 +9,8 @@ import { digestOf, matchLog, type FinalLine, type HandLine, type LogLine } from 
 import { exportMatch, parseMatch, replay, summary } from '../../src/server/match-report';
 import { Room } from '../../src/server/room';
 import { SEATS } from '../../src/shared/seats';
-import { caller, sensible } from '../support/players';
+import { COPIED, JUNK, rig, type Deal } from '../support/deal';
+import { caller, sensible, type Style } from '../support/players';
 import { NAMES, ROOM_ID, recordMatch } from '../support/record';
 import { checkExport } from '../support/replays';
 
@@ -95,25 +96,108 @@ describe('the file', () => {
   });
 });
 
+/** Change the lines, and work out the digests again, as somebody who knows this program could. */
+function forge(text: string, change: (hands: HandLine[], final: FinalLine) => void): string {
+  const { header, hands, final } = parseMatch(text);
+  change(hands, final!);
+  let digest = '';
+  return [header, ...hands, final!].map((line) => JSON.stringify({ ...line, digest: (digest = digestOf(line, digest)) })).join('\n');
+}
+
+const verdict = (changed: string) => {
+  try {
+    replay(parseMatch(changed));
+    return 'the same';
+  } catch (error) {
+    return (error as Error).message;
+  }
+};
+
+/** A whole match: everybody discards what they draw in the first hand, unless `first` chooses, and then plays as usual. */
+function rigged(deal: Deal, first: Style = () => undefined as never): string {
+  let shuffle: string | null = null;
+  const choose: Style = (view, random) => {
+    shuffle ??= view.shuffleId;
+    if (view.shuffleId !== shuffle || view.result) return sensible(view, random);
+    return first(view, random) ?? view.decision!.actions.find((action) => (view.drawn ? action.type === 'discard' && action.tile === view.drawn : action.type === 'pass'))!;
+  };
+  recordMatch({ match: { seed: 'rigged', firstWall: rig(deal) }, seed: 60, choose }, { recordMatch: matchLog(folder) });
+  return texts()[0]!;
+}
+
+describe('a Maneman, which the server claims', () => {
+  const claimed = { seat: 2, ms: 0, by: 'maneman', action: { type: 'maneman' } };
+  const pays = { reason: 'maneman', special: [{ seat: 2, from: 0, limit: 'mangan' }] };
+
+  test('is recorded right after the discard, replayed and exported', () => {
+    const text = rigged({ ...COPIED, hands: [...JUNK] });
+    const [hand] = parseMatch(text).hands;
+    expect(hand!.actions.at(-2)).toMatchObject({ seat: 2, action: { type: 'discard' } });
+    expect(hand!.actions.at(-1)).toEqual(claimed);
+    expect(hand!.result).toMatchObject(pays);
+    expect(verdict(text)).toBe('the same');
+    const { decisions, hands } = checkExport(text);
+    expect(hands[0]!.events.at(-1)).toEqual({ type: 'end', reason: 'maneman' });
+    expect(hands[0]!.result).toMatchObject(pays);
+    // The player did not choose it, so it is nothing to learn from.
+    expect(decisions.filter(({ hand, view, choice }) => hand === 1 && view.decision!.actions[choice]!.type === 'maneman')).toEqual([]);
+  });
+
+  test.each([
+    ['is settled after somebody passed on a Ron', false, pays],
+    ['comes after a Ron on the same discard', true, { reason: 'win', wins: [{ seat: 1, from: 2 }] }],
+  ])('%s', (_, taken, result) => {
+    const text = rigged(COPIED, ({ decision, players }) =>
+      taken && players[2]!.discards.length === 6 ? decision!.actions.find((action) => action.type === 'ron')! : (undefined as never));
+    const [hand] = parseMatch(text).hands;
+    expect(hand!.actions.at(-2)).toEqual(claimed);
+    expect(hand!.actions.at(-1)).toMatchObject({ seat: 1, action: { type: taken ? 'ron' : 'pass' } });
+    expect(hand!.result).toMatchObject(result);
+    expect(verdict(text)).toBe('the same');
+    checkExport(text);
+  });
+
+  test('cannot be left out, or be somebody else\'s doing', () => {
+    const text = rigged(COPIED);
+    const { length } = parseMatch(text).hands[0]!.actions;
+    const changed = (change: (actions: HandLine['actions']) => void) => verdict(forge(text, ([hand]) => change(hand!.actions)));
+    expect(changed((actions) => void actions.splice(-2, 1))).toBe(`hand 1: action ${length - 1} was not made by "player"`);
+    expect(changed((actions) => void (actions.at(-2)!.by = 'player'))).toBe(`hand 1: action ${length - 1} was not made by "player"`);
+    expect(changed((actions) => void (actions.at(-2)!.action = { type: 'pass' }))).toBe(`hand 1: action ${length - 1} is not a Maneman`);
+    expect(changed((actions) => void (actions[0]!.by = 'maneman'))).toBe('hand 1: action 1 was not made by "maneman"');
+  });
+});
+
+test('an Open Riichi is recorded, replayed and exported with the tiles that it shows, and without its wait', () => {
+  // East waits for 4s and 7s with 5s 6s.
+  const deal: Deal = { hands: ['234678m234p56s88s', JUNK[1], JUNK[2], '147m369p28s12367z'], draws: '9m 1p 9p 9s', bury: '44477s7sg' };
+  const text = rigged(deal, ({ decision }) => decision!.actions.find((action) => action.type === 'riichi' && action.open)!);
+  expect(parseMatch(text).hands[0]!.actions[0]).toMatchObject({ seat: 0, action: { type: 'riichi', open: true } });
+  expect(verdict(text)).toBe('the same');
+  expect(text).not.toContain('waits');
+
+  const { decisions, hands } = checkExport(text);
+  expect(hands[0]!.events.find((event) => event.type === 'riichi')).toEqual({ type: 'riichi', seat: 0, open: true, shown: ['5sa', '6sa'] });
+  const later = decisions.filter(({ hand, events }) => hand === 1 && events > 3);
+  expect(new Set(later.map(({ seat }) => seat)).size).toBeGreaterThanOrEqual(3);
+  for (const { view } of later) expect(view.players.map(({ shown }) => shown)).toEqual([['5sa', '6sa'], null, null, null]);
+});
+
+test('a file of the first format is refused, and not called wrong', () => {
+  const [header, ...lines] = recorded(5).trimEnd().split('\n').map((line) => JSON.parse(line) as LogLine & { digest?: string });
+  let digest = '';
+  const old = [{ ...header!, format: 1 } as typeof header, ...lines].map((line) => {
+    const { digest: _, ...content } = line!;
+    return JSON.stringify({ ...content, digest: (digest = digestOf(content as LogLine, digest)) });
+  });
+  expect(verdict(old.join('\n'))).toBe('the format 1 is unknown, this program reads 2');
+});
+
 describe('a change is found', () => {
   let text: string;
   beforeEach(() => void (text = recorded(5)));
 
-  /** Change the lines, and work out the digests again, as somebody who knows this program could. */
-  function forged(change: (hands: HandLine[], final: FinalLine) => void): string {
-    const { header, hands, final } = parseMatch(text);
-    change(hands, final!);
-    let digest = '';
-    return [header, ...hands, final!].map((line) => JSON.stringify({ ...line, digest: (digest = digestOf(line, digest)) })).join('\n');
-  }
-  const verdict = (changed: string) => {
-    try {
-      replay(parseMatch(changed));
-      return 'the same';
-    } catch (error) {
-      return (error as Error).message;
-    }
-  };
+  const forged = (change: Parameters<typeof forge>[1]) => forge(text, change);
 
   test('nothing is wrong with the file itself', () => {
     expect(verdict(text)).toBe('the same');

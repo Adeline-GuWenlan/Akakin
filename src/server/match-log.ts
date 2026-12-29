@@ -15,10 +15,13 @@ import type { TileId } from '../engine/tiles';
 import type { Action, FinalResult, HandResult, MatchState } from '../engine/types';
 import type { Seat } from '../shared/seats';
 
-export const LOG_FORMAT = 1;
+export const LOG_FORMAT = 2;
 
-/** Who made an action: the player, the clock when the time was up, or the server after a riichi, when only one was possible. */
-export type Maker = 'player' | 'clock' | 'riichi';
+/**
+ * Who made an action: the player, the clock when the time was up, or the server. It discards after a riichi, when only one
+ * action was possible, and it claims a Maneman.
+ */
+export type Maker = 'player' | 'clock' | 'riichi' | 'maneman';
 
 export interface Played {
   seat: Seat;
