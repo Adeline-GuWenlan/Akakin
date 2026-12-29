@@ -205,11 +205,12 @@ export function River({ tiles, latest, label }: { tiles: readonly RiverTile[]; l
   );
 }
 
+/** The first meld lies at the far right, and each later one to the left of it, next to the hand. */
 export function Melds({ player, width, label }: { player: Pick<PlayerView, 'seat' | 'melds'>; width: number; label: string }) {
   if (player.melds.length === 0) return null;
   return (
     <span className="melds" role="group" aria-label={label} style={tileSize(width)}>
-      {player.melds.map((meld) => (
+      {player.melds.toReversed().map((meld) => (
         <MeldTiles key={meld.tiles[0]} meld={meld} seat={player.seat} />
       ))}
     </span>

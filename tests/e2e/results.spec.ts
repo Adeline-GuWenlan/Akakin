@@ -81,7 +81,7 @@ test('closed and open kans are told apart, with their fu', async ({ table }) => 
   // 3 han 70 fu is a mangan: 4,000 from each.
   await expectResult(table, 'win', ['+12,000', '−4,000', '−4,000', '−4,000'], NO_CHIPS, async (page) => {
     await expect(page.getByTestId('value')).toHaveText('Mangan: 3 han, 70 fu');
-    await expect(page.getByTestId('kans').locator('span')).toHaveText(['Closed Kan 9 sou: 32 fu', 'Open Kan 东: 16 fu']);
+    await expect(page.getByTestId('kans').locator('span')).toHaveText(['Open Kan 东: 16 fu', 'Closed Kan 9 sou: 32 fu']);
     expect(await fits(page)).toEqual({ cutOff: false, overlap: false });
   });
 });
