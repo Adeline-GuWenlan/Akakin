@@ -38,7 +38,7 @@ wait: an agent has to work it out from these tiles, as a human does. The order s
 
 1. Give the seat to an agent on the server, next to the place where `Table.play` handles a human's answer.
 2. When the seat's view has a `decision`, call `consult` with that view and its clock's `deadline`. After a riichi there is
-   one only if the seat could win or make a kan. Otherwise the server discards the drawn tile itself.
+   one only if the seat could win or make a kan. Otherwise the server discards the drawn tile itself. It also claims a Maneman itself.
 3. Pass the action to `Table.play` with the decision's `id`. A late answer is then refused like a late click.
 
 `tests/unit/connector.test.ts` plays a complete match with a test double and checks every way an answer can be refused.

@@ -36,7 +36,7 @@ They are the same in both formats.
 | `{type: 'ankan', tiles}` | All four tiles |
 | `{type: 'kakan', tile}` | The tile that is added to a pon |
 | `{type: 'chi', tiles}`, `{type: 'pon', tiles}`, `{type: 'kan', tiles}` | Calls a discard. `tiles` come from the caller's hand, as exact copies |
-| `{type: 'maneman'}` | Claims Maneman with one's own discard |
+| `{type: 'maneman'}` | Claims Maneman with one's own discard. The server does this, no player |
 | `{type: 'nine-terminals'}` | Ends the hand on the first draw |
 | `{type: 'pass'}` | Takes nothing of what is offered |
 
@@ -50,7 +50,7 @@ A write that fails does not stop the game. The next one then writes the whole fi
 
 | Field | Meaning |
 | --- | --- |
-| `format` | 1. It changes when a reader has to |
+| `format` | 2. It changes when a reader has to |
 | `rulesVersion`, `rules` | `RULES_VERSION`, and all constants of `src/engine/scoring/config.ts` as they were |
 | `time` | When the match started, in UTC |
 | `room`, `match` | The room, and the number of the match in it, from 1 |
@@ -66,8 +66,15 @@ A write that fails does not stop the game. The next one then writes the whole fi
 | `actions` | Every action in order: `seat`, `ms`, `by`, `action` |
 | `result` | `HandResult` of `src/engine/types.ts`. **Null: the server stopped in the middle of this hand** |
 
-`ms` is the time since the seat was asked. `by` is `player`, `clock` (the time was up), or `riichi`: after a riichi the server makes
-the only possible discard. Leaving the result screen is not recorded. A decision that somebody else's claim closed has no action.
+`ms` is the time since the seat was asked. Leaving the result screen is not recorded. A decision that somebody else's claim closed
+has no action. `by` is one of these:
+
+| `by` | Who made the action |
+| --- | --- |
+| `player` | The player's window. That includes the switches such as Auto discard: they press the buttons, and the server cannot tell |
+| `clock` | The server, because the time was up |
+| `riichi` | The server, after a riichi: the only possible discard |
+| `maneman` | The server, which claims a Maneman right after the discard that finishes it. `ms` is 0. If somebody can win on that discard, their `ron` or `pass` comes after it, and a Ron goes first |
 
 **Last line, `type: 'final'`,** with the final `standings`. It is there only if the match was finished.
 
@@ -78,6 +85,9 @@ off at the end cannot be told from a match that was not finished.
 
 The engine is deterministic: walls and actions are enough for everything else. A match can be checked only with the rules it
 was played with. If the constants differ, `--check` says so.
+
+**Format 1** was written by test versions before 2026-12-29. The commands name such files and leave them out. In it, a player claimed
+the Maneman, an Open Riichi showed its wait, and the result had no `pointLines`.
 
 ## The export
 
@@ -91,7 +101,7 @@ made. A hand that was not finished is left out.
 
 | Field | Meaning |
 | --- | --- |
-| `format` | 1 |
+| `format` | 2 |
 | `rulesVersion`, `rules` | As in the log: `rules.RULES` and `rules.YAKU_HAN` |
 | `specialTiles` | The red, gold and prismatic tiles of this deck: 17 in the game, 12 in the [training deck](#the-training-deck) |
 | `standings` | By place: `seat`, `place`, `points`, `overReturn`, `placeBonus`, `chips`, `chipPoints`, `total`. Null if the match was not finished |
@@ -106,7 +116,7 @@ made. A hand that was not finished is left out.
 | `events` | What everybody could see, in order: see below |
 | `result` | What the result screen shows. **Nobody knew it during the hand** |
 
-**`type: 'decision'`**: one for each decision that a seat made. A choice between several players' claims gives one record for each
+**`type: 'decision'`**: one for each decision that a seat made, or that the clock made for it. A choice between several players' claims gives one record for each
 seat that answered.
 
 | Field | Meaning |
@@ -125,12 +135,15 @@ In `view`:
 
 - `hand` is without the drawn tile, which is in `drawn`. After a call `drawn` is null, and `decision.actions` lacks the discards
   that swap calling forbids.
-- `players` is by seat. `discards` keeps called tiles, with `calledBy`. `riichi` is `riichi`, `open` or null. `openWaits` are kinds.
+- `players` is by seat. `discards` keeps called tiles, with `calledBy`. `riichi` is `riichi`, `open` or null.
+- `players[].shown` are the concealed tiles that an Open Riichi shows, in hand order, and null for everybody else. The wait is
+  written nowhere: it has to be worked out from these tiles, as the players do ([T10](ASSUMPTIONS.md#table)).
 - `decision.id` counts the decisions of the seat, and `events` holds only the latest events, in the form for the screens.
 - `shuffleId` names the wall. It tells nothing about the tiles, and it is not an input for learning.
 - `result` and `final` are always null here.
 
-Discards that the server makes after a riichi are no decisions. They are in the events. The player's drawn tile was that discard.
+What the server does by itself is no decision. Its discards after a riichi are in the events: the tile was the drawn one. A Maneman
+is the event `end` with that reason.
 
 **Events**
 
@@ -138,7 +151,7 @@ Discards that the server makes after a riichi are no decisions. They are in the 
 | --- | --- |
 | `{type: 'deal', indicator}` | The hand starts, with the first dora indicator |
 | `{type: 'draw', seat, rinshan}` | `rinshan`: the replacement tile after a kan. The tile itself is not public |
-| `{type: 'riichi', seat, open, waits}` | Always followed by the discard. `waits` are the kinds that an Open Riichi shows, otherwise null |
+| `{type: 'riichi', seat, open, shown}` | Always followed by the discard. `shown` are the tiles that an Open Riichi shows, as in the view, otherwise null |
 | `{type: 'discard', seat, tile, drawn, riichi}` | `drawn`: it was discarded as it was drawn. `riichi`: it declared the riichi |
 | `{type: 'chi' \| 'pon' \| 'daiminkan' \| 'ankan' \| 'kakan', seat, tiles, called, from}` | The meld as it lies on the table afterwards. The added tile of a kakan comes last |
 | `{type: 'dora', indicator}` | A new indicator after a kan that nobody robbed. It comes before the replacement tile |
