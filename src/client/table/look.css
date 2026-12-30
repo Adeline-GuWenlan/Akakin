@@ -6,7 +6,10 @@
 /* Red like a seal, for the dealer */
 .corner.dealer { fill: #a93226; stroke: #e58a72; }
 .lit { fill: #d5ab55; stroke: #efd59a; stroke-width: 0.8; stroke-linejoin: round; filter: drop-shadow(0 0 2px #06121acc); }
-.panel { fill: #07131bcc; }
+/* The ground behind the words in the centre, in shares of the middle, so that the settings can show it small. It has none if the pattern runs on. */
+.middle-ground { position: absolute; inset: 0; pointer-events: none; }
+.middle-ground.plain { inset: 22.33%; border-radius: 4.4%; background: #07131bcc; }
+.middle-ground.fade { background: radial-gradient(circle closest-side, #07131bd6 18.6%, #07131bce 28.0%, #07131bb7 37.3%, #07131b94 46.6%, #07131b6b 55.9%, #07131b42 65.2%, #07131b1f 74.6%, #07131b08 83.9%, #07131b00 93.2%); }
 .wind-tag { color: #f0c76c; }
 .wind-tag.dealer { color: #fff1dc; }
 .hand-name { color: #f0c76c; }

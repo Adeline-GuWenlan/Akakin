@@ -6,9 +6,12 @@ const PICTURES = import.meta.glob<string>('./table/looks/*.webp', { eager: true,
 /** `scripts/looks.mjs` draws the pictures: each pattern in each blue. The first of each is what everybody starts with. */
 export const PATTERNS = { 'pine-bough': 'Pine bough', inden: 'Dragonflies', kumiko: 'Basket weave' };
 export const BLUES = { kachi: 'Grey blue', sea: 'Night sea', ink: 'Ink' };
+/** What is behind the words in the centre: the pattern fades into a dark ground, runs on, or stops at a plain one. */
+export const CENTRES = { fade: 'Fading', open: 'Full pattern', plain: 'Plain' };
 export interface Look {
   pattern: keyof typeof PATTERNS;
   blue: keyof typeof BLUES;
+  centre: keyof typeof CENTRES;
 }
 
 const KEY = 'akakin:look';
@@ -17,10 +20,11 @@ let look = stored();
 
 /** Local storage, so that the choice is still there in the next match. It may be missing or hold anything. */
 function stored(): Look {
-  const start: Look = { pattern: 'pine-bough', blue: 'kachi' };
+  const start: Look = { pattern: 'pine-bough', blue: 'kachi', centre: 'fade' };
+  const known = <K extends string>(names: Record<K, string>, name: K | undefined, other: K) => (name && Object.hasOwn(names, name) ? name : other);
   try {
-    const { pattern, blue } = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Look>;
-    return { pattern: pattern && Object.hasOwn(PATTERNS, pattern) ? pattern : start.pattern, blue: blue && Object.hasOwn(BLUES, blue) ? blue : start.blue };
+    const { pattern, blue, centre } = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Look>;
+    return { pattern: known(PATTERNS, pattern, start.pattern), blue: known(BLUES, blue, start.blue), centre: known(CENTRES, centre, start.centre) };
   } catch {
     return start;
   }

@@ -1,5 +1,5 @@
 /** A faint gear in the corner of the window, on every screen. Nobody has to open it. */
-import { BLUES, PATTERNS, chooseLook, pictureOf, useLook, type Look } from './look';
+import { BLUES, CENTRES, PATTERNS, chooseLook, pictureOf, useLook, type Look } from './look';
 import './settings.css';
 
 const keys = <K extends string>(names: Record<K, string>) => Object.keys(names) as K[];
@@ -24,6 +24,17 @@ export function Settings() {
           {keys(PATTERNS).map((pattern) => (
             <Choice key={pattern} kind="pattern" value={pattern} look={look} label={PATTERNS[pattern]}>
               <img src={pictureOf({ ...look, pattern })} alt="" draggable={false} />
+            </Choice>
+          ))}
+        </fieldset>
+        <fieldset className="centres">
+          <legend>Centre</legend>
+          {keys(CENTRES).map((centre) => (
+            <Choice key={centre} kind="centre" value={centre} look={look} label={CENTRES[centre]}>
+              <span className="preview">
+                <img src={pictureOf(look)} alt="" draggable={false} />
+                <span className={`middle-ground ${centre}`} />
+              </span>
             </Choice>
           ))}
         </fieldset>

@@ -5,7 +5,7 @@
 .gear circle { fill: none; stroke: var(--text); stroke-width: 4.4; }
 
 .settings { position: fixed; inset: 54px 12px auto auto; margin: 0; width: 336px; max-width: calc(100vw - 24px); padding: 18px; border: 1px solid var(--edge); border-radius: 12px; background: var(--card);
-  color: var(--text); font-size: 15px; box-shadow: 0 10px 30px #000a; }
+  color: var(--text); font-size: 15px; box-shadow: 0 10px 30px #000a; max-height: calc(100vh - 66px); overflow: auto; }
 .settings:popover-open { display: grid; gap: 12px; }
 .settings h2 { font-size: 18px; }
 .settings p { color: var(--muted); font-size: 14px; }
@@ -15,6 +15,7 @@
 .settings img, .settings i { display: block; width: 100%; border-radius: 6px; outline: 1px solid var(--edge); }
 .settings img { aspect-ratio: 1; }
 .settings i { height: 30px; }
+.settings .preview { position: relative; display: block; width: 100%; border-radius: 6px; overflow: hidden; }
 .settings .kachi { background: linear-gradient(135deg, #4b6c7c, #203744 75%); }
 .settings .sea { background: linear-gradient(135deg, #37709f, #183550 75%); }
 .settings .ink { background: linear-gradient(135deg, #2c4557, #112331 60%); }

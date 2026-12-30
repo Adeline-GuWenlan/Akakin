@@ -1,4 +1,5 @@
 /** Each player's own look of the table. */
+import type { Locator } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { POSITIONS, paint } from './painted';
 
@@ -15,6 +16,7 @@ test('the look is there to change on every screen, and nobody is asked for it', 
   await gear.click();
   await expect(settings.getByRole('radio', { name: 'Pine bough' })).toBeChecked();
   await expect(settings.getByRole('radio', { name: 'Grey blue' })).toBeChecked();
+  await expect(settings.getByRole('radio', { name: 'Fading' })).toBeChecked();
   await settings.getByText('Dragonflies').click();
   await page.keyboard.press('Escape');
   await expect(settings).toBeHidden();
@@ -26,21 +28,74 @@ test('the look is there to change on every screen, and nobody is asked for it', 
   await settings.getByText('Night sea').click();
   await settings.getByText('Basket weave').click();
   await expect(page.locator('.look')).toHaveAttribute('src', /kumiko-sea/);
+  const centre = page.locator('.middle .middle-ground');
+  await expect(centre).toHaveClass('middle-ground fade');
+  await settings.getByText('Plain').click();
+  await expect(centre).toHaveClass('middle-ground plain');
+  await settings.getByText('Full pattern').click();
+  await expect(centre).toHaveClass('middle-ground open');
   await page.mouse.click(300, 600);
   await expect(settings).toBeHidden();
   await page.reload();
   await expect(page.locator('.look')).toHaveAttribute('src', /kumiko-sea/);
+  await expect(centre).toHaveClass('middle-ground open');
 });
 
 test('a stored look that does not exist gives way to the first one', async ({ page, origin }) => {
-  await page.addInitScript(() => localStorage.setItem('akakin:look', '{"pattern":"toString","blue":"red"}'));
+  await page.addInitScript(() => localStorage.setItem('akakin:look', '{"pattern":"toString","blue":"red","centre":"constructor"}'));
   await paint(page, origin, POSITIONS['start']!);
   await expect(page.locator('.look')).toHaveAttribute('src', picture);
+  await expect(page.locator('.middle .middle-ground')).toHaveClass('middle-ground fade');
+});
+
+test('a look stored before there was a choice of centre keeps its pattern', async ({ page, origin }) => {
+  await page.addInitScript(() => localStorage.setItem('akakin:look', '{"pattern":"inden","blue":"ink"}'));
+  await paint(page, origin, POSITIONS['start']!);
+  await expect(page.locator('.look')).toHaveAttribute('src', /inden-ink/);
+  await expect(page.locator('.middle .middle-ground')).toHaveClass('middle-ground fade');
+});
+
+test('every choice can be reached in a low window and in a narrow one', async ({ page, origin }) => {
+  for (const [width, height] of [[1280, 600], [1280, 420], [390, 700]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto(origin);
+    await page.getByRole('button', { name: 'Table settings' }).click();
+    const settings = page.getByRole('region', { name: 'Table settings' });
+    const box = (await settings.boundingBox())!;
+    expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height, `${width}×${height}`).toBe(true);
+    for (const name of ['Basket weave', 'Plain', 'Ink', 'Pine bough', 'Fading', 'Grey blue']) {
+      await settings.getByText(name, { exact: true }).click();
+      await expect(settings.getByRole('radio', { name })).toBeChecked();
+    }
+  }
 });
 
 test('the honba are not drawn on the table, and the words are still there to be read out', async ({ page, origin }) => {
   for (const honba of [0, 1, 12]) {
     await paint(page, origin, { ...POSITIONS['ordinary']!, honba });
     await expect(page.getByTestId('honba')).toHaveText(`${honba} honba`);
+  }
+});
+
+test('the ground of the centre lies inside the ring of the numbers, on the table and in the settings', async ({ page, origin }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await paint(page, origin, POSITIONS['large numbers']!);
+  await page.getByRole('button', { name: 'Table settings' }).click();
+  const settings = page.getByRole('region', { name: 'Table settings' });
+  const inset = (ground: Locator) =>
+    ground.evaluate((element) => {
+      const { left, top, right, bottom } = element.getBoundingClientRect();
+      const around = element.parentElement!.getBoundingClientRect();
+      return [left - around.left, top - around.top, around.right - right, around.bottom - bottom].map((away) => Math.round((away / around.width) * 100));
+    });
+  for (const [name, kind, away] of [['Plain', 'plain', 22], ['Full pattern', 'open', 0], ['Fading', 'fade', 0]] as const) {
+    await settings.getByText(name).click();
+    const drawn = page.locator(`.middle .middle-ground.${kind}`);
+    expect(await inset(drawn), name).toEqual([away, away, away, away]);
+    expect(await inset(settings.locator(`.middle-ground.${kind}`)), `${name}, small`).toEqual([away, away, away, away]);
+    // Nothing else of the page gives it a colour or a border.
+    await expect(drawn).toHaveCSS('border-top-width', '0px');
+    await expect(drawn).toHaveCSS('background-color', kind === 'plain' ? 'rgba(7, 19, 27, 0.8)' : 'rgba(0, 0, 0, 0)');
+    await expect(drawn).toHaveCSS('background-image', kind === 'fade' ? /^radial-gradient/ : 'none');
   }
 });
