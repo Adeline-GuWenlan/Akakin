@@ -44,7 +44,7 @@ function WideParts({ sizes, active, dealer }: { sizes: PhoneSizes; active: Posit
   const up = (points: readonly Point[]) => points.map(([x, y]): Point => [x, h - y]);
   const slant: Point = [(f + c) / 2, h - (f + c) / 2];
   const wind: Point[] = [[0, h - c], [0, h], [c, h], [c, h - f], [f, h - c]];
-  const low: Point[] = [[f + sideRing, h - f - ring], slant, [c, h - f]];
+  const low: Point[] = [[f + ring, h - f - ring], slant, [c, h - f]];
   const lower = [...low, ...left(low).reverse()];
   const beside: Point[] = [[f + sideRing, h - f - ring], slant, [f, h - c]];
   const sideways = [...beside, ...up(beside).reverse()];

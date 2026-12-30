@@ -435,6 +435,43 @@ test('nothing moves under the finger when the bars of the browser come and go', 
   }
 });
 
+test('every number stays in its own part of the middle, also when it is long and its player has the turn', async ({ page, origin }) => {
+  for (const [width, height] of [[844, 340], [667, 331], [915, 412]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const [points, chips] of [[25_000, 20], [123_400, 88], [-101_300, -41]] as const)
+      for (const active of [0, 1, 2, 3] as const) {
+        const four = <T>(value: T) => [value, value, value, value];
+        await paint(page, origin, { points: four(points), chips: four(chips), riichi: four('riichi'), active, dealer: active, round: 1, remaining: 69 });
+        await page.evaluate(() => document.fonts.load('16px "Akakin Text"'));
+        const wrong = await page.evaluate(() => {
+          const lit = document.querySelector<SVGPathElement>('.lit')!;
+          const toShape = lit.getScreenCTM()!.inverse();
+          const side = ['bottom', 'right', 'top', 'left'].find((name) => lit.classList.contains(name))!;
+          const parts = [...document.querySelectorAll('.points, .chips, .hand-name, .remaining strong, .player .wind-tag, .slot')].map((element) => {
+            const range = document.createRange();
+            const text = [...element.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim());
+            if (text) range.selectNode(text);
+            const box = (text ? range : element).getBoundingClientRect();
+            const turned = element.closest('.left, .right') !== null;
+            // The box of a text is higher than its letters, by a sixth on each side.
+            const [dx, dy] = !text ? [0, 0] : turned ? [box.width / 6, 0] : [0, box.height / 6];
+            const own = element.closest(`.numbers.${side}`) !== null;
+            return { name: `${element.className} ${element.textContent}`, own, left: box.left + dx, right: box.right - dx, top: box.top + dy, bottom: box.bottom - dy };
+          });
+          const middle = document.querySelector('.middle')!.getBoundingClientRect();
+          return parts.flatMap((a, i) => [
+            ...(a.left >= middle.left && a.right <= middle.right && a.top >= middle.top && a.bottom <= middle.bottom ? [] : [`${a.name} leaves the middle`]),
+            ...parts.slice(i + 1).filter((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom).map((b) => `${a.name} touches ${b.name}`),
+            ...(a.own && [[a.left, a.top], [a.right, a.top], [a.left, a.bottom], [a.right, a.bottom]].some(([x, y]) => !lit.isPointInFill(new DOMPoint(x, y).matrixTransform(toShape)))
+              ? [`${a.name} leaves the gold part (${side})`]
+              : []),
+          ]);
+        });
+        expect(wrong, `${width}×${height}, ${points}`).toEqual([]);
+      }
+  }
+});
+
 // --- What is not always there ---
 
 test('the settings take a finger, fit the screen, and every choice works by touch', async ({ page, origin }) => {

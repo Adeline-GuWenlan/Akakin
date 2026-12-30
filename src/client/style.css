@@ -16,7 +16,9 @@
 }
 * { box-sizing: border-box; }
 body, h1, h2, h3, p, ul { margin: 0; }
-main { max-width: 1120px; margin: 0 auto; padding: 24px; display: grid; gap: 20px; }
+/* The page goes on behind a notch and the home bar of a phone, and its text does not. */
+main { max-width: 1120px; margin: 0 auto; padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  display: grid; gap: 20px; }
 header { display: flex; justify-content: space-between; align-items: baseline; }
 h1 { font-size: 1.5rem; letter-spacing: 0.01em; }
 h2 { font-size: 1.25rem; }

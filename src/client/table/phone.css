@@ -20,7 +20,7 @@ html:has(.viewport.small) { overflow: hidden; overscroll-behavior: none; }
 .phone :is(.lit, .corner) { transform: none; }
 .phone .round { inset: calc(var(--frame) + var(--ring)) calc(var(--frame) + var(--side-ring)); }
 .phone .hand-name { inset: 6% 0 auto; font-size: calc(var(--digits) + 0.5px); }
-.phone .remaining { inset: 38% 0 auto; font-size: calc(var(--digits) * 2.1); }
+.phone .remaining { inset: 38% 0 auto; font-size: var(--remaining); }
 .phone .middle-ground.plain { inset: calc(var(--frame) + var(--ring)) calc(var(--frame) + var(--side-ring)); }
 .phone .middle-ground.fade { background-image: radial-gradient(ellipse closest-side, #07131bd6 18.6%, #07131bce 28.0%, #07131bb7 37.3%, #07131b94 46.6%, #07131b6b 55.9%, #07131b42 65.2%, #07131b1f 74.6%, #07131b08 83.9%, #07131b00 93.2%); }
 .phone .numbers { --out: calc(var(--middle-height) / 2 - var(--frame) - var(--ring) / 2); left: var(--centre-x); height: var(--ring); line-height: var(--ring); gap: 6px;

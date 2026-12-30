@@ -194,17 +194,19 @@ export const PhoneContext = createContext<Phone | null>(null);
 
 /** The lines in the middle, from the edge inwards: the frame with the sticks, the ring with the numbers, the panel. */
 export function middleLines({ middle: { height } }: PhoneSizes) {
-  const digits = Math.min(18, Math.max(12, Math.floor(height * 0.134 * 2) / 2));
-  return { digits, frame: height * 0.092, ring: digits + 3, sideRing: 2 * digits + 5, corner: height * 0.22 };
+  const digits = Math.min(16, Math.max(12, Math.floor(height * 0.134 * 2) / 2));
+  const frame = height * 0.092;
+  const ring = digits + 3;
+  return { digits, frame, ring, remaining: (height - 2 * (frame + ring)) * 0.56, sideRing: 2 * digits + 5, corner: height * 0.22 };
 }
 
 /** Everything that phone.css needs to know */
 export function phoneStyle({ sizes, laid, rows, gear }: Phone): CSSProperties {
-  const { frame, ring, sideRing, corner, digits } = middleLines(sizes);
+  const { frame, ring, sideRing, corner, digits, remaining } = middleLines(sizes);
   const px = {
     'stage-width': sizes.width, 'stage-height': sizes.height, own: sizes.own, river: sizes.river, 'hand-left': sizes.handLeft, 'hand-top': sizes.handTop, 'row-top': sizes.rowTop,
     'centre-x': sizes.x, centre: sizes.y, 'middle-width': sizes.middle.width, 'middle-height': sizes.middle.height, side: sizes.side, 'side-row': SIDE_ROW,
-    'river-half': riverHalf(sizes.river), frame, ring, 'side-ring': sideRing, corner, digits,
+    'river-half': riverHalf(sizes.river), frame, ring, 'side-ring': sideRing, corner, digits, remaining,
     'left-depth': laid.left.depth, 'right-depth': laid.right.depth, 'back-long': BACK.long, 'back-thick': BACK.thick,
     'top-depth': laid.top.depth, 'lowest-row': rows.lowest, switches: rows.switches, gear,
   };
