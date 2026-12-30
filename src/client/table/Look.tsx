@@ -10,8 +10,8 @@ export function Look({ active }: { active: Position | null }) {
       {active && (
         // One part of the frame: a trapezoid from the edge, with its round corners, to the centre
         <svg className={`lit ${active}`} viewBox="0 0 206 206" aria-hidden>
-          <path d="M36 170L2.05 203.95A7 7 0 0 0 7 206H199A7 7 0 0 0 203.95 203.95L170 170Z" />
-          <path className="arrow" d="M28 195.5h12l-6 7ZM166 195.5h12l-6 7Z" />
+          <path d="M42 164L2.05 203.95A7 7 0 0 0 7 206H199A7 7 0 0 0 203.95 203.95L164 164Z" />
+          <path className="arrow" d="M22 195h12l-6 7ZM172 195h12l-6 7Z" />
         </svg>
       )}
     </>

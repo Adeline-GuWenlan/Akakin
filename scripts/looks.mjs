@@ -10,7 +10,7 @@ const BLUES = ['kachi', 'sea', 'ink'];
 
 /** Runs in the page. One unit is a pixel of the table, and the picture has `K` of its own for each. */
 function draw(look, blue, K) {
-  const S = 206, D = 36, N = S * K;
+  const S = 206, D = 42, N = S * K;
   // The shade in the folds, the blue itself, and the tone of the light on it
   const [dark, base, light] = {
     kachi: [[8, 20, 27], [32, 55, 68], [104, 142, 160]],

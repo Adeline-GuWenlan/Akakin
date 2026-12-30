@@ -3,6 +3,7 @@ import type { Meld } from '../../engine/scoring/types';
 import { isSpecial, sortTiles, type Kind, type TileId } from '../../engine/tiles';
 import type { PlayerView } from '../../engine/view';
 import type { RoomView, TableView } from '../../shared/protocol';
+import { roundLabel, roundWinds } from '../../shared/names';
 import { SEATS, STARTING_WINDS, positionOf, type Seat } from '../../shared/seats';
 import type { Session, SessionState } from '../session';
 import { FinalScreen } from './Final';
@@ -87,6 +88,10 @@ function HandInfo({ table }: { table: TableView }) {
   return (
     <div className="hand-info">
       <Indicators tiles={table.doraIndicators} label="Dora indicators" />
+      <h2 className="round-winds">
+        <span aria-hidden>{roundWinds(table.round)}</span>
+        <span className="unseen">{roundLabel(table.round, table.dealer)}</span>
+      </h2>
       <ShuffleId table={table} />
     </div>
   );

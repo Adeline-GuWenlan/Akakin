@@ -50,3 +50,11 @@ for (const [name, position] of Object.entries(POSITIONS))
       expect(touching.map((b) => `${a.name} touches ${b.name}`)).toEqual([]);
     }
   });
+
+test('the corner under the dora names the two round winds', async ({ page, origin }) => {
+  for (const [round, winds] of [[0, '东西'], [1, '南北']] as const) {
+    await paint(page, origin, { round });
+    await expect(page.locator('.round-winds').getByText(winds, { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: `${winds} round, hand 1` })).toBeAttached();
+  }
+});

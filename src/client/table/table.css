@@ -32,6 +32,7 @@
 .indicators .tiles { gap: 3px; }
 .shuffle-id { color: var(--muted); font-size: 12px; }
 .shuffle-id code { user-select: all; }
+.round-winds { color: var(--muted); font-size: 15px; font-weight: 400; line-height: 1.2; letter-spacing: 0.12em; }
 .caption { color: var(--muted); font-size: 13px; }
 
 /* One side of the table, turned around the centre of the middle. Its river starts at the edge of the middle. */

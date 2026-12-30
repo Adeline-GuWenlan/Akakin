@@ -1,5 +1,5 @@
-/** The middle of the table: how many tiles are left, the honba and everybody's numbers. The round and the sticks are only said to screen readers. And the words next to each player's side. */
-import { kindLabel, roundLabel } from '../../shared/names';
+/** The middle of the table: how many tiles are left, the honba and everybody's numbers. The sticks that are left over are only said to screen readers. And the words next to each player's side. */
+import { kindLabel } from '../../shared/names';
 import type { RoomView, TableView } from '../../shared/protocol';
 import { SEATS, positionOf, type Seat } from '../../shared/seats';
 import { Look } from './Look';
@@ -10,20 +10,14 @@ export function Middle({ room, table }: { room: RoomView; table: TableView }) {
   return (
     <section className="middle" aria-label="Round and wall">
       <Look active={table.active === null ? null : positionOf(table.you, table.active)} />
-      {SEATS.map(
-        (seat) =>
-          table.players[seat]!.stick && (
-            <i
-              key={seat}
-              className={`stick ${positionOf(table.you, seat)}`}
-              role="img"
-              aria-label={`Riichi stick of ${nameOf(room, seat)}`}
-              data-testid={`stick-${seat}`}
-            />
-          ),
-      )}
+      {SEATS.map((seat) => (
+        <span key={seat} className={`slot ${positionOf(table.you, seat)}`}>
+          {table.players[seat]!.stick && (
+            <i className="stick" role="img" aria-label={`Riichi stick of ${nameOf(room, seat)}`} data-testid={`stick-${seat}`} />
+          )}
+        </span>
+      ))}
       <div className="round">
-        <h2 className="unseen">{roundLabel(table.round, table.dealer)}</h2>
         <p className="remaining">
           <strong data-testid="remaining">{table.remaining}</strong>
           <span className="unseen"> tiles left</span>
@@ -76,7 +70,7 @@ export function Player({ room, table, seat }: { room: RoomView; table: TableView
         </h3>
         {player.riichi && <p className={`riichi-tag ${player.riichi}`}>{player.riichi === 'open' ? 'Open Riichi' : 'Riichi'}</p>}
       </div>
-      <p className={`numbers ${position}`}>
+      <p className={`numbers ${position}${`${points(player.points)}${points(player.chips)}`.length > 9 ? ' long' : ''}`}>
         <span className="wind-tag" data-testid={`wind-${seat}`} data-active={active}>
           {kindLabel(player.wind)}
         </span>
