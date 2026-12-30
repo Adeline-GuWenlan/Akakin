@@ -21,7 +21,7 @@
 .chips { display: inline-flex; align-items: baseline; gap: 3px; font-size: 15px; font-variant-numeric: tabular-nums; }
 /* Long numbers are a little smaller, so that they stay between the slanted ends of their side. */
 .long { gap: 5px; }
-.long .points { font-size: 18px; }
+.long .points { font-size: 17px; }
 /* The wind of a player is in the corner at their left hand. The outline keeps the thin strokes clear on ordinary screens. */
 .wind-tag { position: absolute; left: 640px; top: var(--centre); font-family: 'Akakin Winds', serif; font-size: 22px; line-height: 1; -webkit-text-stroke: 0.5px;
   transform: translate(-50%, -50%) rotate(var(--turn, 0deg)) translate(-93px, 93px); }

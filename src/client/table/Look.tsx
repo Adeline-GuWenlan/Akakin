@@ -5,7 +5,8 @@ import { pictureOf, useLook } from '../look';
 // wind, then a ring of 31 for the numbers, then the panel in the centre, which is in look.css.
 const RING = 'M46 21H178L203 46V178L178 203H46L21 178V46Z';
 const CORNER = 'M0 178V217A7 7 0 0 0 7 224H46V203L21 178Z';
-const SIDE = 'M52 172H172L190.5 190.5L178 203H46L33.5 190.5Z';
+// A trapezoid with its long side at the frame, between the corners
+const SIDE = 'M58 172H166L178 203H46Z';
 
 /** The ground of the middle with its parts, the lit side of the player whose turn it is, and the red corner of the dealer. */
 export function Look({ active, dealer }: { active: Position | null; dealer: Position }) {

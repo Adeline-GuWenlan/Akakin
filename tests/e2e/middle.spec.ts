@@ -67,6 +67,38 @@ for (const [name, position] of Object.entries(POSITIONS))
     }
   });
 
+test('the light of a turn is a trapezoid with its long side at the frame, around even the longest numbers', async ({ page, origin }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  for (const active of [0, 1, 2, 3] as const) {
+    await paint(page, origin, { active, points: Array(4).fill(-123_400), chips: Array(4).fill(-88) });
+    await expect(page.locator('.lit')).toHaveCount(1);
+    const { widths, outside } = await page.evaluate(() => {
+      const lit = document.querySelector<SVGPathElement>('.lit')!;
+      const { x, y, width, height } = lit.getBBox();
+      // From the side at the panel to the side at the frame
+      const widths = [0.02, 0.25, 0.5, 0.75, 0.98].map((down) => {
+        let inside = 0;
+        for (let at = x; at <= x + width; at += 0.25) if (lit.isPointInFill(new DOMPoint(at, y + height * down))) inside += 0.25;
+        return inside;
+      });
+      const side = ['bottom', 'right', 'top', 'left'].find((name) => lit.classList.contains(name))!;
+      const toPath = lit.getScreenCTM()!.inverse();
+      const outside = [...document.querySelectorAll(`.numbers.${side} :is(.points, .chips)`)].flatMap((part) => {
+        const words = document.createRange();
+        words.selectNode([...part.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim())!);
+        const { left, top, right, bottom } = words.getBoundingClientRect();
+        // The box of a text is higher than its digits, by a sixth on each side.
+        const [dx, dy] = side === 'left' || side === 'right' ? [(right - left) / 6, 0] : [0, (bottom - top) / 6];
+        const corners = [left + dx, right - dx].flatMap((px) => [top + dy, bottom - dy].map((py) => new DOMPoint(px, py).matrixTransform(toPath)));
+        return corners.every((corner) => lit.isPointInFill(corner)) ? [] : [part.textContent];
+      });
+      return { widths, outside };
+    });
+    for (const [i, width] of widths.entries()) if (i > 0) expect(width, `player ${active}: ${widths}`).toBeGreaterThan(widths[i - 1]!);
+    expect(outside, `player ${active}`).toEqual([]);
+  }
+});
+
 test('the panel names the hand, and the corner of its dealer is red', async ({ page, origin }) => {
   const sides = ['bottom', 'right', 'top', 'left'];
   for (const [round, dealer, words] of [[0, 0, 'East 1'], [0, 2, 'East 3'], [1, 1, 'South 2'], [1, 3, 'South 4']] as const) {
