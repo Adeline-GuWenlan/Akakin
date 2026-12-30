@@ -7,9 +7,9 @@ const WINDOWS = [[1280, 720], [1366, 768], [1440, 900], [1920, 1080], [1280, 600
 const BUTTONS = '.actions button';
 const SWITCHES = '.switches button';
 /** What no button may cover. */
-const PLAYER = ['.clock', '.prompt', '.own-tile .tile', '.own-melds .tile', '.chooser', '.words', '.numbers', SWITCHES];
+const PLAYER = ['.gear', '.clock', '.prompt', '.own-tile .tile', '.own-melds .tile', '.chooser', '.words', '.numbers', SWITCHES];
 /** What no switch may touch: everything else on the table. */
-const TABLE = ['.words', '.numbers', '.hand-info > *', '.tile', '.middle', '.clock', '.prompt', '.chooser', BUTTONS];
+const TABLE = ['.gear', '.words', '.numbers', '.hand-info > *', '.tile', '.middle', '.clock', '.prompt', '.chooser', BUTTONS];
 
 /** What the tiles of an Open Riichi may not touch. */
 const AROUND = ['.words', '.numbers', '.hand-info > *', '.river .tile', '.own-tile .tile', '.middle', '.clock', '.prompt', BUTTONS, SWITCHES];

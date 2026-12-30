@@ -1,11 +1,14 @@
-/* What the middle looks like. Its ground is a picture, see Look.tsx. */
+/* What the middle looks like. Its ground is a picture, see look.ts. */
 .look { border-radius: 7px; box-shadow: 0 0 0 1px #07141b, 0 4px 12px 1px #000a; user-select: none; }
-.lit { border-radius: 0 0 0 7px; background: linear-gradient(#cda04a, #d9b264 55%, #c79a45); box-shadow: inset 0 0 0 1px #efd59a99, 0 0 3px #06121acc; }
-.lit.top { border-radius: 0 7px 0 0; }
+.lit { position: absolute; inset: 0; transform: rotate(var(--turn, 0deg)); fill: #d5ab55; stroke: #efd59a; stroke-width: 0.8; stroke-linejoin: round; filter: drop-shadow(0 0 2px #06121acc); }
+/* The arrows say whose turn it is without any color. */
+.lit .arrow { fill: #241a06; stroke: none; }
 .wind-tag { color: #f0c76c; }
-.carried, .remaining { color: #d5dfe6; }
-.remaining strong { color: var(--text); }
+.remaining { color: var(--text); }
 .numbers, .round { text-shadow: 0 1px 2px #06121ab3; }
 .active .numbers { text-shadow: none; }
 .active .numbers, .active .numbers .wind-tag { color: #241a06; }
 .active .chip { background: #fff3d0; }
+.lamp { fill: #1b0c12; stroke: #a9bccb66; stroke-width: 0.8; }
+.lamp.on { fill: #ff3b2f; stroke: #ffb3a4; }
+.halo { fill: #ff3b2f; opacity: 0.28; }

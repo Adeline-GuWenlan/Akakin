@@ -1,33 +1,25 @@
 /* The middle of the table and the words at its sides. What the middle looks like is in look.css. */
-/* A square. The four sides lie around its centre like the mats of a tea room, so that no numbers meet in a corner. */
-.stage { --middle: 206px; --deep: 40px; }
+/* A square. Its four sides meet in the corners like the parts of a frame. */
+.stage { --middle: 206px; --deep: 36px; }
 .middle { position: absolute; left: 640px; top: 328px; width: var(--middle); height: var(--middle); transform: translate(-50%, -50%); }
 .look { position: absolute; inset: 0; width: 100%; height: 100%; }
-.round { position: absolute; inset: var(--deep); display: grid; place-content: center; justify-items: center; gap: 2px; text-align: center; line-height: 1.2; }
-.round h2 { width: 112px; font-size: 15px; }
-.remaining { font-size: 13px; white-space: nowrap; }
-.remaining strong { font-size: 32px; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.carried { display: grid; font-size: 13px; }
+.lit.left, .numbers.left { --turn: 90deg; }
+.lit.right, .numbers.right { --turn: -90deg; }
+.lit.top { --turn: 180deg; }
+.round { position: absolute; inset: var(--deep); }
+.remaining { position: absolute; inset: 24px 0 auto; text-align: center; font-size: 48px; line-height: 1; font-variant-numeric: tabular-nums; }
+.lamps { position: absolute; inset: 0; pointer-events: none; }
 
-/* One player's side: from the corner on its left to the next side. It is turned at the left and right, and never upside down. */
-.side { --along: calc(var(--deep) / -2); --out: calc((var(--middle) - var(--deep)) / 2); position: absolute; width: calc(var(--middle) - var(--deep)); height: var(--deep);
-  left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(var(--turn, 0deg)) translate(var(--along), var(--out)); }
-.side.left { --turn: 90deg; }
-.side.right { --turn: -90deg; }
-.side.top { --along: calc(var(--deep) / 2); --out: calc((var(--deep) - var(--middle)) / 2); }
-
-/* The wind has the corner. Points and chips stand in the middle of the side. The stick has the 11 pixels outside of them. */
-.numbers { left: 640px; top: 328px; display: flex; align-items: center; justify-content: space-around; padding-bottom: 10px; line-height: 1; white-space: nowrap; }
-.numbers.top { flex-direction: row-reverse; padding: 10px 0 0; }
-.wind-tag { flex: none; width: var(--deep); text-align: center; font-size: 20px; font-weight: 700; }
-.amounts { flex: 1; display: flex; align-items: baseline; justify-content: center; gap: 8px; }
+/* One player's side. It is turned at the left and right, and never upside down. The stick has the 11 pixels outside of the numbers. */
+.numbers { position: absolute; left: 640px; top: 328px; width: var(--middle); height: var(--deep); padding-bottom: 11px; display: flex; align-items: center; justify-content: center; gap: 6px; line-height: 1;
+  white-space: nowrap; transform: translate(-50%, -50%) rotate(var(--turn, 0deg)) translateY(calc((var(--middle) - var(--deep)) / 2)); }
+.numbers.top { padding: 11px 0 0; transform: translate(-50%, -50%) translateY(calc((var(--deep) - var(--middle)) / 2)); }
+.wind-tag { font-size: 18px; font-weight: 700; }
+.amounts { display: flex; align-items: baseline; gap: 6px; }
 .points { font-size: 17px; font-variant-numeric: tabular-nums; }
 .chips { display: inline-flex; align-items: baseline; gap: 3px; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .chip { align-self: center; width: 13px; height: 13px; border-radius: 50%; background: #e3b04b; border: 3px dotted #6e4a0b; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-/* The arrow says whose turn it is without any color. */
-.active .numbers::before { content: ''; position: absolute; left: calc(var(--deep) / 2 - 7px); bottom: 3px; width: 14px; height: 8px; background: currentColor; clip-path: polygon(0 0, 100% 0, 50% 100%); }
-.top.active .numbers::before { left: auto; right: calc(var(--deep) / 2 - 7px); bottom: auto; top: 3px; transform: scaleY(-1); }
 
 /* The blue stick of 1,000 points lies between the numbers and the river of the player who paid it. */
 .stick { position: absolute; left: 50%; top: 50%; width: 116px; height: 7px; border-radius: 4px; transform: translate(-50%, -50%) rotate(var(--turn, 0deg)) translateY(calc(var(--middle) / 2 - 7px));

@@ -1,15 +1,16 @@
 // Draws the grounds for the middle of the table: node scripts/looks.mjs <folder> [look,look] [blue,blue]
-// The first look and the first blue are the ones in src/client/table/looks. The game only shows the pictures, so none of this costs anything while playing.
+// The pictures in src/client/table/looks are all of them. The game only shows them, so none of this costs anything while playing.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { availableParallelism } from 'node:os';
 import { chromium } from '@playwright/test';
 
-const LOOKS = ['pine-bough', 'pine-clouds', 'asanoha', 'kikko', 'leather', 'inden', 'wood', 'kumiko'];
+const LOOKS = ['pine-bough', 'inden', 'kumiko'];
 const BLUES = ['kachi', 'sea', 'ink'];
 
 /** Runs in the page. One unit is a pixel of the table, and the picture has `K` of its own for each. */
 function draw(look, blue, K) {
-  const S = 206, D = 40, N = S * K;
+  const S = 206, D = 36, N = S * K;
   // The shade in the folds, the blue itself, and the tone of the light on it
   const [dark, base, light] = {
     kachi: [[8, 20, 27], [32, 55, 68], [104, 142, 160]],
@@ -49,11 +50,11 @@ function draw(look, blue, K) {
   /** Light from above the middle, a little towards the top, as on the felt. */
   const glow = (x, y) => 1 - smooth(0, 150, Math.hypot(x - 103, (y - 92) * 1.05));
 
-  /** Which side a place belongs to: 0 bottom, 1 left, 2 top, 3 right, or -1 for the centre. And how far it is from the next line. */
+  /** Which side a place belongs to: 0 bottom, 1 left, 2 top, 3 right, or -1 for the centre. The sides meet in the corners like the parts of a frame.
+   *  Then the way along that side, the way in from its edge, and how far it is to the next line. */
   const place = (x, y) => {
-    const side = y > S - D && x < S - D ? 0 : x < D && y < S - D ? 1 : y < D && x > D ? 2 : x > S - D && y > D ? 3 : -1;
-    const [u, v] = side < 0 ? [x - D, y - D] : side === 0 ? [x, S - y] : side === 1 ? [y, x] : side === 2 ? [S - x, y] : [S - y, S - x];
-    const line = side < 0 ? Math.min(u, v, S - 2 * D - u, S - 2 * D - v) : Math.min(D - v, S - D - u);
+    const edges = [S - y, x, y, S - x], v = Math.min(...edges), side = v < D ? edges.indexOf(v) : -1, u = side % 2 === 0 ? x : y;
+    const line = side < 0 ? v - D : Math.min(D - v, (u - v) / Math.SQRT2, (S - u - v) / Math.SQRT2);
     return [side, u, v, Math.max(0, line)];
   };
   const rim = (x, y) => Math.min(x, y, S - x, S - y);
@@ -101,7 +102,7 @@ function draw(look, blue, K) {
   };
   /** The four sides are only hinted at: a fine dark line, and light on its edge. */
   const lines = (tone = 0.55) => {
-    const path = () => { out.beginPath(); out.moveTo(0, S - D); out.lineTo(S - D, S - D); out.moveTo(D, 0); out.lineTo(D, S - D); out.moveTo(S, D); out.lineTo(D, D); out.moveTo(S - D, S); out.lineTo(S - D, D); out.stroke(); };
+    const path = () => { out.beginPath(); for (const [x, y] of [[0, 0], [S, 0], [0, S], [S, S]]) { out.moveTo(x, y); out.lineTo(x ? S - D : D, y ? S - D : D); } out.rect(D, D, S - 2 * D, S - 2 * D); out.stroke(); };
     out.lineWidth = 1; out.strokeStyle = rgb(dark, tone); path();
     out.save(); out.translate(0.7, 0.8); out.lineWidth = 0.5; out.strokeStyle = rgb(light, tone * 0.3); path(); out.restore();
   };
@@ -187,107 +188,45 @@ function draw(look, blue, K) {
       for (const [x, y, a, s] of pads) pad(g, x, y, a, s, ink, 0.06);
       lay(g, 0.62, 0.42); calm(); lines(0.5); edge(0.55);
     },
-    'pine-clouds'() {
-      ground();
-      const twig = (g, x, y, angle, size) => {
-        const go = (d, a) => [x + Math.cos(angle + a) * d * size, y + Math.sin(angle + a) * d * size];
-        bough(g, [go(-14, 0.2), [x, y], go(16, 0.18), go(32, -0.12), go(46, 0.06)], 5 * size, 1.3, ink);
-        bough(g, [go(8, 0.1), go(20, 0.62), go(32, 0.72)], 2.4 * size, 1, ink); bough(g, [go(18, 0.15), go(28, -0.5), go(38, -0.62)], 2.2 * size, 0.9, ink);
-        for (const [d, a, turn, s] of [[46, 0.06, 0, 15], [32, 0.72, 0.8, 14], [38, -0.62, -0.75, 14], [30, 0.05, -0.35, 11], [20, 0.5, 1.2, 10]]) pad(g, ...go(d, a), angle + turn, s * size, ink, 0.05);
-      };
-      const g = canvas();
-      twig(g, -2, 58, -0.35, 1.05); twig(g, 208, 150, Math.PI - 0.3, 1.05); twig(g, 152, -2, 2.0, 0.9); twig(g, 50, 208, -1.05, 0.9);
-      lay(g, 0.66, 0.4);
-      // Bands of mist with round ends, as on folding screens
-      const bands = [[[-20, 84, 84, 13], [-20, 96, 52, 11], [22, 74, 56, 11]], [[138, 108, 90, 13], [164, 97, 60, 12], [122, 120, 58, 11]], [[76, 182, 84, 12], [104, 172, 72, 11], [60, 193, 60, 10]], [[44, 12, 78, 12], [30, 23, 62, 11], [70, 2, 60, 11]]];
-      for (const group of bands) {
-        const h = canvas(); h.fillStyle = rgb(mix(base, light, 0.16), 0.93); h.beginPath(); for (const [x, y, w, t] of group) h.roundRect(x, y, w, t, t / 2); h.fill();
-        // A gold hairline around the whole cloud: the outline drawn first, and the cloud over it
-        const line = canvas(); line.strokeStyle = rgb(GOLD, 0.62); line.lineWidth = 1.1; for (const [x, y, w, t] of group) { line.beginPath(); line.roundRect(x, y, w, t, t / 2); line.stroke(); }
-        line.globalCompositeOperation = 'destination-out'; line.fillStyle = '#000'; for (const [x, y, w, t] of group) { line.beginPath(); line.roundRect(x, y, w, t, t / 2); line.fill(); }
-        out.save(); out.globalAlpha = 0.72; out.drawImage(h.canvas, 0, 0, S, S); out.globalAlpha = 0.62; out.drawImage(line.canvas, 0, 0, S, S); out.restore();
-      }
-      calm(); lines(0.45); edge(0.55);
-    },
-    asanoha() {
-      ground(0.012);
-      const g = canvas(), a = 25.75, h = (a * Math.sqrt(3)) / 2;
-      const star = (x, y) => { // One hemp leaf: six diamonds around a point
-        for (let i = 0; i < 6; i++) {
-          const t = (i * Math.PI) / 3 + Math.PI / 6, p = (r, u) => [x + Math.cos(u) * r, y + Math.sin(u) * r], long = a / Math.sqrt(3);
-          g.beginPath(); g.moveTo(x, y); g.lineTo(...p(a, t - Math.PI / 6)); g.stroke();
-          g.beginPath(); g.moveTo(x, y); g.lineTo(...p(long, t)); g.lineTo(...p(a, t - Math.PI / 6)); g.moveTo(...p(long, t)); g.lineTo(...p(a, t + Math.PI / 6)); g.stroke();
-        }
-      };
-      for (const [width, color] of [[1.5, rgb(dark, 0.55)], [0.72, rgb(light, 0.72)]]) {
-        g.lineWidth = width; g.strokeStyle = color; g.save(); if (width < 1) g.translate(-0.25, -0.3);
-        for (let r = -1; r < 11; r++) for (let c = -1; c < 10; c++) star(c * a + (r % 2 ? a / 2 : 0), 103 + (r - 5) * h);
-        g.restore();
-      }
-      lay(g, 0.52, 0.22); calm(); lines(0.75); edge(0.55);
-    },
-    kikko() {
-      ground(0.015);
-      const g = canvas(), R = 13.73, w = R * Math.sqrt(3), hex = (x, y, r) => { g.beginPath(); for (let i = 0; i < 6; i++) g.lineTo(x + Math.cos((i + 0.5) * Math.PI / 3) * r, y + Math.sin((i + 0.5) * Math.PI / 3) * r); g.closePath(); };
-      for (let r = -1; r < 11; r++) for (let c = -1; c < 11; c++) {
-        const x = 103 + (c - 5) * w + (r % 2 ? w / 2 : 0), y = 103 + (r - 5) * R * 1.5;
-        hex(x, y, R); g.lineWidth = 1.25; g.strokeStyle = rgb(light, 0.62); g.stroke();
-        hex(x, y, R * 0.8); g.lineWidth = 0.5; g.strokeStyle = rgb(light, 0.5); g.stroke();
-        // A flower of four petals, each cut twice at its end
-        for (let i = 0; i < 4; i++) {
-          g.save(); g.translate(x, y); g.rotate((i * Math.PI) / 2); g.beginPath(); g.moveTo(0, -1.3);
-          g.bezierCurveTo(-3.6, -2.6, -4.2, -5, -2.5, -6.1); g.quadraticCurveTo(-1.3, -6.1, -1.1, -7.3); g.quadraticCurveTo(0, -8.2, 1.1, -7.3); g.quadraticCurveTo(1.3, -6.1, 2.5, -6.1); g.bezierCurveTo(4.2, -5, 3.6, -2.6, 0, -1.3);
-          g.fillStyle = rgb(light, 0.42); g.fill(); g.lineWidth = 0.4; g.strokeStyle = rgb(dark, 0.6); g.beginPath(); g.moveTo(0, -2.2); g.lineTo(0, -6); g.stroke(); g.restore();
-        }
-        g.beginPath(); g.arc(x, y, 1.15, 0, 7); g.fillStyle = rgb(GOLD, 0.95); g.fill();
-      }
-      lay(g, 0.5, 0.25); calm(); lines(0.75); edge(0.55);
-    },
-    leather() { hide(false); },
-    inden() { hide(true); },
-    wood() { timber(false); },
-    kumiko() { timber(true); },
+    inden,
+    kumiko,
   };
 
-  /** Leather. `lacquer` puts raised dragonflies of lacquer on a finer, softer skin. */
-  function hide(lacquer) {
+  /** Inden: raised dragonflies of lacquer on fine, soft deerskin. */
+  function inden() {
     const seam = field((x, y) => { const [, , , line] = place(x, y); return smooth(0, 1.6, line); });
-    const size = lacquer ? 1.7 : 3.1;
+    const size = 1.7;
     const height = field((x, y, n) => {
       // Cells of different size, pulled a little in one direction, with creases between them
       const wx = x + (cloudy(x / 9, y / 9, 21, 3) - 0.5) * 7, wy = y + (cloudy(x / 9, y / 9, 31, 3) - 0.5) * 7;
       const [one, two, id] = cells(wx / size, (wy / size) * 1.18, 11), [a, b] = cells(wx / size / 0.42, wy / size / 0.42, 17);
       const crease = smooth(0, 0.34, two - one), fine = smooth(0, 0.5, b - a);
       const soft = cloudy(x / 26, y / 26, 41);
-      return (crease * (0.75 + 0.35 * id) + 0.22 * fine) * (lacquer ? 0.2 : 0.5) + soft * 1.1 + seam[n] * 0.7 + smooth(0, 5, rim(x, y)) * 1.5;
+      return (crease * (0.75 + 0.35 * id) + 0.22 * fine) * 0.2 + soft * 1.1 + seam[n] * 0.7 + smooth(0, 5, rim(x, y)) * 1.5;
     });
-    let raised = null;
-    if (lacquer) {
-      const g = canvas(); g.fillStyle = '#fff';
-      const wing = (len, wide, turn) => { g.save(); g.rotate(turn); g.beginPath(); g.moveTo(0.5, 0); g.bezierCurveTo(len * 0.35, -wide * 0.7, len * 0.85, -wide, len, -wide * 0.15); g.bezierCurveTo(len * 0.95, wide * 0.65, len * 0.4, wide * 0.55, 0.5, 0); g.fill(); g.restore(); };
-      const dragonfly = (x, y, turn, s) => {
-        g.save(); g.translate(x, y); g.rotate(turn); g.scale(s, s);
-        for (const m of [1, -1]) { g.save(); g.scale(m, 1); g.translate(0.5, -1.6); wing(8, 2.3, -0.24); g.translate(0, 1.5); wing(7.3, 2.3, 0.3); g.restore(); }
-        g.beginPath(); g.ellipse(0, -1.4, 1.15, 2.1, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(-0.85, -4.1, 0.95, 0.95, 0, 0, 7); g.ellipse(0.85, -4.1, 0.95, 0.95, 0, 0, 7); g.fill();
-        for (let i = 0; i < 5; i++) { g.beginPath(); g.ellipse(0, 1.5 + i * 1.55, 0.72 - i * 0.05, 0.82, 0, 0, 7); g.fill(); }
-        g.restore();
-      };
-      // Set like tiles of a roof, each row half a step on. They fly in both directions, and a few dots stand between them.
-      const wide = 29.43, high = 14.71;
-      for (let r = -1; r < 15; r++) for (let c = -1; c < 8; c++) {
-        const x = c * wide + (r % 2 ? wide / 2 : 0) + 7.36, y = r * high + 7.36;
-        dragonfly(x, y, Math.PI * (r % 2) + 0.42, 1.12);
-        for (const m of [-1, 0, 1]) { g.beginPath(); g.arc(x + wide / 2 + m * 2.5, y - m * 1.1, 0.72, 0, 7); g.fill(); }
-      }
-      raised = [alpha(soften(g, 0.12)), alpha(soften(g, 0.75))];
-      for (let n = 0; n < height.length; n++) height[n] = height[n] * (1 - 0.8 * raised[0][n]) + raised[1][n] * 2.4;
+    const g = canvas(); g.fillStyle = '#fff';
+    const wing = (len, wide, turn) => { g.save(); g.rotate(turn); g.beginPath(); g.moveTo(0.5, 0); g.bezierCurveTo(len * 0.35, -wide * 0.7, len * 0.85, -wide, len, -wide * 0.15); g.bezierCurveTo(len * 0.95, wide * 0.65, len * 0.4, wide * 0.55, 0.5, 0); g.fill(); g.restore(); };
+    const dragonfly = (x, y, turn, s) => {
+      g.save(); g.translate(x, y); g.rotate(turn); g.scale(s, s);
+      for (const m of [1, -1]) { g.save(); g.scale(m, 1); g.translate(0.5, -1.6); wing(8, 2.3, -0.24); g.translate(0, 1.5); wing(7.3, 2.3, 0.3); g.restore(); }
+      g.beginPath(); g.ellipse(0, -1.4, 1.15, 2.1, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(-0.85, -4.1, 0.95, 0.95, 0, 0, 7); g.ellipse(0.85, -4.1, 0.95, 0.95, 0, 0, 7); g.fill();
+      for (let i = 0; i < 5; i++) { g.beginPath(); g.ellipse(0, 1.5 + i * 1.55, 0.72 - i * 0.05, 0.82, 0, 0, 7); g.fill(); }
+      g.restore();
+    };
+    // Set like tiles of a roof, each row half a step on. They fly in both directions, and a few dots stand between them.
+    const wide = 29.43, high = 14.71;
+    for (let r = -1; r < 15; r++) for (let c = -1; c < 8; c++) {
+      const x = c * wide + (r % 2 ? wide / 2 : 0) + 7.36, y = r * high + 7.36;
+      dragonfly(x, y, Math.PI * (r % 2) + 0.42, 1.12);
+      for (const m of [-1, 0, 1]) { g.beginPath(); g.arc(x + wide / 2 + m * 2.5, y - m * 1.1, 0.72, 0, 7); g.fill(); }
     }
-    const [diffuse, gloss] = lighting(height, lacquer ? 0.85 : 0.9, 26), sharp = lacquer ? lighting(height, 0.6, 34)[1] : null;
+    const raised = [alpha(soften(g, 0.12)), alpha(soften(g, 0.75))];
+    for (let n = 0; n < height.length; n++) height[n] = height[n] * (1 - 0.8 * raised[0][n]) + raised[1][n] * 2.4;
+    const [diffuse, gloss] = lighting(height, 0.85, 26), sharp = lighting(height, 0.6, 34)[1];
     paint((x, y, n) => {
       const g = glow(x, y), rub = smooth(0, 6, rim(x, y)), tone = (cloudy(x / 34, y / 34, 51) - 0.5) * 0.22;
-      const shade = (lacquer ? -0.5 : -0.52) + 0.46 * g + 0.75 * (diffuse[n] - 0.72) + tone - 0.4 * (1 - rub) - 0.45 * (1 - seam[n]);
+      const shade = -0.5 + 0.46 * g + 0.75 * (diffuse[n] - 0.72) + tone - 0.4 * (1 - rub) - 0.45 * (1 - seam[n]);
       const calm = 0.55 + 0.45 * smooth(20, 80, Math.hypot(x - 103, y - 103));
-      if (!lacquer) return [shade, gloss[n] * (0.04 + 0.36 * smooth(0.25, 1, g))];
       const m = raised[0][n];
       return [shade * (1 - m) + (-0.88 + 0.35 * (diffuse[n] - 0.7)) * m, gloss[n] * 0.12 * g * (1 - m) + sharp[n] * m * 0.62 * calm * (0.45 + 0.55 * g)];
     });
@@ -304,40 +243,35 @@ function draw(look, blue, K) {
     edge(0);
   }
 
-  /** Stained wood: four rails that hold each other at the corners, around a panel or, with `lattice`, thin strips over a dark ground. */
-  function timber(lattice) {
+  /** Stained wood: four rails that meet at an angle in the corners, around thin strips over a dark ground. */
+  function kumiko() {
     const strips = canvas();
-    if (lattice) { // Kagome, the weave of a bamboo basket: strips in three directions that never meet three at a time
-      strips.beginPath(); strips.rect(D, D, S - 2 * D, S - 2 * D); strips.clip(); strips.strokeStyle = '#fff'; strips.lineWidth = 1.9;
-      for (const turn of [0, 1, 2]) for (let c = -8; c < 8; c++) {
-        const a = (turn * 2 * Math.PI) / 3 + Math.PI / 2, off = (c + 0.5) * 15.75, x = 103 + Math.cos(a) * off, y = 103 + Math.sin(a) * off;
-        // A strip lies over the one before it: its shadow cuts that one
-        strips.globalCompositeOperation = 'destination-out'; strips.lineWidth = 3; strips.beginPath(); strips.moveTo(x - Math.sin(a) * 200, y + Math.cos(a) * 200); strips.lineTo(x + Math.sin(a) * 200, y - Math.cos(a) * 200); strips.stroke();
-        strips.globalCompositeOperation = 'source-over'; strips.lineWidth = 1.9; strips.stroke();
-      }
+    // Kagome, the weave of a bamboo basket: strips in three directions that never meet three at a time
+    strips.beginPath(); strips.rect(D, D, S - 2 * D, S - 2 * D); strips.clip(); strips.strokeStyle = '#fff'; strips.lineWidth = 1.9;
+    for (const turn of [0, 1, 2]) for (let c = -8; c < 8; c++) {
+      const a = (turn * 2 * Math.PI) / 3 + Math.PI / 2, off = (c + 0.5) * 15.75, x = 103 + Math.cos(a) * off, y = 103 + Math.sin(a) * off;
+      // A strip lies over the one before it: its shadow cuts that one
+      strips.globalCompositeOperation = 'destination-out'; strips.lineWidth = 3; strips.beginPath(); strips.moveTo(x - Math.sin(a) * 200, y + Math.cos(a) * 200); strips.lineTo(x + Math.sin(a) * 200, y - Math.cos(a) * 200); strips.stroke();
+      strips.globalCompositeOperation = 'source-over'; strips.lineWidth = 1.9; strips.stroke();
     }
-    const lath = alpha(strips), lathSoft = alpha(soften(strips, 0.35)), below = lattice ? alpha(soften(strips, 1.3)) : null;
+    const lath = alpha(strips), lathSoft = alpha(soften(strips, 0.35)), below = alpha(soften(strips, 1.3));
     const tone = new Float32Array(N * N);
     const height = field((x, y, n) => {
       const [side, u, v, line] = place(x, y);
-      // Grain runs along each rail. The panel is cut flat, so that its rings open into arches.
+      // Grain runs along each rail, and along the strips it is too fine to see
       const along = side < 0 ? y : u + side * 300, across = side < 0 ? x - 96 : v + side * 90;
-      const sway = (cloudy(along / 60, across / 30, 61 + side, 3) - 0.5) * (side < 0 ? 30 : 13);
-      const ring = side < 0 ? Math.sqrt(((across + sway * 0.5) * 1.0) ** 2 + ((along - 250) * 0.2) ** 2) * 0.36 + (along - 100) * 0.03 + (cloudy(along / 40, across / 6, 67, 2) - 0.5) * 0.9 : (across + sway) * 0.2 + cloudy(along / 90, across / 7, 65 + side, 2) * 1.7;
-      const f = ring - Math.floor(ring), band = f < 0.72 ? smooth(0, 0.72, f) : 1 - smooth(0.72, 1, f);
-      const fibre = noise(along / 9, across * 3.2, 71), pore = smooth(0.72, 0.95, noise(along / 7, across * 3.6, 81)) * (0.3 + 0.7 * (1 - band));
-      tone[n] = band * 0.5 - 0.25 + (fibre - 0.5) * 0.26 - pore * 0.32 + (side >= 0 ? (hash(side, 5) - 0.5) * 0.16 : 0);
-      let h = band * 0.05 + fibre * 0.05 - pore * 0.12;
-      h += side < 0 ? smooth(0, 1, line) * 0.2 : smooth(0, 1.5, line) * 0.8 + smooth(0, 3, rim(x, y)) * 1.2 + 0.9;
-      if (lattice && side < 0) { h = lathSoft[n] * 1.1; tone[n] = lath[n] > 0.5 ? (fibre - 0.5) * 0.3 : -0.5; }
-      return h;
+      const fibre = noise(along / 9, across * 3.2, 71);
+      if (side < 0) { tone[n] = lath[n] > 0.5 ? (fibre - 0.5) * 0.3 : -0.5; return lathSoft[n] * 1.1; }
+      const sway = (cloudy(along / 60, across / 30, 61 + side, 3) - 0.5) * 13, ring = (across + sway) * 0.2 + cloudy(along / 90, across / 7, 65 + side, 2) * 1.7;
+      const f = ring - Math.floor(ring), band = f < 0.72 ? smooth(0, 0.72, f) : 1 - smooth(0.72, 1, f), pore = smooth(0.72, 0.95, noise(along / 7, across * 3.6, 81)) * (0.3 + 0.7 * (1 - band));
+      tone[n] = band * 0.5 - 0.25 + (fibre - 0.5) * 0.26 - pore * 0.32 + (hash(side, 5) - 0.5) * 0.16;
+      return band * 0.05 + fibre * 0.05 - pore * 0.12 + smooth(0, 1.5, line) * 0.8 + smooth(0, 3, rim(x, y)) * 1.2 + 0.9;
     });
     const [diffuse, gloss] = lighting(height, 0.8, 22);
     paint((x, y, n) => {
       const g = glow(x, y), [side, , , line] = place(x, y);
       let shade = -0.5 + 0.44 * g + tone[n] * 0.62 + 0.75 * (diffuse[n] - 0.72) - 0.5 * (1 - smooth(0, 1.1, line)), shine = gloss[n] * 0.2 * smooth(0.1, 1, g);
-      if (side < 0) shade -= 0.42 * (1 - smooth(0, 7, line)) * (y < 103 || x < 103 ? 1 : 0.7);
-      if (lattice && side < 0) {
+      if (side < 0) {
         const calm = 0.42 + 0.58 * smooth(18, 66, Math.hypot(x - 103, y - 103));
         shade = lath[n] * (-0.42 + 0.4 * calm + tone[n] * 0.3 + 0.3 * (diffuse[n] - 0.7)) + (1 - lath[n]) * (-0.74 - 0.2 * below[n] * calm); shine *= lath[n] * calm;
       }
@@ -355,7 +289,7 @@ async function drawAll(looks, blues, scale = 4) {
   const libraries = process.env.E2E_BROWSER_LIBS;
   const jobs = looks.flatMap((look) => blues.map((blue) => ({ look, blue })));
   const done = [];
-  await Promise.all(Array.from({ length: 6 }, async () => {
+  await Promise.all(Array.from({ length: Math.min(6, availableParallelism()) }, async () => {
     if (jobs.length === 0) return;
     // A browser each, because the pages of one share a process
     const browser = await chromium.launch(libraries ? { env: { ...process.env, LD_LIBRARY_PATH: libraries } } : {});
