@@ -78,12 +78,24 @@ test('the panel names the hand, and the corner of its dealer is red', async ({ p
   }
 });
 
-test('the corner under the dora names the two round winds', async ({ page, origin }) => {
-  for (const [round, winds] of [[0, '东西'], [1, '南北']] as const) {
-    await paint(page, origin, { round });
-    await expect(page.locator('.round-winds').getByText(winds, { exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { name: `${winds} round, hand 1` })).toBeAttached();
-  }
+test('the corner shows the dora without any words, and a name stands alone, but all of it is read out', async ({ page, origin }) => {
+  await paint(page, origin, { round: 1, riichi: ['riichi', 'open', null, null] });
+  // What is only read out takes one pixel.
+  const drawn = (selector: string) =>
+    page.locator(selector).evaluateAll((all) =>
+      all.flatMap((element) => {
+        const walk = document.createTreeWalker(element, NodeFilter.SHOW_TEXT), words: string[] = [];
+        while (walk.nextNode()) if (!walk.currentNode.parentElement!.closest('.unseen')) words.push(walk.currentNode.textContent!);
+        return words.filter((word) => word.trim());
+      }),
+    );
+  expect(await drawn('.hand-info')).toEqual([]);
+  expect(await drawn('.words')).toEqual(['Player 0', 'Player 1', 'Player 2', 'Player 3']);
+  for (const unseen of await page.locator('.hand-info .unseen, .words .unseen').all()) expect((await unseen.boundingBox())!.width).toBeLessThanOrEqual(1);
+  await expect(page.getByRole('heading', { name: '南北 round, hand 1' })).toBeAttached();
+  await expect(page.getByRole('group', { name: 'Dora indicators' })).toBeVisible();
+  await expect(page.getByTestId('plate-0')).toContainText('Riichi');
+  await expect(page.getByTestId('plate-1')).toContainText('Open Riichi');
 });
 
 test('the table brings its own fonts for the winds and for the numbers', async ({ page, origin }) => {

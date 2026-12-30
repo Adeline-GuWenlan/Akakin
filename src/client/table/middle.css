@@ -44,5 +44,3 @@
 .player-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .offline-tag { flex: none; font-size: 14px; color: #ffb4a8; }
 .active .player-name { text-decoration: underline 2px var(--kin); text-underline-offset: 4px; }
-.riichi-tag { font-weight: 700; color: #ffc4ba; }
-.riichi-tag.open { color: #ffd87a; }

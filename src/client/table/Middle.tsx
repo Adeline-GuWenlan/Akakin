@@ -49,7 +49,7 @@ export function Player({ room, table, seat }: { room: RoomView; table: TableView
           </span>
           {!connected && <span className="offline-tag">Offline</span>}
         </h3>
-        {player.riichi && <p className={`riichi-tag ${player.riichi}`}>{player.riichi === 'open' ? 'Open Riichi' : 'Riichi'}</p>}
+        {player.riichi && <p className="unseen">{player.riichi === 'open' ? 'Open Riichi' : 'Riichi'}</p>}
       </div>
       <p className={`wind-tag ${position}${table.dealer === seat ? ' dealer' : ''}`} data-testid={`wind-${seat}`} data-active={active}>
         {kindLabel(player.wind)}

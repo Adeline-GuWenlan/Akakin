@@ -3,7 +3,7 @@ import type { Meld } from '../../engine/scoring/types';
 import { isSpecial, sortTiles, type Kind, type TileId } from '../../engine/tiles';
 import type { PlayerView } from '../../engine/view';
 import type { RoomView, TableView } from '../../shared/protocol';
-import { roundLabel, roundWinds } from '../../shared/names';
+import { roundLabel } from '../../shared/names';
 import { SEATS, STARTING_WINDS, positionOf, type Seat } from '../../shared/seats';
 import type { Session, SessionState } from '../session';
 import { FinalScreen } from './Final';
@@ -87,12 +87,11 @@ function useTitle(room: RoomView, table: TableView): void {
 function HandInfo({ table }: { table: TableView }) {
   return (
     <div className="hand-info">
-      <Indicators tiles={table.doraIndicators} label="Dora indicators" />
-      <h2 className="round-winds">
-        <span aria-hidden>{roundWinds(table.round)}</span>
-        <span className="unseen">{roundLabel(table.round, table.dealer)}</span>
-      </h2>
-      <ShuffleId table={table} />
+      <Indicators tiles={table.doraIndicators} label="Dora indicators" unseen />
+      <h2 className="unseen">{roundLabel(table.round, table.dealer)}</h2>
+      <p className="unseen">
+        <ShuffleId table={table} />
+      </p>
     </div>
   );
 }
@@ -105,10 +104,10 @@ export const ShuffleId = ({ table }: { table: TableView }) => (
 );
 
 /** Five places, as in the dead wall. The ones not turned over yet stay face down. */
-export function Indicators({ tiles, label }: { tiles: readonly TileId[]; label: string }) {
+export function Indicators({ tiles, label, unseen = false }: { tiles: readonly TileId[]; label: string; unseen?: boolean }) {
   return (
     <div className="indicators" role="group" aria-label={label} style={tileSize(34)}>
-      <span className="caption">{label}</span>
+      {!unseen && <span className="caption">{label}</span>}
       <span className="tiles">
         {Array.from({ length: 5 }, (_, i) => (tiles[i] ? <Tile key={i} tile={tiles[i]} /> : <Back key={i} />))}
       </span>
