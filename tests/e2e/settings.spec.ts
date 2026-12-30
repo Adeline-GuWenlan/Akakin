@@ -38,11 +38,9 @@ test('a stored look that does not exist gives way to the first one', async ({ pa
   await expect(page.locator('.look')).toHaveAttribute('src', picture);
 });
 
-test('one lamp is lit for each honba, at least seven are there, and the words are still there to be read out', async ({ page, origin }) => {
-  for (const [honba, all] of [[0, 7], [1, 7], [7, 7], [12, 12]] as const) {
+test('the honba are not drawn on the table, and the words are still there to be read out', async ({ page, origin }) => {
+  for (const honba of [0, 1, 12]) {
     await paint(page, origin, { ...POSITIONS['ordinary']!, honba });
-    await expect(page.locator('.lamp')).toHaveCount(all);
-    await expect(page.locator('.lamp.on')).toHaveCount(honba);
     await expect(page.getByTestId('honba')).toHaveText(`${honba} honba`);
   }
 });

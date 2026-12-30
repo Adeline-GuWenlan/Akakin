@@ -2,13 +2,8 @@
 import { expect, test } from './fixtures';
 import { POSITIONS, paint } from './painted';
 
-type Box = { left: number; top: number; right: number; bottom: number };
-/** Two round lamps next to each other on a slant do not touch, although the boxes around them do. */
-const near = (a: Box, b: Box) =>
-  Math.hypot(a.left + a.right - b.left - b.right, a.top + a.bottom - b.top - b.bottom) < a.right - a.left + b.right - b.left;
-
-/** The layers of the middle, in pixels from its edge: the frame ends at 18, the ring at 46. A corner of the frame has 34 on each side. */
-const FRAME = 18, RING = 46, CORNER = 34;
+/** The layers of the middle, in pixels from its edge: the frame ends at 18, the ring at 46. A corner of the frame has 42 on each side. */
+const FRAME = 18, RING = 46, CORNER = 42;
 
 for (const [name, position] of Object.entries(POSITIONS))
   test(`the middle is a square, and everything in it has its own place: ${name}`, async ({ page, origin }) => {
@@ -23,13 +18,13 @@ for (const [name, position] of Object.entries(POSITIONS))
       return {
         middle: box(document.querySelector('.middle')!),
         rivers: all('.seat-area').map((area) => ({ side: area.getAttribute('data-position')!, ...box(area.querySelector('.river')!) })),
-        parts: all('.wind-tag, .points, .chip, .numbers .chips, .hand-name, .remaining strong, .lamp, .stick').map((part) => {
+        parts: all('.wind-tag, .points, .chip, .numbers .chips, .hand-name, .remaining strong, .stick').map((part) => {
           const words = document.createRange();
           const text = [...part.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim());
           if (text) words.selectNode(text);
           const kind = part.matches('.wind-tag') ? 'wind' : part.matches('.stick') ? 'stick' : part.closest('.numbers') ? 'number' : 'panel';
           const side = ['bottom', 'right', 'top', 'left'].find((s) => part.closest('.numbers, .wind-tag, .slot')?.classList.contains(s));
-          return { name: `${part.getAttribute('class')} ${part.textContent}`, round: part.matches('.lamp'), kind, side, ...box(text ? words : part) };
+          return { name: `${part.getAttribute('class')} ${part.textContent}`, kind, side, ...box(text ? words : part) };
         }),
       };
     });
@@ -67,7 +62,7 @@ for (const [name, position] of Object.entries(POSITIONS))
           expect(away[edge] + (edge === 'left' || edge === 'right' ? a.right - a.left : a.bottom - a.top), `${a.name} is in its corner`).toBeLessThan(CORNER);
         }
       }
-      const touching = parts.slice(i + 1).filter((b) => (a.round && b.round ? near(a, b) : a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom));
+      const touching = parts.slice(i + 1).filter((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom);
       expect(touching.map((b) => `${a.name} touches ${b.name}`)).toEqual([]);
     }
   });

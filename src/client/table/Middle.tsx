@@ -1,4 +1,4 @@
-/** The middle of the table: which hand it is, how many tiles are left, the honba and everybody's numbers. The sticks that are left over are only said to screen readers. And the words next to each player's side. */
+/** The middle of the table: which hand it is, how many tiles are left, and everybody's numbers. The honba and the sticks that are left over are only said to screen readers. And the words next to each player's side. */
 import { handName, kindLabel } from '../../shared/names';
 import type { RoomView, TableView } from '../../shared/protocol';
 import { SEATS, positionOf, type Seat } from '../../shared/seats';
@@ -28,30 +28,8 @@ export function Middle({ room, table }: { room: RoomView; table: TableView }) {
         <p className="unseen">
           <span data-testid="honba">{count(table.honba, 'honba', 'honba')}</span>, <span data-testid="bets">{count(table.bets, 'riichi stick')}</span>
         </p>
-        <Lamps on={table.honba} />
       </div>
     </section>
-  );
-}
-
-/** A smile of seven lamps at the bottom of the panel. One is lit for each honba, and from the eighth on they move closer together. */
-function Lamps({ on }: { on: number }) {
-  const all = Math.max(7, on);
-  const step = 96 / (all - 1);
-  const radius = Math.min(3.6, step * 0.31);
-  return (
-    <svg className="lamps" viewBox="0 0 114 114" aria-hidden>
-      {Array.from({ length: all }, (_, i) => {
-        const angle = ((i * step - 48) * Math.PI) / 180;
-        const [cx, cy] = [57 + 48 * Math.sin(angle), 55 + 48 * Math.cos(angle)];
-        return (
-          <g key={i}>
-            {i < on && <circle className="halo" cx={cx} cy={cy} r={radius * 1.9} />}
-            <circle className={i < on ? 'lamp on' : 'lamp'} cx={cx} cy={cy} r={radius} />
-          </g>
-        );
-      })}
-    </svg>
   );
 }
 

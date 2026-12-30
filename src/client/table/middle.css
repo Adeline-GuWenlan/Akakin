@@ -9,9 +9,8 @@
 :is(.lit, .corner, .slot, .numbers, .wind-tag).right { --turn: -90deg; }
 :is(.lit, .corner, .slot).top { --turn: 180deg; }
 .round { position: absolute; inset: 46px; text-align: center; line-height: 1; }
-.hand-name { position: absolute; inset: 13px 0 auto; font-size: 20px; }
-.remaining { position: absolute; inset: 37px 0 auto; font-size: 44px; font-variant-numeric: tabular-nums; }
-.lamps { position: absolute; inset: 0; pointer-events: none; }
+.hand-name { position: absolute; inset: 18px 0 auto; font-size: 22px; }
+.remaining { position: absolute; inset: 48px 0 auto; font-size: 50px; font-variant-numeric: tabular-nums; }
 
 /* One player's points and chips in the ring. They are turned at the left and right, and never upside down. */
 .numbers { position: absolute; left: 640px; top: 328px; height: 28px; display: flex; align-items: baseline; justify-content: center; gap: 7px; line-height: 28px;
@@ -24,16 +23,16 @@
 .long { gap: 5px; }
 .long .points { font-size: 18px; }
 /* The wind of a player is in the corner at their left hand. The outline keeps the thin strokes clear on ordinary screens. */
-.wind-tag { position: absolute; left: 640px; top: 328px; font-family: 'Akakin Winds', serif; font-size: 21px; line-height: 1; -webkit-text-stroke: 0.5px;
-  transform: translate(-50%, -50%) rotate(var(--turn, 0deg)) translate(-87.5px, 87.5px); }
-.wind-tag.top { transform: translate(-50%, -50%) translate(87.5px, -87.5px); }
+.wind-tag { position: absolute; left: 640px; top: 328px; font-family: 'Akakin Winds', serif; font-size: 22px; line-height: 1; -webkit-text-stroke: 0.5px;
+  transform: translate(-50%, -50%) rotate(var(--turn, 0deg)) translate(-85px, 85px); }
+.wind-tag.top { transform: translate(-50%, -50%) translate(85px, -85px); }
 .chip { align-self: center; width: 13px; height: 13px; border-radius: 50%; background: #e3b04b; border: 3px dotted #6e4a0b; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* A shallow slot along the edge. The blue stick of 1,000 points lies in the slot of the player who paid it. */
-.slot { position: absolute; left: 50%; top: 50%; width: 124px; height: 10px; border-radius: 5px; display: grid; place-items: center;
+.slot { position: absolute; left: 50%; top: 50%; width: 114px; height: 10px; border-radius: 5px; display: grid; place-items: center;
   transform: translate(-50%, -50%) rotate(var(--turn, 0deg)) translateY(calc(var(--middle) / 2 - 9px)); background: #0000004d; box-shadow: inset 0 0 2px 0.5px #000000b3, 0 0 0 0.6px #ffffff24; }
-.stick { width: 118px; height: 6px; border-radius: 3px; box-shadow: 0 0 0 0.6px #0a2a5c; background: radial-gradient(circle, #fff 0 1.7px, #0000 2.2px), linear-gradient(#79b8ff, #2f7be0 45%, #1c56b0); }
+.stick { width: 108px; height: 6px; border-radius: 3px; box-shadow: 0 0 0 0.6px #0a2a5c; background: radial-gradient(circle, #fff 0 1.7px, #0000 2.2px), linear-gradient(#79b8ff, #2f7be0 45%, #1c56b0); }
 
 /* A name and what there is to say about its player, next to their tiles */
 .words { position: absolute; display: grid; grid-template-columns: 100%; gap: 4px; width: 250px; line-height: 1.3; }

@@ -6,7 +6,7 @@
 /* Red like a seal, for the dealer */
 .corner.dealer { fill: #a93226; stroke: #e58a72; }
 .lit { fill: #d5ab55; stroke: #efd59a; stroke-width: 0.8; stroke-linejoin: round; filter: drop-shadow(0 0 2px #06121acc); }
-.panel { fill: #07131bcc; stroke: #c9a258b3; stroke-width: 0.8; }
+.panel { fill: #07131bcc; }
 .wind-tag { color: #f0c76c; }
 .wind-tag.dealer { color: #fff1dc; }
 .hand-name { color: #f0c76c; }
@@ -17,6 +17,3 @@
 .active .numbers { text-shadow: none; }
 .active .numbers > * { color: #241a06; }
 .active .chip { background: #fff3d0; }
-.lamp { fill: #1b0c12; stroke: #a9bccb66; stroke-width: 0.8; }
-.lamp.on { fill: #ff3b2f; stroke: #ffb3a4; }
-.halo { fill: #ff3b2f; opacity: 0.28; }
