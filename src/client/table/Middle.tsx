@@ -9,7 +9,7 @@ import { count, points } from './labels';
 export function Middle({ room, table }: { room: RoomView; table: TableView }) {
   return (
     <section className="middle" aria-label="Round and wall">
-      <Look active={table.active === null ? null : positionOf(table.you, table.active)} dealer={positionOf(table.you, table.dealer)} />
+      <Look active={table.active === null ? null : positionOf(table.you, table.active)} />
       {SEATS.map((seat) => (
         <span key={seat} className={`slot ${positionOf(table.you, seat)}`}>
           {table.players[seat]!.stick && (

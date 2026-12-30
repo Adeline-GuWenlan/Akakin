@@ -10,9 +10,8 @@ const BLUES = ['kachi', 'sea', 'ink'];
 
 /** Runs in the page. One unit is a pixel of the table, and the picture has `K` of its own for each. */
 function draw(look, blue, K) {
-  // The frame is D deep, and it is cut off in the corners where both ways in add up to CUT: the same border as in Look.tsx, where the
-  // picture is shown 224 wide
-  const S = 206, D = (21 * S) / 224, CUT = (67 * S) / 224, N = S * K;
+  // The frame is D deep. The picture is shown 224 wide.
+  const S = 206, D = (21 * S) / 224, N = S * K;
   // The shade in the folds, the blue itself, and the tone of the light on it
   const [dark, base, light] = {
     kachi: [[8, 20, 27], [32, 55, 68], [104, 142, 160]],
@@ -56,7 +55,7 @@ function draw(look, blue, K) {
    *  Then the way along that side, the way in from its edge, and how far it is to the next line. */
   const place = (x, y) => {
     const edges = [S - y, x, y, S - x], v = Math.min(...edges), near = edges.indexOf(v), u = near % 2 === 0 ? x : y;
-    const inside = Math.min(v - D, (v + Math.min(u, S - u) - CUT) / Math.SQRT2);
+    const inside = v - D;
     const line = inside >= 0 ? inside : Math.min(-inside, (u - v) / Math.SQRT2, (S - u - v) / Math.SQRT2);
     return [inside >= 0 ? -1 : near, u, v, Math.max(0, line)];
   };

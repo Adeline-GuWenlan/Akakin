@@ -1,13 +1,13 @@
 /* The middle of the table and the words at its sides. What the middle looks like is in look.css. */
-/* A square with four layers, each for one thing: sticks in the frame, winds in its corners, numbers in the ring, the hand in the panel.
-   Look.tsx draws their borders. */
+/* A square. Its four sides meet in the corners like the parts of a frame. On each side, the stick lies at the edge, the numbers are
+   next to it, and the wind is at the player's left hand. The hand is in the centre. */
 .stage { --middle: 224px; --centre: 336px; }
 .middle { position: absolute; left: 640px; top: var(--centre); width: var(--middle); height: var(--middle); transform: translate(-50%, -50%); }
 .look, .parts { position: absolute; inset: 0; width: 100%; height: 100%; }
 .parts { pointer-events: none; }
-:is(.lit, .corner, .slot, .numbers, .wind-tag).left { --turn: 90deg; }
-:is(.lit, .corner, .slot, .numbers, .wind-tag).right { --turn: -90deg; }
-:is(.lit, .corner, .slot).top { --turn: 180deg; }
+:is(.lit, .slot, .numbers, .wind-tag).left { --turn: 90deg; }
+:is(.lit, .slot, .numbers, .wind-tag).right { --turn: -90deg; }
+:is(.lit, .slot).top { --turn: 180deg; }
 .round { position: absolute; inset: 52px; text-align: center; line-height: 1; }
 .hand-name { position: absolute; inset: 21px 0 auto; font-size: 22px; }
 .remaining { position: absolute; inset: 51px 0 auto; font-size: 50px; font-variant-numeric: tabular-nums; }
@@ -21,18 +21,18 @@
 .chips { display: inline-flex; align-items: baseline; gap: 3px; font-size: 15px; font-variant-numeric: tabular-nums; }
 /* Long numbers are a little smaller, so that they stay between the slanted ends of their side. */
 .long { gap: 5px; }
-.long .points { font-size: 17px; }
-/* The wind of a player is in the corner at their left hand. The outline keeps the thin strokes clear on ordinary screens. */
-.wind-tag { position: absolute; left: 640px; top: var(--centre); font-family: 'Akakin Winds', serif; font-size: 22px; line-height: 1; -webkit-text-stroke: 0.5px;
-  transform: translate(-50%, -50%) rotate(var(--turn, 0deg)) translate(-93px, 93px); }
-.wind-tag.top { transform: translate(-50%, -50%) translate(93px, -93px); }
+.long .points { font-size: 18px; }
+/* The outline keeps the thin strokes clear on ordinary screens. */
+.wind-tag { position: absolute; left: 640px; top: var(--centre); width: 25px; height: 25px; display: grid; place-items: center; border-radius: 6px; font-family: 'Akakin Winds', serif; font-size: 21px; line-height: 1; -webkit-text-stroke: 0.5px;
+  transform: translate(-50%, -50%) rotate(var(--turn, 0deg)) translate(-71px, 96.5px); }
+.wind-tag.top { transform: translate(-50%, -50%) translate(71px, -96.5px); }
 .chip { align-self: center; width: 13px; height: 13px; border-radius: 50%; background: #e3b04b; border: 3px dotted #6e4a0b; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* A shallow slot along the edge. The blue stick of 1,000 points lies in the slot of the player who paid it. */
-.slot { position: absolute; left: 50%; top: 50%; width: 122px; height: 12px; border-radius: 6px; display: grid; place-items: center;
+.slot { position: absolute; left: 50%; top: 50%; width: 112px; height: 12px; border-radius: 6px; display: grid; place-items: center;
   transform: translate(-50%, -50%) rotate(var(--turn, 0deg)) translateY(calc(var(--middle) / 2 - 10.5px)); background: #0000004d; box-shadow: inset 0 0 2px 0.5px #000000b3, 0 0 0 0.6px #ffffff24; }
-.stick { width: 116px; height: 8px; border-radius: 4px; box-shadow: 0 0 0 0.6px #0a2a5c; background: radial-gradient(circle, #fff 0 2.1px, #0000 2.7px), linear-gradient(#79b8ff, #2f7be0 45%, #1c56b0); }
+.stick { width: 106px; height: 8px; border-radius: 4px; box-shadow: 0 0 0 0.6px #0a2a5c; background: radial-gradient(circle, #fff 0 2.1px, #0000 2.7px), linear-gradient(#79b8ff, #2f7be0 45%, #1c56b0); }
 
 /* A name and what there is to say about its player, next to their tiles */
 .words { position: absolute; display: grid; grid-template-columns: 100%; gap: 4px; width: 250px; line-height: 1.3; }
