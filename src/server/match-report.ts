@@ -67,7 +67,7 @@ export function replay({ header, hands, final }: MatchRecord, watcher: Watcher =
       throw new Mismatch(`hand ${i + 1}: ${why}`);
     };
     if (!isWall(hand.wall)) fail('the wall is not a set of 136 tiles');
-    if (!state) state = createMatch({ seed: '', firstWall: hand.wall });
+    if (!state) state = createMatch({ seed: '', firstWall: hand.wall, extraRound: header.extraRound });
     else {
       if (!state.result || state.result.last) fail('the match was over before it');
       for (const seat of SEATS) state = applyAction(state!, seat, { type: 'continue' }, hand.wall);
@@ -143,6 +143,8 @@ export interface MatchExport {
   format: typeof EXPORT_FORMAT;
   rulesVersion: number;
   rules: HeaderLine['rules'];
+  /** Whether an extra round follows if nobody has 30,000 points at the end. */
+  extraRound: boolean;
   /** Which special tiles were in the deck. */
   specialTiles: TileId[];
   /** Null for a match that was not finished. */
@@ -187,6 +189,7 @@ export function exportMatch(record: MatchRecord): (MatchExport | HandExport | De
       format: EXPORT_FORMAT,
       rulesVersion: header.rulesVersion,
       rules: header.rules,
+      extraRound: header.extraRound,
       specialTiles: sortTiles((hands[0]?.wall ?? []).filter(isSpecial)),
       standings,
     },

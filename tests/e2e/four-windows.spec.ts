@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { WINDS, expect, seatCard, seatFour, startMatch, test } from './fixtures';
 
 test('four windows of one browser profile take four seats and start', async ({ context, origin }) => {
@@ -40,6 +41,25 @@ test('a fifth window sees a full room and can take a seat that someone leaves', 
   await fifth.getByLabel('Your name').fill('Late');
   await fifth.getByRole('button', { name: 'Sit 北' }).click();
   await expect(seatCard(pages[0]!, 3)).toContainText('Late');
+});
+
+test('the host can create a room without the extra round, and everybody in it sees that', async ({ context, origin }) => {
+  const words = 'Extra round if nobody has 30,000 points at the end:';
+  const box = (page: Page) => page.getByRole('checkbox', { name: /extra round/ });
+  for (const round of ['on', 'off']) {
+    const host = await context.newPage();
+    await host.goto(origin);
+    await expect(box(host)).toBeChecked();
+    if (round === 'off') await host.getByText('Play an extra round').click();
+    await host.getByLabel('Your name').fill('Host');
+    await host.getByRole('button', { name: 'Create room' }).click();
+    await expect(host.getByText(words)).toHaveText(`${words} ${round}`);
+    const friend = await context.newPage();
+    await friend.goto(host.url());
+    await expect(friend.getByText(words)).toHaveText(`${words} ${round}`);
+    // Not a choice of the friend.
+    await expect(box(friend)).toHaveCount(0);
+  }
 });
 
 test('an unknown room says so', async ({ page, origin }) => {

@@ -159,7 +159,7 @@ test('a window that is loaded again goes on where the time is, and one from the 
   table.time.advance(2_000);
   await south.reload();
   expect((await watch(south)).at.button).toBeLessThan(300);
-  await expect(south.getByRole('timer', { name: 'Time left' })).toHaveText(/^Continues in 2[56] s$/);
+  await expect(south.getByRole('timer', { name: 'Time left' })).toHaveText(/^Continues in 7[01] s$/);
 });
 
 /** The hardest result that the screen can get: what the server sent, with long names, large amounts and every reason. */

@@ -1,12 +1,15 @@
 import { useState } from 'react';
+import { RULES } from '../engine/scoring/config';
 import { NAME_MAX } from '../shared/protocol';
 import { SEATS, STARTING_WINDS, type Seat } from '../shared/seats';
 import { cleanName } from './name';
 import type { Session } from './session';
+import { points } from './table/labels';
 
 export function Home({ session }: { session: Session }) {
   const [name, setName] = useState('');
   const [seat, setSeat] = useState<Seat>(0);
+  const [extraRound, setExtraRound] = useState(true);
   return (
     <section className="panel">
       <h2>Create a room</h2>
@@ -14,7 +17,7 @@ export function Home({ session }: { session: Session }) {
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (cleanName(name)) session.createRoom(cleanName(name), seat);
+          if (cleanName(name)) session.createRoom(cleanName(name), seat, extraRound);
         }}
       >
         <label>
@@ -30,6 +33,10 @@ export function Home({ session }: { session: Session }) {
             </label>
           ))}
         </fieldset>
+        <label className="choice">
+          <input type="checkbox" checked={extraRound} onChange={(e) => setExtraRound(e.target.checked)} />
+          Play an extra round if nobody has {points(RULES.returnPoints)} points
+        </label>
         <button disabled={!cleanName(name)}>Create room</button>
       </form>
     </section>

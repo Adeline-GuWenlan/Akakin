@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import { RULES } from '../engine/scoring/config';
 import { NAME_MAX, type RoomView, type SeatSummary } from '../shared/protocol';
 import { STARTING_WINDS, positionOf } from '../shared/seats';
 import { cleanName } from './name';
 import { NewLinkButton, SeatLinkPanel, ShareLink } from './ShareLink';
 import type { Session, SessionState } from './session';
+import { points } from './table/labels';
 
 interface Props {
   session: Session;
@@ -40,6 +42,9 @@ export function RoomScreen({ session, state, room }: Props) {
             )}
             <LobbyStatus session={session} state={state} room={room} />
             <ShareLink origin={state.publicOrigin} />
+            <p className="recorded">
+              Extra round if nobody has {points(RULES.returnPoints)} points at the end: <strong>{room.extraRound ? 'on' : 'off'}</strong>
+            </p>
             {room.recorded && <p className="recorded">The host's computer records every match: names, tiles, actions, times and results.</p>}
           </>
         )}

@@ -190,6 +190,8 @@ copy made with `git clone`, not in a downloaded ZIP. A copy from before this fea
 - **Rivers:** a discard that somebody calls goes to their meld, and the next discard takes its place.
 - **Chips:** everybody starts with 20. At the end, each chip above or below 20 is worth 2,000 points.
 - **The match ends early** after a hand in which somebody has run out of points or of chips, at zero or below.
+- **The last hand** is South 4. A dealer who wins it, or is tenpai in a draw, plays on. If nobody has 30,000 points when it is
+  over, an extra round follows, West 1 to West 4, until somebody has them. Whoever creates the room can switch that round off.
 - **Clock:** "5 + 20" means 5 free seconds for this decision and 20 more for the whole hand. When both are used up, the
   server passes, or discards the tile you drew.
 - **Special tiles:** they look like the ordinary ones in other colors. Red tiles are red, the Aka Chun is orange, gold tiles
@@ -197,7 +199,7 @@ copy made with `git clone`, not in a downloaded ZIP. A copy from before this fea
   Shiro Pocchi and the Aka Chun ([all of them](docs/ASSETS.md)).
 - **Results** come in steps: the hand and the dora, then the yaku and the value, then on the right who won or lost points and
   chips. Players without a change are not listed. Click anywhere on the result, or press Enter or Space, to see the rest at
-  once. The next hand starts when all four players continue, or after 30 seconds.
+  once. The next hand starts when all four players continue, or after 75 seconds.
 - **Rematch:** after the final standings all four players press **Rematch**, and the host presses **Start rematch**.
 
 The table is made for windows of 1280×720 and larger. It scales to fit any window.

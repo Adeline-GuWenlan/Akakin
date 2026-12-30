@@ -26,7 +26,7 @@ const hostile = (seat: Seat, epoch: number, seq: number, decision: number): [str
     ['seq_gap', { ...play, seq: seq + 5 }],
     ['bad_message', { ...play, action: { type: 'show-wall' } }],
     ['bad_message', '{"v":1,'],
-    ['already_seated', { v: 1, type: 'create_room', name: 'Again', seat: 0 }],
+    ['already_seated', { v: 1, type: 'create_room', name: 'Again', seat: 0, extraRound: true }],
     // These two are in the right order, so each uses up a number.
     ['stale_decision', { ...play, decision: decision + 1 }],
     ['illegal_action', { ...play, seq: seq + 1, action: { type: 'maneman' } }],

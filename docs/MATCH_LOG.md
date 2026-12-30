@@ -25,7 +25,7 @@ They are the same in both formats.
   Ordinary copies of a kind mean the same.
 - **Kind:** a face without a copy, from 0 to 33: 0-8 man, 9-17 pin, 18-26 sou, 27-33 honors in the order above.
 - **Seat:** 0 to 3 in turn order. Seat 0 is the first dealer. Lists with four numbers are by seat.
-- **Round:** 0 is the East-West round, 1 the South-North round.
+- **Round:** 0 is the East-West round, 1 the South-North round, 2 the extra round, East-West again.
 - **Action:** one of these. The types are in `src/engine/types.ts`.
 
 | Action | Meaning |
@@ -55,6 +55,7 @@ A write that fails does not stop the game. The next one then writes the whole fi
 | `time` | When the match started, in UTC |
 | `room`, `match` | The room, and the number of the match in it, from 1 |
 | `names` | The four players by seat |
+| `extraRound` | Whether an extra round follows if nobody has 30,000 points at the end. Since version 2 of the rules |
 
 **One line for each hand, `type: 'hand'`.**
 
@@ -85,7 +86,8 @@ off at the end cannot be told from a match that was not finished.
 
 The engine is deterministic: walls and actions are enough for everything else. A match can be checked only with the rules it
 was played with. If `rulesVersion` or the constants differ, `--check` says so. Version 2, since
-2026-12-30, ends a match when a player has no points or no chips left. In version 1, only a score below zero did.
+2026-12-30, ends a match when a player has no points or no chips left, has the extra round, and lets the last dealer play on.
+In version 1, only a score below zero ended a match early, there was no extra round, and a last dealer in first place ended it.
 
 **Format 1** was written by test versions before 2026-12-29. The commands name such files and leave them out. In it, a player claimed
 the Maneman, an Open Riichi showed its wait, and the result had no `pointLines`.
@@ -104,6 +106,7 @@ made. A hand that was not finished is left out.
 | --- | --- |
 | `format` | 2 |
 | `rulesVersion`, `rules` | As in the log: `rules.RULES` and `rules.YAKU_HAN` |
+| `extraRound` | As in the log |
 | `specialTiles` | The red, gold and prismatic tiles of this deck: 17 in the game, 12 in the [training deck](#the-training-deck) |
 | `standings` | By place: `seat`, `place`, `points`, `overReturn`, `placeBonus`, `chips`, `chipPoints`, `total`. Null if the match was not finished |
 

@@ -47,6 +47,8 @@ export interface RoomOptions {
    * that starts a server can set this: `main.ts` does not, and no message, address or environment variable reaches it.
    */
   newMatch?: () => MatchOptions;
+  /** Whether the matches of this room have an extra round if nobody has 30,000 points at the end. They do unless this is false. */
+  extraRound?: boolean;
   /** Gets each deal when its hand is over, or when the room closes. */
   recordDeal?: RecordDeal;
   /** Gets everything about each match, hand by hand. Without it nothing is recorded, and nobody is told so. */
@@ -64,6 +66,7 @@ export class Room {
 
   private readonly now: () => number;
   private readonly newMatch: () => MatchOptions;
+  private readonly extraRound: boolean;
   private readonly recordDeal: RecordDeal | undefined;
   private readonly recordMatch: RecordMatch | undefined;
 
@@ -73,6 +76,7 @@ export class Room {
   ) {
     this.now = options.now ?? systemTime.now;
     this.newMatch = options.newMatch ?? (() => ({ seed: randomBytes(32).toString('hex') }));
+    this.extraRound = options.extraRound ?? true;
     this.recordDeal = options.recordDeal;
     this.recordMatch = options.recordMatch;
   }
@@ -204,8 +208,9 @@ export class Room {
 
   private newTable(): Table {
     const match = (this.matches += 1);
-    const recordHand = this.recordMatch?.({ startedAt: this.now(), room: this.id, match, names: this.players });
-    return new Table(this.newMatch(), this.now(), (state, notes) => {
+    const { extraRound } = this;
+    const recordHand = this.recordMatch?.({ startedAt: this.now(), room: this.id, match, names: this.players, extraRound });
+    return new Table({ ...this.newMatch(), extraRound }, this.now(), (state, notes) => {
       this.recordDeal?.(recordOf(state, notes.dealtAt, this.id, match));
       recordHand?.(state, notes);
     });
@@ -233,6 +238,7 @@ export class Room {
       you,
       mayRenew,
       recorded: this.recordMatch !== undefined,
+      extraRound: this.extraRound,
       table,
     };
   }

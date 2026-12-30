@@ -36,12 +36,15 @@ export interface MatchOptions {
   firstWall?: TileId[];
   /** For training: special tiles to replace by ordinary copies in every shuffle, such as `PLAIN_IN_TRAINING`. */
   plain?: readonly TileId[];
+  /** Whether an extra round follows if nobody has `RULES.returnPoints` after the last one. It does unless this is false. */
+  extraRound?: boolean;
 }
 
-export function createMatch({ seed, firstWall, plain = [] }: MatchOptions): MatchState {
+export function createMatch({ seed, firstWall, plain = [], extraRound = true }: MatchOptions): MatchState {
   const state: MatchState = {
     seed,
     plain,
+    extraRound,
     deal: 0,
     round: 0,
     dealer: 0,
@@ -457,10 +460,13 @@ function endHand(
 
   const aborted = ending.reason === 'four-winds' || ending.reason === 'nine-terminals';
   const lastDealer = state.dealer === 3;
-  const lastHand = lastDealer && state.round === RULES.roundWinds.length - 1;
   // Whoever has no points or no chips left ends the match, once the hand is settled.
   const broke = [...state.points, ...state.chips].some((left) => left <= 0);
-  const over = broke || (lastHand && (!stays || (!aborted && dealerLeads(state))));
+  // From the last hand of the last round on, any hand can be the last one. A dealer who stays goes on in any case.
+  const closing = state.round >= RULES.rounds || (lastDealer && state.round === RULES.rounds - 1);
+  const rounds = state.extraRound ? RULES.roundWinds.length : RULES.rounds;
+  const decided = state.points.some((points) => points >= RULES.returnPoints) || (lastDealer && state.round === rounds - 1);
+  const over = broke || (closing && (stays ? !aborted && dealerLeads(state) : decided));
   state.next = over
     ? null
     : {
