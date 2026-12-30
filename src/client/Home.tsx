@@ -22,7 +22,7 @@ export function Home({ session }: { session: Session }) {
       >
         <label>
           Your name
-          <input value={name} maxLength={NAME_MAX} autoFocus required onChange={(e) => setName(e.target.value)} />
+          <input value={name} maxLength={NAME_MAX} enterKeyHint="go" autoFocus required onChange={(e) => setName(e.target.value)} />
         </label>
         <fieldset>
           <legend>Your starting seat</legend>

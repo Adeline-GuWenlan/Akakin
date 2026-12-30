@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import { RULES } from '../engine/scoring/config';
 import { NAME_MAX, type RoomView, type SeatSummary } from '../shared/protocol';
 import { STARTING_WINDS, positionOf } from '../shared/seats';
@@ -37,7 +37,7 @@ export function RoomScreen({ session, state, room }: Props) {
             {visitor && (
               <label>
                 Your name
-                <input value={name} maxLength={NAME_MAX} onChange={(e) => setName(e.target.value)} />
+                <input value={name} maxLength={NAME_MAX} enterKeyHint="done" onChange={(e) => setName(e.target.value)} onKeyDown={toSeats} />
               </label>
             )}
             <LobbyStatus session={session} state={state} room={room} />
@@ -51,6 +51,15 @@ export function RoomScreen({ session, state, room }: Props) {
       </div>
     </section>
   );
+}
+
+/** Enter goes on to the first free seat. It takes none, but the keyboard of a phone makes room for the four of them. */
+function toSeats({ key, nativeEvent, currentTarget }: KeyboardEvent<HTMLInputElement>): void {
+  // The Enter that ends a word in Chinese or Japanese belongs to the word.
+  if (key !== 'Enter' || nativeEvent.isComposing) return;
+  const seat = currentTarget.closest('.table')!.querySelector<HTMLElement>('.sit:enabled');
+  if (seat) seat.focus();
+  else currentTarget.blur();
 }
 
 function SeatCard({ seat, session, state, room, name }: Props & { seat: SeatSummary; name: string }) {
@@ -85,7 +94,7 @@ function SeatCard({ seat, session, state, room, name }: Props & { seat: SeatSumm
         </div>
       )}
       {lobby && room.you === null && seat.name === null && (
-        <button disabled={!state.online || !name} onClick={() => session.claimSeat(seat.seat, name)}>
+        <button className="sit" disabled={!state.online || !name} onClick={() => session.claimSeat(seat.seat, name)}>
           Sit {STARTING_WINDS[seat.seat]}
         </button>
       )}

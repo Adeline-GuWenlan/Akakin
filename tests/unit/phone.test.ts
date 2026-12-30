@@ -6,7 +6,7 @@ const window = (width: number, height: number) => fit({ width, height }, { width
 
 test('only a window with a short side is a phone', () => {
   for (const [width, height] of [[1280, 720], [1280, 600], [1024, 768], [768, 1024], [820, 1180], [600, 960], [960, 520]] as const) {
-    expect(window(width, height)).toEqual({ phone: null, scale: 1, whole: Math.min(width / 1280, height / 720) });
+    expect(window(width, height)).toEqual({ phone: null, scale: Math.min(width / 1280, height / 720) });
   }
   for (const [width, height] of [[844, 390], [667, 331], [932, 430], [915, 412]] as const) expect(window(width, height)).toMatchObject({ phone: { width, height }, scale: 1 });
 });

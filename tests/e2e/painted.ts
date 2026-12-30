@@ -129,7 +129,8 @@ export interface Shown {
 /** Open the page with this room. */
 export async function show(page: Page, origin: string, room: RoomView): Promise<Shown> {
   const roomMessage = (room: RoomView): ServerMessage => ({ v: 1, type: 'room', now: Date.now(), room });
-  const messages: ServerMessage[] = [{ v: 1, type: 'seated', roomId: 'painted', seat: 0, credential: 'painted', nextSeq: 1 }, roomMessage(room)];
+  const seated: ServerMessage[] = room.you === null ? [] : [{ v: 1, type: 'seated', roomId: 'painted', seat: room.you, credential: 'painted', nextSeq: 1 }];
+  const messages = [...seated, roomMessage(room)];
   const answers: Action[] = [];
   let say: Shown['say'] = () => {};
   await page.unrouteAll();
@@ -144,13 +145,13 @@ export async function show(page: Page, origin: string, room: RoomView): Promise<
     });
   });
   await page.goto(`${origin}/r/painted`);
-  await page.getByTestId('table').waitFor();
+  await page.getByTestId(room.phase).waitFor();
   await page.evaluate(() => document.fonts.ready);
   await page.evaluate(() => Promise.all([...document.images].map((image) => image.decode().catch(() => {}))));
   return { say: (message) => say(message), next: (room) => say(roomMessage(room)), answers };
 }
 
-const LONG = ['Maximilian of Orange', 'Wilhelmina Longworth', 'Christopher Marlowe2', 'WWWWWWWWWWWWWWWWWWWW'];
+export const LONG = ['Maximilian of Orange', 'Wilhelmina Longworth', 'Christopher Marlowe2', 'WWWWWWWWWWWWWWWWWWWW'];
 const ORDINARY: Painted = {
   rivers: [10, 10, 9, 9], kans: [0, 0, 0, 1], points: [31_300, 24_000, 18_700, 25_000], chips: [22, 20, 17, 21],
   riichi: [null, 'riichi', null, null], active: 2, honba: 1, dora: 2,

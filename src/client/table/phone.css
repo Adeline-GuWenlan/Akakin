@@ -6,7 +6,7 @@
 .viewport.small { bottom: auto; height: 100dvh; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent; }
 .small .safe { inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
-.small :is(.chooser, .wins) { touch-action: pan-y; }
+.small .chooser { touch-action: pan-y; }
 html:has(.viewport.small) { overflow: hidden; overscroll-behavior: none; }
 
 .stage.phone { width: var(--stage-width); height: var(--stage-height); overflow: visible; font-size: 12.5px; line-height: 1.3; }
@@ -67,10 +67,10 @@ html:has(.viewport.small) { overflow: hidden; overscroll-behavior: none; }
 .phone .top .laid { flex-wrap: wrap-reverse; }
 .phone .laid .tile { --w: inherit; }
 /* The first meld is at the far right of its player, and a new line starts there too. */
-.phone .meld:nth-last-child(1) { order: 1; }
-.phone .meld:nth-last-child(2) { order: 2; }
-.phone .meld:nth-last-child(3) { order: 3; }
-.phone .meld:nth-last-child(4) { order: 4; }
+.phone .strip .meld:nth-last-child(1) { order: 1; }
+.phone .strip .meld:nth-last-child(2) { order: 2; }
+.phone .strip .meld:nth-last-child(3) { order: 3; }
+.phone .strip .meld:nth-last-child(4) { order: 4; }
 .phone .called-stack .tile + .tile { margin-top: calc(var(--w) * -0.62); }
 
 .phone .hand-info { left: 8px; top: 8px; gap: 4px; }
@@ -135,6 +135,78 @@ html:has(.viewport.small) { overflow: hidden; overscroll-behavior: none; }
 .phone .messages { top: 4px; width: max-content; max-width: 70%; }
 .phone .messages p { padding: 4px 12px; }
 .stage.phone .seat-link { left: 50%; top: 6px; width: min(500px, 100% - 110px); max-height: calc(100% - 12px); overflow-y: auto; padding: 10px 14px; gap: 8px; }
+
+/* The result of a hand fills the screen. The hands scroll on the left, the changes on the right, and below them stands the button, always
+   in sight. The gear keeps its corner. */
+.phone .overlay { inset: 0; border: 0; border-radius: 0; box-shadow: 0 0 0 1400px #10211f; padding: 6px var(--result-edge) 8px; font-size: 13px; line-height: 1.3; }
+.phone .overlay h2 { font-size: 17px; line-height: 1.2; }
+.phone .overlay header { padding-right: 42px; align-items: center; gap: 12px; }
+.phone .overlay header p { font-size: 12px; }
+.phone .overlay .indicators { --w: 21px !important; display: flex; align-items: center; gap: 6px; }
+.phone .caption { font-size: 12px; line-height: 1.1; width: min-content; text-align: right; }
+.phone .shuffle-id code { font-family: inherit; }
+.phone .overlay button { min-height: 44px; padding: 4px 14px; font-size: 14px; }
+.phone .result { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) var(--result-changes); gap: 6px var(--result-gap); }
+.phone .result header { grid-column: 1 / -1; }
+.phone .wins { grid-area: 2 / 1 / 4; gap: 10px; }
+.phone .result aside { grid-area: 2 / 2; grid-template-columns: minmax(0, 1fr); gap: 8px; min-height: 0; overflow-y: auto; }
+.phone :is(.wins, aside) { touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: 6px;
+  /* A shade at an edge says that there is more. The covers move with the content, and the shades do not. */
+  background: linear-gradient(#10211f 40%, #10211f00) top / 100% 26px local no-repeat, linear-gradient(#10211f00, #10211f 60%) bottom / 100% 26px local no-repeat,
+    radial-gradient(farthest-side at 50% 0, #ffd87a73, #ffd87a00) top / 100% 11px scroll no-repeat, radial-gradient(farthest-side at 50% 100%, #ffd87a73, #ffd87a00) bottom / 100% 11px scroll no-repeat; }
+.phone .win, .phone .crowded .win { gap: 5px 10px; }
+.phone .win h3, .phone .crowded .win h3 { font-size: 15px; gap: 8px; }
+.phone .value, .phone .crowded .value { font-size: 15px; }
+.phone .method { font-size: 13px; }
+.phone .win-hand { gap: 8px; }
+.phone .crowded .win > .win-hand { grid-area: auto; grid-column: 1 / -1; }
+.phone .crowded .win > .ura { grid-area: auto; grid-column: 1 / -1; justify-self: start; }
+.phone .ura, .phone .crowded .win > .ura, .phone .crowded .kans, .phone .kans { font-size: 12.5px; }
+.phone .wilds { gap: 4px 16px; flex-wrap: wrap; }
+.phone .lines, .phone .crowded .lines { grid-template-columns: 1.35fr 1fr 1fr; gap: 0 12px; font-size: 12.5px; }
+.phone .crowded .lines dl:first-child { grid-template-columns: 1fr; gap: 1px; }
+.phone .lines dl { gap: 1px; }
+.phone .lines dl div { gap: 6px; }
+.phone .shown { gap: 2px; }
+.phone .win:has(.shown) { gap: 3px; }
+.phone .shown h3 { font-size: 13.5px; }
+.phone .row-of-discards { grid-template-columns: 96px auto; }
+.phone .overlay .river { --w: 21px; }
+.phone .result .changes th, .phone .result .changes td { padding: 3px 6px; font-size: 16px; }
+/* The name takes what the numbers leave. */
+.phone .result .changes th:first-child { font-size: 14px; width: 100%; max-width: 0; }
+.phone .result .changes .wind-tag { font-size: 17px; line-height: 1; }
+.phone .result .changes thead th, .phone .result .changes thead th:first-child { font-size: 12px; padding: 0 6px 1px; }
+.phone .reasons { font-size: 12px; line-height: 1.25; }
+.phone .result .reasons th, .phone .result .reasons td { padding: 1px 0 1px 5px; vertical-align: top; }
+.phone .result .reasons tbody th { width: 100%; max-width: 0; white-space: normal; overflow: visible; }
+.phone .overlay thead th { font-size: 12px; }
+.phone .reasons caption { font-size: 12px; padding: 2px 5px 0; }
+.phone p.changes { font-size: 14px; padding: 0; }
+.phone .result footer { grid-area: 3 / 2; gap: 8px; min-height: 44px; justify-content: space-between; }
+.phone .result [role='timer'] { width: 108px; font-size: 12.5px; }
+.phone .next { width: auto; flex: 1; }
+
+/* The final standings: eight columns and the rematch on one screen. The buttons stay in sight if a friend's lost seat needs more room. */
+.phone .final { gap: 5px; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; padding-bottom: 0; }
+.phone .final table { font-size: 14px; }
+.phone .final :is(th, td) { padding: 2px 6px; }
+.phone .final thead th { line-height: 1.15; vertical-align: bottom; }
+.phone .final th:nth-child(2) { max-width: 150px; }
+.phone .final td.place, .phone .final .total { font-size: 16px; }
+.phone .rematch { gap: 5px 0; grid-template-columns: 1fr auto; align-items: center; }
+.phone .rematch h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.phone .rematch :is(ul, .share) { grid-column: 1 / -1; }
+.phone .rematch ul { gap: 6px; }
+.phone .rematch li { padding: 1px 9px; gap: 0 6px; border-radius: 7px; grid-template-columns: minmax(0, 1fr) auto; align-content: center; }
+.phone .rematch li span { grid-column: 1; }
+.phone .rematch li button { grid-area: 1 / 2 / 3; padding: 2px 8px; font-size: 12px; max-width: 66px; line-height: 1.15; }
+.phone .rematch .row { position: sticky; bottom: 0; padding: 2px 0 8px; background: #10211f; }
+.phone .rematch p { position: sticky; bottom: 0; align-self: stretch; display: grid; align-items: center; padding: 4px 0 8px; background: #10211f; text-align: right; }
+.phone .share { gap: 4px 10px; }
+.phone .final .share label { grid-template-columns: auto 1fr; align-items: center; gap: 10px; }
+.phone .share input { height: 44px; }
+.stage.phone .result ~ .seat-link { bottom: auto; transform: translateX(-50%); max-height: calc(100% - 66px); }
 
 @media (hover: none) {
   .own-tile[aria-disabled='false']:hover { transform: none; }

@@ -64,3 +64,53 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .seat-link { display: grid; gap: 12px; justify-items: center; text-align: center; }
 .seat-link label { text-align: left; }
 .share { display: grid; gap: 10px; width: 100%; justify-items: center; }
+
+/* A phone in landscape: everything before the match on one screen, and targets for a finger. The keyboard takes more than half of the height,
+   so the field for the name comes first, with what sends it beside or right below it. */
+@media (max-height: 499px) and (orientation: landscape) {
+  html { font-size: 15px; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  main { max-width: none; gap: 4px; padding: max(4px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+  /* Beside the gear, and as high as the gear if nothing needs the room */
+  main > header { height: 42px; align-items: center; padding-right: 50px; }
+  main:has(form, .centre > label) > header { height: 26px; }
+  h1 { font-size: 1.1rem; }
+  .link-state { font-size: 14px; }
+  h2 { font-size: 1.05rem; }
+  h3 { font-size: 1rem; line-height: 1.3; }
+  main > .notice { padding: 6px 12px; margin-right: 50px; }
+  main :is(button, .button) { min-height: 44px; padding: 4px 14px; font-size: 15px; touch-action: manipulation; }
+  main a.button { display: grid; align-items: center; }
+  input:not([type]) { height: 44px; padding: 4px 12px; font-size: 16px; scroll-margin: 8px; }
+  .panel { width: 100%; max-width: 680px; margin: 0 auto; padding: 10px 16px; gap: 6px; }
+  .panel form { grid-template-columns: 1fr auto; gap: 6px 12px; align-items: end; }
+  .panel form > :is(fieldset, .choice) { grid-column: 1 / -1; }
+  .panel form > button { grid-area: 1 / 2; }
+  main .panel label:not(.choice), main .table label { grid-template-columns: auto 1fr; align-items: center; gap: 10px; }
+  legend { float: left; padding: 0 14px 0 0; line-height: 44px; }
+  fieldset { gap: 6px; }
+  .choice { min-height: 44px; gap: 8px; }
+  fieldset .choice { padding: 0 14px 0 8px; }
+  .choice input { width: 20px; height: 20px; margin: 0; }
+
+  main .table { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px 10px; min-height: 0; padding: 0; background: none; border: 0; border-radius: 0; }
+  .table > .seat { flex: 1 1 21%; min-width: 0; align-self: auto; align-content: start; justify-items: stretch; padding: 6px 8px; gap: 4px; border-radius: 9px;
+    grid-template-columns: auto minmax(0, 1fr); column-gap: 7px; }
+  .table > .seat.you { flex-basis: 31%; }
+  .seat > * { grid-column: 1 / -1; }
+  .seat > .wind { grid-column: 1; line-height: 1.3; }
+  .seat > h3 { grid-column: 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .seat button { align-self: end; padding: 4px 6px; line-height: 1.2; font-size: 14px; }
+  .seat .row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .tags { gap: 0 10px; font-size: 13px; line-height: 1.35; }
+  .table > .centre { display: contents; }
+  /* The name before the seats, and beside the gear. Everything else comes below them. */
+  .centre > label { order: -1; flex: 0 0 calc(100% - 50px); }
+  .centre > * { order: 1; }
+  .centre > [role='status'], .centre > [role='status'] + :is(p, button) { align-self: center; }
+  .centre > p { font-size: 14px; }
+  .centre > .share { order: 2; flex: 1 1 300px; width: auto; }
+  main .share { grid-template-columns: 1fr auto; gap: 10px; }
+  .centre > .recorded { order: 3; flex: 0 0 100%; text-align: left; font-size: 13px; line-height: 1.35; }
+  .centre > .seat-link { flex: 1 1 100%; padding: 8px 10px; gap: 6px 10px; border: 1px solid var(--kin); border-radius: 9px; grid-template-columns: 1fr auto; text-align: left; font-size: 14px; }
+  .seat-link > p { grid-column: 1 / -1; }
+}

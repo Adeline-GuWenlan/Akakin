@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { meldFu } from '../../engine/scoring/fu';
 import { RULES } from '../../engine/scoring/config';
 import type { HandResult } from '../../engine/types';
@@ -9,6 +9,7 @@ import { nameOf } from '../../shared/protocol';
 import { Indicators, Melds, River, ShuffleId, type TableProps } from './Table';
 import { Tile, Tiles, tileSize } from './Tile';
 import { CALLS, ENDINGS, bonusLabel, change, count, limitLabel, points, yakuLabel } from './labels';
+import { PhoneContext, resultWidths } from './phone';
 import { discarded } from './river';
 import { stepTimes, useSteps } from './steps';
 
@@ -96,10 +97,12 @@ function useSkipKey(done: boolean, showAll: () => void): void {
 
 function WinDetails({ room, win, crowded, shown }: Props & { win: Win; crowded: boolean; shown: number }) {
   const { result } = win;
-  const width = tileWidth(win, crowded ? 30 : 46);
+  const phone = useContext(PhoneContext);
+  const width = phone ? tileWidth(win, 36, resultWidths(phone.sizes).hands - 16) : tileWidth(win, crowded ? 30 : 46, 660);
+  const small = phone ? 22 : crowded ? 20 : 26;
   const ownChips = result.chips.filter(({ deltas }) => deltas[win.seat] !== 0);
   return (
-    <article className={step(shown, 0, 'win')} data-testid={`win-${win.seat}`}>
+    <article className={step(shown, 0, 'win')} data-testid={`win-${win.seat}`} ref={useTurn(phone !== null && shown === 1)}>
       <h3>
         <span className="who">{nameOf(room, win.seat)}</span>
         <span className="method">{win.from === null ? 'Tsumo' : `Ron from ${nameOf(room, win.from)}`}</span>
@@ -112,7 +115,7 @@ function WinDetails({ room, win, crowded, shown }: Props & { win: Win; crowded: 
         </span>
       </div>
       {win.uraIndicators.length > 0 && (
-        <p className="ura" style={tileSize(crowded ? 20 : 26)}>
+        <p className="ura" style={tileSize(small)}>
           Ura indicators <Tiles tiles={win.uraIndicators} label="Ura dora indicators" />
         </p>
       )}
@@ -121,7 +124,7 @@ function WinDetails({ room, win, crowded, shown }: Props & { win: Win; crowded: 
       </strong>
       <Kans win={win} className={step(shown, 1, 'kans')} />
       {result.wilds.length > 0 && (
-        <p className={step(shown, 1, 'wilds')} data-testid="wilds" style={tileSize(crowded ? 20 : 26)}>
+        <p className={step(shown, 1, 'wilds')} data-testid="wilds" style={tileSize(small)}>
           {result.wilds.map(({ tile, as }) => (
             <span key={tile}>
               <Tile tile={tile} /> {tileLabel(tile)} counts as {kindLabel(as)} <Tile kind={as} />
@@ -169,10 +172,20 @@ function Kans({ win: { melds, result }, className }: { win: Win; className: stri
   );
 }
 
+/** On a phone several winners stand below each other in a part that scrolls. Each of them comes into sight with its first step. */
+function useTurn(now: boolean) {
+  const win = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const wins = win.current!.parentElement!;
+    if (now) wins.scrollTo({ top: win.current!.offsetTop - wins.offsetTop, behavior: 'smooth' });
+  }, [now]);
+  return win;
+}
+
 /** As large as the row allows: four kans have 18 tiles, and called ones lie sideways. */
-function tileWidth({ concealed, melds }: Win, most: number): number {
+function tileWidth({ concealed, melds }: Win, most: number, room: number): number {
   const tiles = concealed.length + 1 + melds.reduce((sum, meld) => sum + meld.tiles.length + (meld.called ? 0.34 : 0), 0);
-  return Math.floor(Math.min(most, (660 - tiles - 5 * melds.length) / tiles));
+  return Math.floor(Math.min(most, (room - tiles - 5 * melds.length) / tiles));
 }
 
 const Line = ({ name, value }: { name: string; value: string }) => (
@@ -190,6 +203,7 @@ function valueOf({ result }: Win): string {
 
 function NoWin(props: Props & { shown: number }) {
   const { room, table, result, shown } = props;
+  const width = useContext(PhoneContext) ? 23 : 34;
   const player = (seat: Seat) => table.players[seat]!;
   if (result.special.length > 0) {
     return result.special.map(({ seat, from, limit }) => (
@@ -240,9 +254,9 @@ function NoWin(props: Props & { shown: number }) {
             <span className="who">{nameOf(room, seat)}</span>
             {ready && <span className="method">Tenpai</span>}
           </h3>
-          <div className="win-hand" style={tileSize(34)}>
+          <div className="win-hand" style={tileSize(width)}>
             <Tiles tiles={tiles} label="Concealed tiles" />
-            <Melds player={player(seat)} width={34} label="Melds" />
+            <Melds player={player(seat)} width={width} label="Melds" />
           </div>
         </div>
       ))}

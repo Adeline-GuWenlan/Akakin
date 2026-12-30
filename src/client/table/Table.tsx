@@ -31,9 +31,7 @@ export interface TableProps {
 export function Table(props: TableProps) {
   const { session, state, room, table } = props;
   const { fit, safe } = useFit();
-  // The results are still the scaled ones on a phone too.
-  const phone = fit.phone && !table.result && !table.final ? phoneOf(fit.phone, table) : null;
-  const scale = phone ? fit.scale : fit.whole;
+  const phone = fit.phone && phoneOf(fit.phone, table);
   useTitle(room, table);
   const [pointed, setPointed] = useState<Kind | null>(null);
   const latest = table.events.list.findLast((event) => event.type === 'discard');
@@ -50,7 +48,7 @@ export function Table(props: TableProps) {
       <div className="safe" ref={safe}>
         <section
           className={`stage${phone ? ' phone' : ''}`}
-          style={{ ...(phone && phoneStyle(phone)), transform: `translate(-50%, -50%) scale(${scale})` }}
+          style={{ ...(phone && phoneStyle(phone)), transform: `translate(-50%, -50%) scale(${fit.scale})` }}
           data-testid={room.phase}
           data-you={table.you}
           aria-label="Mahjong table"

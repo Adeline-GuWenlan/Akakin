@@ -198,6 +198,15 @@ export function middleLines({ middle: { height } }: PhoneSizes) {
   return { digits, frame, ring, remaining: (height - 2 * (frame + ring)) * 0.56, sideRing: 2 * digits + 5, corner: height * 0.22 };
 }
 
+/** The space around the result, and between its two halves */
+const RESULT = { edge: 10, gap: 14 };
+
+/** The result of a hand has the winning hands on the left, and the changes with the button on the right. */
+export function resultWidths({ width }: Pick<PhoneSizes, 'width'>): { hands: number; changes: number } {
+  const changes = Math.round(Math.min(330, Math.max(270, width * 0.37)));
+  return { hands: width - 2 * RESULT.edge - RESULT.gap - changes, changes };
+}
+
 /** Everything that phone.css needs to know */
 export function phoneStyle({ sizes, laid, rows, gear }: Phone): CSSProperties {
   const { frame, ring, sideRing, corner, digits, remaining } = middleLines(sizes);
@@ -207,6 +216,7 @@ export function phoneStyle({ sizes, laid, rows, gear }: Phone): CSSProperties {
     'river-half': riverHalf(sizes.river), frame, ring, 'side-ring': sideRing, corner, digits, remaining,
     'left-depth': laid.left.depth, 'right-depth': laid.right.depth, 'back-long': BACK.long, 'back-thick': BACK.thick,
     'top-depth': laid.top.depth, 'lowest-row': rows.lowest, switches: rows.switches, gear,
+    'result-edge': RESULT.edge, 'result-gap': RESULT.gap, 'result-changes': resultWidths(sizes).changes,
   };
   return Object.fromEntries(Object.entries(px).map(([name, size]) => [`--${name}`, `${size}px`])) as CSSProperties;
 }
@@ -220,8 +230,6 @@ export interface Fit {
   /** Set if the window is a phone's: the size of the table before it is scaled, and the scale that a very small one needs */
   phone: (Size & { less: number }) | null;
   scale: number;
-  /** The scale of the picture of 1280×720, which the results still are on a phone */
-  whole: number;
 }
 
 /**
@@ -229,13 +237,12 @@ export interface Fit {
  * is held upright: it shows what the same phone shows in landscape, scaled down to its width.
  */
 export function fit(window: Size, safe: Size): Fit {
-  const scaleOf = (room: Size) => Math.min(room.width / 1280, room.height / 720);
-  if (Math.min(window.width, window.height) >= SHORT) return { phone: null, scale: 1, whole: scaleOf(window) };
+  if (Math.min(window.width, window.height) >= SHORT) return { phone: null, scale: Math.min(window.width / 1280, window.height / 720) };
   const upright = window.height > window.width;
   const room = upright ? { width: window.height, height: window.width } : safe;
   const less = Math.min(1, room.width / LEAST.width, room.height / LEAST.height);
   const phone = { width: room.width / less, height: room.height / less, less: upright ? 1 : less };
-  return { phone, scale: Math.min(1, safe.width / phone.width, safe.height / phone.height), whole: scaleOf(safe) };
+  return { phone, scale: Math.min(1, safe.width / phone.width, safe.height / phone.height) };
 }
 
 /** Follows the window, also when the browser hides or shows its bars. */
