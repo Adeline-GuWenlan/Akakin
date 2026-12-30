@@ -1,8 +1,9 @@
 /** How hands and matches end. Expected amounts are worked out by hand in the comments. */
 import { describe, expect, test } from 'vitest';
-import { IllegalAction, applyAction, finalResult } from '../../src/engine/match';
-import { kindOf, type TileId } from '../../src/engine/tiles';
+import { IllegalAction, applyAction, createMatch, finalResult } from '../../src/engine/match';
+import { EAST, WEST, kindOf, type TileId } from '../../src/engine/tiles';
 import type { Discard, MatchState } from '../../src/engine/types';
+import { viewFor } from '../../src/engine/view';
 import { SEATS, type Seat } from '../../src/shared/seats';
 import { Game, JUNK, chips, type Deal } from '../support/deal';
 
@@ -320,11 +321,36 @@ describe('the match', () => {
     return g.emptyWall().discard(0, g.state.seats[0]!.drawn!).state;
   };
 
-  test('the first round is East-West, the second South-North, and there is no third', () => {
+  test('the first round is East-West, the second South-North', () => {
     expect(finish((s) => (s.dealer = 3)).next).toEqual({ round: 1, dealer: 0, honba: 1 });
-    expect(finish((s) => Object.assign(s, { dealer: 3, round: 1 })).next).toBeNull();
-    // Even if nobody reached 30,000 points.
-    expect(finish((s) => Object.assign(s, { dealer: 3, round: 1 })).result!.last).toBe(true);
+    // Points decide nothing before the last hand.
+    expect(finish((s) => Object.assign(s, { dealer: 2, round: 1, points: [50_000, 20_000, 20_000, 10_000] })).next).toEqual({ round: 1, dealer: 3, honba: 1 });
+  });
+
+  describe('after the last hand', () => {
+    const at = (round: number, dealer: number, points: number[], extraRound = true) =>
+      finish((s) => Object.assign(s, { round, dealer, points, extraRound }));
+    const LOW = [29_900, 25_100, 25_000, 20_000];
+    const REACHED = [30_000, 25_000, 25_000, 20_000];
+
+    test('an extra East-West round follows if nobody has 30,000', () => {
+      expect(at(1, 3, LOW)).toMatchObject({ next: { round: 2, dealer: 0, honba: 1 }, result: { last: false } });
+      expect(at(1, 3, REACHED)).toMatchObject({ next: null, result: { last: true } });
+      const { state } = Game.deal({ hands: TSUMO, draws: '8m' }, (s) => (s.round = 2));
+      expect(viewFor(state, 0).roundWinds).toEqual([EAST, WEST]);
+    });
+
+    test('the extra round ends as soon as somebody has 30,000, and at the latest with its last dealer', () => {
+      expect(at(2, 0, LOW).next).toEqual({ round: 2, dealer: 1, honba: 1 });
+      expect(at(2, 0, REACHED).next).toBeNull();
+      expect(at(2, 3, LOW).next).toBeNull();
+    });
+
+    test('there is none if the host has switched it off', () => {
+      expect(at(1, 3, LOW, false)).toMatchObject({ next: null, result: { last: true } });
+      expect(createMatch({ seed: 'x' }).extraRound).toBe(true);
+      expect(createMatch({ seed: 'x', extraRound: false }).extraRound).toBe(false);
+    });
   });
 
   test('a player without points ends the match, at zero and below', () => {
@@ -350,17 +376,20 @@ describe('the match', () => {
     expect(g.emptyWall().discard(2, '3m').state).toMatchObject({ next: null, result: { reason: 'exhaustive', last: true } });
   });
 
-  test('in the last hand a winning dealer plays on, unless alone in first with 30,000', () => {
-    const last = (points: number[]) => {
+  test('from the last hand on, a dealer who wins plays on, also with 30,000 and alone in first', () => {
+    const last = (points: number[], round = 1) => {
       const hands: Hands = [JUNK[0], '258m147p369s1235z', '369m28p17s123677z', '234678m234p56s88s'];
       const g = Game.deal({ hands, draws: '4z 9p 9p 4s' }, (s) => {
-        Object.assign(s, { dealer: 3, round: 1, points });
+        Object.assign(s, { dealer: 3, round, points });
         s.interrupted = true;
       });
       return g.discards(0, '4z9p9p').do(3, 'tsumo').state;
     };
     expect(last([45_000, 25_000, 20_000, 10_000]).next).toMatchObject({ dealer: 3, round: 1, honba: 1 });
-    expect(last([25_000, 25_000, 20_000, 30_000]).next).toBeNull();
+    expect(last([25_000, 25_000, 20_000, 30_000]).next).toMatchObject({ dealer: 3, round: 1, honba: 1 });
+    expect(last([25_000, 25_000, 20_000, 30_000], 2).next).toMatchObject({ dealer: 3, round: 2, honba: 1 });
+    // Until somebody has nothing left.
+    expect(last([44_500, 500, 25_000, 30_000])).toMatchObject({ next: null, result: { last: true } });
   });
 
   test('everybody has to leave the result before the next hand, and nobody twice', () => {

@@ -109,8 +109,8 @@ export class Session {
   };
   readonly snapshot = (): SessionState => this.state;
 
-  createRoom(name: string, seat: Seat): void {
-    this.connect({ v: 1, type: 'create_room', name, seat });
+  createRoom(name: string, seat: Seat, extraRound: boolean): void {
+    this.connect({ v: 1, type: 'create_room', name, seat, extraRound });
   }
 
   claimSeat(seat: Seat, name: string): void {

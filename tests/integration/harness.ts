@@ -133,9 +133,9 @@ export class Server {
     });
   }
 
-  async create(seat: Seat = 0, options: { autoPong?: boolean } = {}): Promise<Window> {
+  async create(seat: Seat = 0, { extraRound = true, ...options }: { autoPong?: boolean; extraRound?: boolean } = {}): Promise<Window> {
     const window = await this.open(options);
-    window.send({ v: 1, type: 'create_room', name: `P${seat}`, seat });
+    window.send({ v: 1, type: 'create_room', name: `P${seat}`, seat, extraRound });
     await window.next('seated');
     await window.next('room');
     return window;

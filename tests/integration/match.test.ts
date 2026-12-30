@@ -98,19 +98,23 @@ class Match {
   }
 }
 
-/** Seeds whose matches go through both rounds to the last dealer without a bust. A change in scoring may need others. */
+/**
+ * Seeds whose matches go through both rounds to the last dealer without a bust, and one that needs two hands of the extra round.
+ * A change in scoring may need others.
+ */
 test.each([
-  [12, 'at one computer', false],
-  [9, 'at one computer', false],
-  [9, 'three of them through the tunnel', true],
+  [12, 'at one computer', false, { round: 1, dealer: 3 }],
+  [9, 'at one computer', false, { round: 1, dealer: 3 }],
+  [9, 'three of them through the tunnel', true, { round: 1, dealer: 3 }],
+  [99, 'at one computer', false, { round: 2, dealer: 1 }],
 ])(
   'four windows play a complete hanchan (seed %i, %s), and each message holds only what its seat may see',
   { timeout: 60_000 },
-  async (n, _where, tunnel) => {
+  async (n, _where, tunnel, end) => {
     const match = await Match.start(`hanchan-${n}`, tunnel);
     await match.playOut(sensible, n);
     match.expectNothingElse();
-    expect(match.truth).toMatchObject({ round: 1, dealer: 3 });
+    expect(match.truth).toMatchObject(end);
     expect(match.messages).toBeGreaterThan(500);
     if (n === 9) expect(match.shownToOthers).toBeGreaterThan(0);
     for (const w of match.windows) {

@@ -42,6 +42,7 @@ Constants and provisional rules are in `src/engine/scoring/config.ts`. Interpret
 | 25,000 start, 30,000 return, uma 30/10, honba 1,500, 20 chips to start with, chips at 2,000 | House rules, Akakin |
 | The match ends when a player has no points or no chips left, at zero or below | Akakin ("busting on"); the owner |
 | Two rounds, East-West and South-North, with two round winds each | Akakin; Tonshaba source |
+| An extra round if nobody has 30,000, unless the host switches it off. The dealer of the last hand plays on for as long as they stay | The owner |
 | Four equal winds and nine terminals; no other aborts | Akakin; conditions from Wikipedia |
 | Maneman after 6 discards, claimed by itself (12 cannot be reached at the table, see [E11](ASSUMPTIONS.md)); Nagashi Mangan with an open hand | Akakin; details from the sources above |
 | Calls (pon and kan before chi), no swap calling, three kinds of kan, four kans at most, robbing a kan | EMA 3.3.1 to 3.3.5, 3.3.13 |

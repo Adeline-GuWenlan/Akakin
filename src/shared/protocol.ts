@@ -51,7 +51,7 @@ export const RESERVE_MS = 20_000;
 /** After a riichi the server discards the drawn tile. This is how long everybody can see that it was drawn. */
 export const RIICHI_DISCARD_MS = 1_000;
 /** A result screen closes by itself after this long, so an absent player cannot stop the match. */
-export const RESULT_MS = 30_000;
+export const RESULT_MS = 75_000;
 
 /** How long the host's new link for a lost seat can be used. */
 export const SEAT_LINK_MS = 10 * 60_000;
@@ -100,6 +100,8 @@ export interface RoomView {
   mayRenew: boolean;
   /** The host's computer keeps a record of every match in this room. */
   recorded: boolean;
+  /** Chosen by whoever created the room: a match goes on for an extra round if nobody has 30,000 points at its end. */
+  extraRound: boolean;
   /** This recipient's view of the table. Null in the lobby, for visitors, and for players who joined after the match. */
   table: TableView | null;
 }

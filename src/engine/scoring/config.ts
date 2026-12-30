@@ -19,13 +19,18 @@ export const RULES = {
   /** What one chip is worth at the final conversion. */
   chipValue: 2_000,
 
-  /** Tonshaba: both winds of a round are round winds. One entry per round of four dealers. */
+  /**
+   * Tonshaba: both winds of a round are round winds. One entry per round of four dealers. The rounds after the first
+   * `rounds` are extra ones, for a match in which nobody has `returnPoints` yet. The host can switch them off.
+   */
   roundWinds: [
     [EAST, WEST],
     [SOUTH, NORTH],
+    [EAST, WEST],
   ],
-  /** After a win or a tenpai draw in the last hand, the match ends if the dealer is alone in first at `returnPoints`. */
-  leadingDealerEndsMatch: true,
+  rounds: 2,
+  /** `true` would end the match after a win or a tenpai draw in the last hand if the dealer is alone in first at `returnPoints`. */
+  leadingDealerEndsMatch: false,
 
   /** Points per honba for a Ron. A Tsumo splits it between the three payers. */
   honba: 1_500,

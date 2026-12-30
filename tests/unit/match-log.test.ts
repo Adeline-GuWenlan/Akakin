@@ -68,6 +68,37 @@ describe('the file', () => {
     expect([...makers].sort()).toEqual(['clock', 'player', 'riichi']);
   });
 
+  test('has the extra round and whether the room wanted it, so that both kinds of matches can be played again', () => {
+    // Nobody has 30,000 points after the last hand of this match. A change in scoring may need another seed.
+    const play = (extraRound: boolean) => {
+      const { ends } = recordMatch({ match: { seed: 'log-26' }, seed: 26, choose: sensible }, { recordMatch: matchLog(folder), extraRound });
+      const [text] = texts();
+      rmSync(folder, { recursive: true });
+      mkdirSync(folder);
+      const record = parseMatch(text!);
+      expect(record.header.extraRound).toBe(extraRound);
+      expect(exportMatch(record)[0]).toMatchObject({ type: 'match', extraRound });
+      return { ends, text: text! };
+    };
+    const [on, off] = [play(true), play(false)];
+    const last = off.ends.at(-1)!;
+    expect(last).toMatchObject({ round: 1, dealer: 3, result: { last: true } });
+    expect(Math.max(...last.points)).toBeLessThan(30_000);
+    expect(on.ends[off.ends.length - 1]).toMatchObject({ round: 1, dealer: 3, points: last.points, result: { last: false } });
+    expect(on.ends.at(-1)).toMatchObject({ round: 2, dealer: 0, result: { last: true } });
+    expect(Math.max(...on.ends.at(-1)!.points)).toBeGreaterThanOrEqual(30_000);
+
+    // A changed choice is found, even with correct digests.
+    let before = '';
+    const lines = on.text.trimEnd().split('\n').map((line) => {
+      const { digest: _, ...content } = JSON.parse(line) as LogLine & { digest: string };
+      if (content.type === 'match') content.extraRound = false;
+      before = digestOf(content as LogLine, before);
+      return JSON.stringify({ ...content, digest: before });
+    });
+    expect(() => replay(parseMatch(lines.join('\n')))).toThrow('hand');
+  });
+
   test('marks the hand in which the server stopped, and has no standings then', () => {
     const { hands, final } = parseMatch(recorded(5, 3));
     expect(hands.map((hand) => hand.result === null)).toEqual([false, false, true]);

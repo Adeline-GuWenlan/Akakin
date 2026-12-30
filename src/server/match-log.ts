@@ -50,6 +50,8 @@ export interface HeaderLine {
   match: number;
   /** By seat. */
   names: string[];
+  /** As in `MatchState`. Missing in matches of version 1 of the rules, which had no extra round. */
+  extraRound: boolean;
 }
 
 export interface HandLine {
@@ -79,7 +81,7 @@ export type LogLine = HeaderLine | HandLine | FinalLine;
 /** Gets each hand of one match when it is over, or when the table closes before that. */
 export type RecordHand = (state: MatchState, notes: HandNotes) => void;
 /** Starts the record of a match. */
-export type RecordMatch = (start: Pick<HeaderLine, 'room' | 'match' | 'names'> & { startedAt: number }) => RecordHand;
+export type RecordMatch = (start: Pick<HeaderLine, 'room' | 'match' | 'names' | 'extraRound'> & { startedAt: number }) => RecordHand;
 
 export const currentRules = (): HeaderLine['rules'] => ({ RULES, YAKU_HAN });
 
@@ -97,7 +99,7 @@ export const matchFolder = (program: string): string =>
 
 /** Writes each match to a file of its own. The game goes on if that fails; the first failure of a match is reported. */
 export function matchLog(folder: string): RecordMatch {
-  return ({ startedAt, room, match, names }) => {
+  return ({ startedAt, room, match, names, extraRound }) => {
     const time = new Date(startedAt).toISOString();
     const path = join(folder, `${time.slice(0, 19).replaceAll(':', '-')}-${room}-${match}.jsonl`);
     const lines: string[] = [];
@@ -118,7 +120,7 @@ export function matchLog(folder: string): RecordMatch {
         broken = reported = true;
       }
     };
-    write({ type: 'match', format: LOG_FORMAT, rulesVersion: RULES_VERSION, rules: currentRules(), time, room, match, names });
+    write({ type: 'match', format: LOG_FORMAT, rulesVersion: RULES_VERSION, rules: currentRules(), time, room, match, names, extraRound });
     return (state, { bets, actions }) => {
       const { deal, round, dealer, honba, wall, result } = state;
       write({ type: 'hand', deal: deal + 1, round, dealer, honba, bets, wall, actions, result });

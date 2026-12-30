@@ -192,9 +192,9 @@ test('a result screen closes by itself, and the next hand starts with a full res
   expect(t.view(3).result!.reason).toBe('nine-terminals');
   expect(t.play(2, decision(t, 2), { type: 'continue' }, 21_000)).toBe('applied');
   expect(t.view(2).decision).toBeNull();
-  expect(t.expire(49_999)).toBe(false);
-  expect(t.expire(50_000)).toBe(true);
-  expect(t.view(0)).toMatchObject({ result: null, honba: 1, clock: { deadline: 75_000, reserve: 20_000 } });
+  expect(t.expire(94_999)).toBe(false);
+  expect(t.expire(95_000)).toBe(true);
+  expect(t.view(0)).toMatchObject({ result: null, honba: 1, clock: { deadline: 120_000, reserve: 20_000 } });
 });
 
 test('an action that is not offered is refused without a reason', () => {

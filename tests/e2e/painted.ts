@@ -66,7 +66,7 @@ export function paintedRoom(p: Painted): RoomView {
     players: names,
     you: 0,
     mayRenew: true,
-    recorded: true,
+    recorded: true, extraRound: true,
     table: {
       you: 0,
       shuffleId: '20261228-a1b2c',

@@ -139,7 +139,7 @@ export class Hub {
       case 'create_room': {
         requireUnseated(connection);
         if (connection.visitor !== null) throw new Rejection('not_local', 'Only the host can create a room. Ask for the link of the room.');
-        const entry = this.createRoom();
+        const entry = this.createRoom(message.extraRound);
         this.claim(connection, entry, message.seat, message.name);
         return;
       }
@@ -353,7 +353,7 @@ export class Hub {
     return entry;
   }
 
-  private createRoom(): RoomEntry {
+  private createRoom(extraRound: boolean): RoomEntry {
     if (this.rooms.size >= this.maxRooms) {
       const abandoned = [...this.rooms.values()].find((e) => e.connections.size === 0);
       if (!abandoned) throw new Rejection('room_limit', 'Too many rooms are open on this server.');
@@ -365,6 +365,7 @@ export class Hub {
     const entry: RoomEntry = {
       room: new Room(id, {
         now: () => this.time.now(),
+        extraRound,
         ...(newMatch ? { newMatch } : {}),
         ...(recordDeal ? { recordDeal } : {}),
         ...(recordMatch ? { recordMatch } : {}),

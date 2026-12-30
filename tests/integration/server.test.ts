@@ -42,9 +42,9 @@ test('bad input gets a reason, and the connection and the server live on', async
     window.send(input);
     expect((await window.next('rejected')).code).toBe('bad_message');
   }
-  window.send({ v: 99, type: 'create_room', name: 'A', seat: 0 });
+  window.send({ v: 99, type: 'create_room', name: 'A', seat: 0, extraRound: true });
   expect((await window.next('rejected')).code).toBe('bad_version');
-  window.send({ v: 1, type: 'create_room', name: 'A', seat: 0 });
+  window.send({ v: 1, type: 'create_room', name: 'A', seat: 0, extraRound: true });
   await window.next('seated');
 
   const flood = await server.open();
