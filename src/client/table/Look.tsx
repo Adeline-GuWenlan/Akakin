@@ -46,7 +46,8 @@ function WideParts({ sizes, active, dealer }: { sizes: PhoneSizes; active: Posit
   const wind: Point[] = [[0, h - c], [0, h], [c, h], [c, h - f], [f, h - c]];
   const low: Point[] = [[f + ring, h - f - ring], slant, [c, h - f]];
   const lower = [...low, ...left(low).reverse()];
-  const beside: Point[] = [[f + sideRing, h - f - ring], slant, [f, h - c]];
+  // A side starts lower on the slant, so that long numbers above and below it stay clear.
+  const beside: Point[] = [[f + sideRing, h - f - ring - 1], [(3 * f + c) / 4, h - (f + 3 * c) / 4], [f, h - c]];
   const sideways = [...beside, ...up(beside).reverse()];
   const cut: Point[] = [[f, h - c], [c, h - f]];
   const corners = { bottom: wind, right: left(wind), top: left(up(wind)), left: up(wind) };

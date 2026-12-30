@@ -32,6 +32,9 @@ html:has(.viewport.small) { overflow: hidden; overscroll-behavior: none; }
 .phone .numbers :is(.points, .chips) { font-size: var(--digits); }
 /* Long points stay between the slanted ends of a short side. */
 .phone .numbers.long:is(.left, .right) .points { letter-spacing: -0.4px; }
+/* Long numbers above and below stay clear of the sides. */
+.phone .numbers.long:is(.top, .bottom) { gap: 4px; }
+.phone .numbers.long :is(.points, .chips) { font-size: max(12px, var(--digits) - 2px); }
 .phone .chip { width: 9px; height: 9px; border-width: 2px; }
 .phone .player .wind-tag { --in: calc(var(--corner) * 0.4); left: var(--centre-x); font-size: calc(var(--corner) * 0.59);
   transform: translate(-50%, -50%) translate(calc(var(--at-x) * (var(--middle-width) / 2 - var(--in))), calc(var(--at-y) * (var(--middle-height) / 2 - var(--in)))) rotate(var(--turn, 0deg)); }
