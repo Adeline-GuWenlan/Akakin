@@ -1,8 +1,16 @@
+/* The winds are in the slender gold style, 瘦金体. The digits and letters are slender too. scripts/make-fonts.py makes both fonts. */
+@font-face { font-family: 'Akakin Winds'; src: url('./fonts/winds.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Akakin Text'; src: url('./fonts/text.woff2') format('woff2'); font-display: swap; }
+
 /* The table is drawn for 1280×720 and scaled as a whole (Table.tsx), so all sizes here are plain pixels. */
 /* Light falls on the middle of the felt and fades towards the edges. It fills the window, also beside the stage. */
 .viewport { position: fixed; inset: 0; overflow: hidden;
   background: radial-gradient(ellipse 62% 84% at 50% 46%, #4a9a8c 0, #37796e 20%, #265850 42%, #193c38 64%, #102725 84%, #0a1918 100%); }
-.stage { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; font-size: 15px; line-height: 1.35; overflow: hidden; }
+.stage { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; font-size: 15px; line-height: 1.35; overflow: hidden;
+  /* The other fonts are for names in Chinese and other scripts. The slender letters have one weight, and a browser's own bold blurs them. */
+  font-synthesis: none;
+  font-family: 'Akakin Text', 'Songti SC', STSong, SimSun, 'Noto Serif CJK SC', 'Noto Sans SC', serif; }
+.stage :is(button, input) { font-family: inherit; }
 .stage h2 { font-size: 17px; }
 .stage h3 { font-size: 15px; }
 :where(.stage dl, .stage dd, .stage ol, .stage h4) { margin: 0; padding: 0; }
@@ -32,7 +40,7 @@
 .indicators .tiles { gap: 3px; }
 .shuffle-id { color: var(--muted); font-size: 12px; }
 .shuffle-id code { user-select: all; }
-.round-winds { color: var(--muted); font-size: 15px; font-weight: 400; line-height: 1.2; letter-spacing: 0.12em; }
+.round-winds { color: var(--muted); font-family: 'Akakin Winds', 'Akakin Text', serif; font-size: 17px; font-weight: 400; line-height: 1.2; -webkit-text-stroke: 0.4px; }
 .caption { color: var(--muted); font-size: 13px; }
 
 /* One side of the table, turned around the centre of the middle. Its river starts at the edge of the middle. */

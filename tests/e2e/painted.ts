@@ -125,6 +125,7 @@ export async function paint(page: Page, origin: string, position: Painted): Prom
   });
   await page.goto(`${origin}/r/painted`);
   await page.getByTestId('table').waitFor();
+  await page.evaluate(() => document.fonts.ready);
   await page.evaluate(() => Promise.all([...document.images].map((image) => image.decode().catch(() => {}))));
 }
 

@@ -58,3 +58,11 @@ test('the corner under the dora names the two round winds', async ({ page, origi
     await expect(page.getByRole('heading', { name: `${winds} round, hand 1` })).toBeAttached();
   }
 });
+
+test('the table brings its own fonts for the winds and for the numbers', async ({ page, origin }) => {
+  await paint(page, origin, {});
+  const loaded = await page.evaluate(() => [...document.fonts].filter((font) => font.status === 'loaded').map((font) => font.family.replaceAll('"', '')));
+  expect(loaded.sort()).toEqual(['Akakin Text', 'Akakin Winds']);
+  await expect(page.locator('.wind-tag').first()).toHaveCSS('font-family', /^"?Akakin Winds/);
+  await expect(page.locator('.points').first()).toHaveCSS('font-family', /^"?Akakin Text/);
+});

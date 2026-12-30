@@ -14,7 +14,8 @@
 .numbers { position: absolute; left: 640px; top: 328px; width: var(--middle); height: var(--deep); padding-bottom: 13px; display: flex; align-items: center; justify-content: center; gap: 6px; line-height: 1;
   white-space: nowrap; transform: translate(-50%, -50%) rotate(var(--turn, 0deg)) translateY(calc((var(--middle) - var(--deep)) / 2)); }
 .numbers.top { padding: 13px 0 0; transform: translate(-50%, -50%) translateY(calc((var(--deep) - var(--middle)) / 2)); }
-.wind-tag { font-size: 18px; font-weight: 700; }
+/* The outline keeps the thin strokes clear on ordinary screens. */
+.wind-tag { font-family: 'Akakin Winds', serif; font-size: 20px; font-weight: 400; -webkit-text-stroke: 0.5px; }
 .amounts { display: flex; align-items: baseline; gap: 6px; }
 .points { font-size: 17px; font-variant-numeric: tabular-nums; }
 .chips { display: inline-flex; align-items: baseline; gap: 3px; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
