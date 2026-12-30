@@ -36,9 +36,10 @@ function Shine() {
   return <span ref={light} className="shine" aria-hidden />;
 }
 
-/** The kind of the face-up tile that an event happened on. */
+/** The kind of the face-up tile that an event happened on. A tile of your own hand takes a finger beside it too. */
 export function kindAt(target: EventTarget): Kind | null {
-  const face = target instanceof Element ? target.closest<HTMLElement>('.tile')?.dataset.face : undefined;
+  const element = target instanceof Element ? target : null;
+  const face = (element?.closest<HTMLElement>('.tile') ?? element?.closest('.own-tile')?.querySelector<HTMLElement>('.tile'))?.dataset.face;
   return face === undefined ? null : Number(face);
 }
 

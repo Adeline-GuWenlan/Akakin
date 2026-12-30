@@ -27,3 +27,23 @@
 .settings .sample img { aspect-ratio: auto; border-radius: inherit; outline: 0; }
 
 @media (max-width: 1230px) { header { padding-right: 34px; } }
+
+/* On a phone: a gear for a finger, and all choices side by side, so that the panel fits without scrolling. */
+@media (max-width: 499px), (max-height: 499px) {
+  .gear { right: max(4px, env(safe-area-inset-right)); top: max(2px, env(safe-area-inset-top)); width: 44px; height: 44px; padding: 11px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .gear svg { width: 22px; height: 22px; }
+  .settings { touch-action: pan-y; overscroll-behavior: contain; }
+}
+@media (max-height: 499px) and (orientation: landscape) {
+  .settings { inset: max(8px, env(safe-area-inset-top)) max(54px, calc(env(safe-area-inset-right) + 50px)) auto auto; width: 560px; max-width: calc(100vw - 62px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    max-height: calc(100dvh - 16px - env(safe-area-inset-bottom)); padding: 12px 16px; }
+  .settings:popover-open { grid-template-columns: 1fr 1fr; gap: 10px 24px; }
+  .settings h2 { font-size: 16px; }
+  .settings p { justify-self: end; align-self: center; }
+  .settings label { min-height: 44px; align-content: start; }
+  .settings :is(img, .preview) { max-width: 62px; }
+  .settings .preview img { max-width: none; }
+  .settings .sample .tile { --w: 34px; }
+  .settings .sample img { max-width: none; }
+}
+@media (hover: none) { .gear:not(:focus-visible, :has(+ :popover-open)):hover { opacity: 0.25; } }

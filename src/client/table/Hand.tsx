@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { Fragment, useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import type { Action } from '../../engine/types';
 import { sortTiles, type TileId } from '../../engine/tiles';
 import { tileLabel } from '../../shared/names';
@@ -6,6 +6,7 @@ import { FREE_MS, type ClockView } from '../../shared/protocol';
 import { decisionKey } from '../session';
 import { Melds, type TableProps } from './Table';
 import { SWITCHES, automatic, inPlace, loadAuto, offered, saveAuto, type Auto } from './auto';
+import { PhoneContext, buttonRows } from './phone';
 import { Tile, Tiles, tileSize } from './Tile';
 
 type Of<T extends Action['type']> = Extract<Action, { type: T }>;
@@ -19,6 +20,13 @@ interface Draft {
   riichi: Riichi | null;
   choosing: 'Chi' | 'Pon' | 'Kan' | null;
 }
+
+interface Button {
+  look: string;
+  text: string;
+  onClick: () => void;
+}
+
 /** Loaded with the page, so that the first offer does not wait for its pictures. */
 const BUTTONS = import.meta.glob<string>('../buttons/*.svg', { eager: true, query: '?url', import: 'default' });
 for (const url of Object.values(BUTTONS)) new Image().src = url;
@@ -48,6 +56,10 @@ export function Hand({ session, state, room, table }: TableProps) {
     addEventListener('keydown', cancel);
     return () => removeEventListener('keydown', cancel);
   }, [cancellable, key]);
+
+  useTouch(key, () => {
+    if (selected !== null) change({ selected: null });
+  });
 
   const toggle = (name: keyof Auto) => {
     const next = { ...auto, [name]: !auto[name] };
@@ -105,21 +117,42 @@ export function Hand({ session, state, room, table }: TableProps) {
     ['Kan', of('ankan', 'kakan', 'kan')],
   ];
   const variants = calls.find(([name]) => name === choosing)?.[1] ?? [];
-  const simple = (type: Of<'tsumo' | 'ron' | 'nine-terminals' | 'pass'>['type'], text: string) =>
-    of(type).length > 0 && <ActionButton look={type} text={text} onClick={() => session.answer({ type })} />;
-  const declare = (kind: Riichi, text: string) =>
-    of('riichi').some((action) => action.open === (kind === 'open')) && (
-      <ActionButton look={kind === 'open' ? 'open-riichi' : 'riichi'} text={text} onClick={() => change({ riichi: kind, selected: null, choosing: null })} />
-    );
+  const simple = (type: Of<'tsumo' | 'ron' | 'nine-terminals' | 'pass'>['type'], text: string): Button[] =>
+    of(type).length > 0 ? [{ look: type, text, onClick: () => session.answer({ type }) }] : [];
+  const declare = (kind: Riichi, text: string): Button[] =>
+    of('riichi').some((action) => action.open === (kind === 'open'))
+      ? [{ look: kind === 'open' ? 'open-riichi' : 'riichi', text, onClick: () => change({ riichi: kind, selected: null, choosing: null }) }]
+      : [];
+  const buttons: Button[] =
+    riichi || choosing
+      ? [{ look: 'cancel', text: 'Cancel', onClick: () => change(EMPTY) }]
+      : [
+          ...simple('tsumo', 'Tsumo'),
+          ...simple('ron', 'Ron'),
+          ...declare('riichi', 'Riichi'),
+          ...declare('open', 'Open Riichi'),
+          ...calls
+            .filter(([, options]) => options.length > 0)
+            .map(([name, options]) => ({
+              look: name.toLowerCase(),
+              text: name,
+              onClick: () => (options.length === 1 ? session.answer(options[0]!) : change({ choosing: name, selected: null })),
+            })),
+          ...simple('nine-terminals', 'Ryuukyoku'),
+          ...simple('pass', 'Pass'),
+          ...(passing ? [{ look: 'pass', text: 'Pass', onClick: () => session.answer(passing) }] : []),
+        ];
+  const phone = useContext(PhoneContext);
+  const rows = phone && buttonRows(buttons.map(({ look }) => look), phone.rows.lowest, phone.rows.others);
 
   return (
     <>
-      <div className="own-hand" role="group" aria-label="Your hand" data-testid="hand" style={tileSize(52)}>
+      <div className="own-hand" role="group" aria-label="Your hand" data-testid="hand" style={tileSize(phone?.sizes.own ?? 52)}>
         {hand.map((tile) => button(tile))}
         {table.drawn && button(table.drawn, true)}
       </div>
       <div className="own-melds">
-        <Melds player={table.players[table.you]!} width={36} label="Your melds" />
+        <Melds player={table.players[table.you]!} width={phone ? phone.sizes.own * 0.66 : 36} label="Your melds" />
       </div>
       <div className="switches" role="group" aria-label="Automatic play">
         {SWITCHES.map(([name, text, title]) => (
@@ -133,7 +166,7 @@ export function Hand({ session, state, room, table }: TableProps) {
         {asked && <p className="prompt">{prompt()}</p>}
       </div>
       {variants.length > 0 && (
-        <div className="chooser" role="group" aria-label={`Tiles for ${choosing}`} style={tileSize(38)}>
+        <div className="chooser" role="group" aria-label={`Tiles for ${choosing}`} style={tileSize(phone ? 26 : 38)}>
           <p>Which tiles do you use?</p>
           {variants.map((action) => {
             const tiles = action.type === 'kakan' ? [action.tile] : sortTiles(action.tiles);
@@ -152,30 +185,12 @@ export function Hand({ session, state, room, table }: TableProps) {
         </div>
       )}
       <div className="actions" role="group" aria-label="Actions">
-        {riichi || choosing ? (
-          <ActionButton look="cancel" text="Cancel" onClick={() => change(EMPTY)} />
-        ) : (
-          <>
-            {simple('tsumo', 'Tsumo')}
-            {simple('ron', 'Ron')}
-            {declare('riichi', 'Riichi')}
-            {declare('open', 'Open Riichi')}
-            {calls.map(
-              ([name, options]) =>
-                options.length > 0 && (
-                  <ActionButton
-                    key={name}
-                    look={name.toLowerCase()}
-                    text={name}
-                    onClick={() => (options.length === 1 ? session.answer(options[0]!) : change({ choosing: name, selected: null }))}
-                  />
-                ),
-            )}
-            {simple('nine-terminals', 'Ryuukyoku')}
-            {simple('pass', 'Pass')}
-            {passing && <ActionButton look="pass" text="Pass" onClick={() => session.answer(passing)} />}
-          </>
-        )}
+        {buttons.map(({ look, text, onClick }, i) => (
+          <Fragment key={text}>
+            {rows?.breaks.includes(i) && <i className="next-row" />}
+            <ActionButton look={look} text={text} width={rows?.widths[i]} onClick={onClick} />
+          </Fragment>
+        ))}
       </div>
     </>
   );
@@ -208,6 +223,39 @@ function useAnswer(action: Action | null, key: string | null, session: TableProp
   return due;
 }
 
+/** What answers a decision */
+const CONTROLS = '.own-hand, .actions, .chooser, .switches';
+
+/**
+ * Two rules for fingers. A tap that began before the decision changed does nothing: the player has not seen what is under the
+ * finger now. And a tap on the felt puts a tile down again, because a phone has no Escape key.
+ */
+function useTouch(key: string | null, putDown: () => void): void {
+  const now = useRef(key);
+  useLayoutEffect(() => void (now.current = key));
+  const onFelt = useEffectEvent(putDown);
+  useEffect(() => {
+    let began: { key: string | null } | null = null;
+    const down = (event: PointerEvent) => {
+      began = event.pointerType === 'touch' ? { key: now.current } : null;
+      const target = event.target as Element;
+      if (began && target.closest('.viewport') && !target.closest('button, .chooser, .tile[data-face], .seat-link')) onFelt();
+    };
+    const click = (event: MouseEvent) => {
+      if (began && began.key !== now.current && (event.target as Element).closest(CONTROLS)) event.stopPropagation();
+    };
+    const type = () => void (began = null);
+    addEventListener('pointerdown', down, true);
+    addEventListener('click', click, true);
+    addEventListener('keydown', type, true);
+    return () => {
+      removeEventListener('pointerdown', down, true);
+      removeEventListener('click', click, true);
+      removeEventListener('keydown', type, true);
+    };
+  }, []);
+}
+
 /** Your tiles from left to right. Without sorting, they stay where they are while the switch is off. */
 function useOrder(hand: readonly TileId[], sort: boolean): readonly TileId[] {
   const lying = useRef(hand);
@@ -217,8 +265,8 @@ function useOrder(hand: readonly TileId[], sort: boolean): readonly TileId[] {
 }
 
 /** A picture from `src/client/buttons`, with the name of the action for tests and screen readers. */
-const ActionButton = ({ look, text, onClick }: { look: string; text: string; onClick: () => void }) => (
-  <button type="button" onClick={onClick}>
+const ActionButton = ({ look, text, width, onClick }: Button & { width: number | undefined }) => (
+  <button type="button" style={{ width }} onClick={onClick}>
     <img src={BUTTONS[`../buttons/${look}.svg`]} alt={text} draggable={false} />
   </button>
 );

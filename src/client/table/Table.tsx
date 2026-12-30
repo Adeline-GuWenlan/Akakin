@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useContext, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Meld } from '../../engine/scoring/types';
 import { doraFrom, isSpecial, sortTiles, type Kind, type TileId } from '../../engine/tiles';
 import type { PlayerView } from '../../engine/view';
@@ -14,10 +14,8 @@ import { Middle, Player } from './Middle';
 import { ResultScreen } from './Result';
 import { Back, PointedKind, ShinyKinds, Tile, kindAt, tileSize } from './Tile';
 import { CALLS, count } from './labels';
+import { PhoneContext, arrange, phoneStyle, riverTile, useFit, type Fit, type Laid, type Phone } from './phone';
 import { lying, type RiverTile } from './river';
-
-const WIDTH = 1280;
-const HEIGHT = 720;
 
 export interface TableProps {
   session: Session;
@@ -26,59 +24,72 @@ export interface TableProps {
   table: TableView;
 }
 
-/** The whole table is laid out for 1280×720 and scaled as one piece, so nothing can overlap in a larger window. */
+/**
+ * The whole table is laid out for 1280×720 and scaled as one piece, so nothing can overlap in a larger window. A phone has
+ * other sizes and places for the same things, in phone.ts and phone.css.
+ */
 export function Table(props: TableProps) {
   const { session, state, room, table } = props;
-  const scale = useScale();
+  const { fit, safe } = useFit();
+  // The results are still the scaled ones on a phone too.
+  const phone = fit.phone && !table.result && !table.final ? phoneOf(fit.phone, table) : null;
+  const scale = phone ? fit.scale : fit.whole;
   useTitle(room, table);
   const [pointed, setPointed] = useState<Kind | null>(null);
   const latest = table.events.list.findLast((event) => event.type === 'discard');
   const { shine } = useLook();
   const dora = shine === 'on' ? table.doraIndicators.map(doraFrom) : [];
   return (
-    <div className="viewport">
-      <section
-        className="stage"
-        style={{ transform: `translate(-50%, -50%) scale(${scale})` }}
-        data-testid={room.phase}
-        data-you={table.you}
-        aria-label="Mahjong table"
-        onPointerOver={(event) => setPointed(kindAt(event.target))}
-        onPointerLeave={() => setPointed(null)}
-      >
-        <PointedKind value={pointed}>
-          <HandInfo table={table} />
-          <Middle room={room} table={table} />
-          <ShinyKinds value={dora}>
-            {SEATS.map((seat) => (
-              <SeatArea key={seat} room={room} table={table} seat={seat} latest={latest?.type === 'discard' ? latest.tile : null} />
-            ))}
-            {SEATS.map((seat) => (
-              <Player key={seat} {...props} seat={seat} />
-            ))}
-            {!table.result && <Hand key={table.shuffleId} session={session} state={state} room={room} table={table} />}
-          </ShinyKinds>
-          <Banners table={table} />
-          {table.result && !table.final && <ResultScreen key={table.shuffleId} {...props} result={table.result} />}
-          {table.final && <FinalScreen {...props} final={table.final} />}
-          <SeatLinkPanel session={session} state={state} room={room} />
-          <Messages session={session} state={state} />
-        </PointedKind>
-      </section>
+    <div
+      className={`viewport${fit.phone ? ' small' : ''}`}
+      onContextMenu={noMenu}
+      onPointerOver={(event) => setPointed(kindAt(event.target))}
+      // A finger leaves with every tap. The light stays until the next one.
+      onPointerLeave={(event) => event.pointerType !== 'touch' && setPointed(null)}
+    >
+      <div className="safe" ref={safe}>
+        <section
+          className={`stage${phone ? ' phone' : ''}`}
+          style={{ ...(phone && phoneStyle(phone)), transform: `translate(-50%, -50%) scale(${scale})` }}
+          data-testid={room.phase}
+          data-you={table.you}
+          aria-label="Mahjong table"
+        >
+          <PhoneContext value={phone}>
+            <PointedKind value={pointed}>
+              <HandInfo table={table} />
+              <Middle room={room} table={table} />
+              <ShinyKinds value={dora}>
+                {SEATS.map((seat) => (
+                  <SeatArea key={seat} room={room} table={table} seat={seat} latest={latest?.type === 'discard' ? latest.tile : null} />
+                ))}
+                {SEATS.map((seat) => (
+                  <Player key={seat} {...props} seat={seat} />
+                ))}
+                {!table.result && <Hand key={table.shuffleId} session={session} state={state} room={room} table={table} />}
+              </ShinyKinds>
+              <Banners table={table} />
+              {table.result && !table.final && <ResultScreen key={table.shuffleId} {...props} result={table.result} />}
+              {table.final && <FinalScreen {...props} final={table.final} />}
+              <SeatLinkPanel session={session} state={state} room={room} />
+              <Messages session={session} state={state} />
+            </PointedKind>
+          </PhoneContext>
+        </section>
+      </div>
     </div>
   );
 }
 
-function useScale(): number {
-  const measure = () => Math.min(innerWidth / WIDTH, innerHeight / HEIGHT);
-  const [scale, setScale] = useState(measure);
-  useEffect(() => {
-    const update = () => setScale(measure());
-    addEventListener('resize', update);
-    return () => removeEventListener('resize', update);
-  }, []);
-  return scale;
+function phoneOf(size: NonNullable<Fit['phone']>, table: TableView): Phone {
+  const at = (position: string) => table.players.find(({ seat }) => positionOf(table.you, seat) === position)!;
+  return arrange(size, { left: at('left'), top: at('top'), right: at('right') });
 }
+
+/** A long press is no wish for a menu. With a mouse, the right button works as everywhere. */
+const noMenu = (event: { nativeEvent: MouseEvent; preventDefault: () => void }) => {
+  if ((event.nativeEvent as globalThis.PointerEvent).pointerType === 'touch') event.preventDefault();
+};
 
 /** Four windows look alike in a task bar, so each title names its player, and marks an open decision. */
 function useTitle(room: RoomView, table: TableView): void {
@@ -90,9 +101,10 @@ function useTitle(room: RoomView, table: TableView): void {
 }
 
 function HandInfo({ table }: { table: TableView }) {
+  const phone = useContext(PhoneContext);
   return (
     <div className="hand-info">
-      <Indicators tiles={table.doraIndicators} label="Dora indicators" width={44} spoken />
+      <Indicators tiles={table.doraIndicators} label="Dora indicators" width={phone?.sizes.dora ?? 44} spoken />
       <p className="honba" data-testid="honba">
         {count(table.honba, 'honba', 'honba')}
       </p>
@@ -128,13 +140,16 @@ export function Indicators({ tiles, label, width = 34, spoken = false }: { tiles
 function SeatArea({ room, table, seat, latest }: { room: RoomView; table: TableView; seat: Seat; latest: TileId | null }) {
   const player = table.players[seat]!;
   const position = positionOf(table.you, seat);
+  const phone = useContext(PhoneContext);
+  const laid = phone && position !== 'bottom' ? phone.laid[position] : null;
+  const river = lying(player.discards);
   return (
-    <div className={`seat-area ${position}`} data-testid={`area-${seat}`} data-position={position}>
-      <River tiles={lying(player.discards)} latest={latest} label={`${nameOf(room, seat)}: discards`} />
+    <div className={`seat-area ${position}`} data-testid={`area-${seat}`} data-position={position} style={phone ? tileSize(riverTile(phone.sizes, river.length)) : undefined}>
+      <River tiles={river} latest={latest} label={`${nameOf(room, seat)}: discards`} />
       {position !== 'bottom' && (
-        <div className="strip">
-          <Concealed player={player} label={`${nameOf(room, seat)}: hand`} />
-          <Melds player={player} width={30} label={`${nameOf(room, seat)}: melds`} />
+        <div className="strip" style={laid ? ({ left: laid.left, width: laid.length, '--strip-left': `${laid.left}px` } as CSSProperties) : undefined}>
+          <Concealed player={player} laid={laid} label={`${nameOf(room, seat)}: hand`} />
+          <Melds player={player} width={laid?.tile ?? 30} label={`${nameOf(room, seat)}: melds`} />
         </div>
       )}
     </div>
@@ -142,9 +157,27 @@ function SeatArea({ room, table, seat, latest }: { room: RoomView; table: TableV
 }
 
 /** What an Open Riichi shows lies in the middle, wherever it is in the real hand. An odd back more lies on the right. */
-function Concealed({ player, label }: { player: PlayerView; label: string }) {
+function Concealed({ player, laid, label }: { player: PlayerView; laid: Laid | null; label: string }) {
   const shown = player.shown ?? [];
   const backs = Array.from({ length: player.concealedCount - shown.length }, (_, i) => <Back key={i} />);
+  // On a phone the backs are too thin to have tiles between them. The shown ones lie beside the row, which says as little about their place.
+  if (laid) {
+    return (
+      <span className="backs" role="group" aria-label={label} data-testid={`concealed-${player.seat}`}>
+        <span className="row-of-backs">
+          {backs}
+          {player.hasDrawn && <Back className="drawn" />}
+        </span>
+        {shown.length > 0 && (
+          <span className="laid" style={tileSize(laid.tile)}>
+            {shown.map((tile) => (
+              <Tile key={tile} tile={tile} className="open" />
+            ))}
+          </span>
+        )}
+      </span>
+    );
+  }
   const middle = Math.floor(backs.length / 2);
   // As large as a river's, unless the row with its closed kans would then reach the prompt of the player next to it.
   const kans = player.melds.length;

@@ -1,0 +1,140 @@
+/* The table on a phone in landscape. All sizes are pixels of the screen, and phone.ts works them out. What a thing looks like, and
+   everything that is not said here, is as in table.css, middle.css and look.css. */
+.safe { position: absolute; inset: 0; }
+
+/* A small window, held upright or not: nothing scrolls, zooms or gets selected on the table, and the felt goes on behind notch and bars. */
+.viewport.small { bottom: auto; height: 100dvh; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent; }
+.small .safe { inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.small :is(.chooser, .wins) { touch-action: pan-y; }
+html:has(.viewport.small) { overflow: hidden; overscroll-behavior: none; }
+
+.stage.phone { width: var(--stage-width); height: var(--stage-height); overflow: visible; font-size: 12.5px; line-height: 1.3; }
+.phone h3 { font-size: 12.5px; }
+
+/* The middle is wider than it is high, so the rivers at the sides start beside those at the top and at the bottom. */
+.phone .middle { left: var(--centre-x); width: var(--middle-width); height: var(--middle-height); }
+.phone .look { object-fit: cover; }
+.phone :is(.lit, .corner) { transform: none; }
+.phone .round { inset: calc(var(--frame) + var(--ring)) calc(var(--frame) + var(--side-ring)); }
+.phone .hand-name { inset: 6% 0 auto; font-size: calc(var(--digits) + 0.5px); }
+.phone .remaining { inset: 38% 0 auto; font-size: calc(var(--digits) * 2.1); }
+.phone .middle-ground.plain { inset: calc(var(--frame) + var(--ring)) calc(var(--frame) + var(--side-ring)); }
+.phone .middle-ground.fade { background-image: radial-gradient(ellipse closest-side, #07131bd6 18.6%, #07131bce 28.0%, #07131bb7 37.3%, #07131b94 46.6%, #07131b6b 55.9%, #07131b42 65.2%, #07131b1f 74.6%, #07131b08 83.9%, #07131b00 93.2%); }
+.phone .numbers { --out: calc(var(--middle-height) / 2 - var(--frame) - var(--ring) / 2); left: var(--centre-x); height: var(--ring); line-height: var(--ring); gap: 6px;
+  transform: translate(-50%, -50%) rotate(var(--turn, 0deg)) translateY(var(--out)); }
+.phone .numbers.top { transform: translate(-50%, -50%) translateY(calc(-1 * var(--out))); }
+/* At the sides, the chips stand below the points: the side is short, but deep. */
+.phone .numbers:is(.left, .right) { --out: calc(var(--middle-width) / 2 - var(--frame) - var(--side-ring) / 2); flex-direction: column; align-items: center; gap: 0;
+  height: var(--side-ring); line-height: calc(var(--digits) + 1.5px); }
+.phone .numbers :is(.points, .chips) { font-size: var(--digits); }
+.phone .chip { width: 9px; height: 9px; border-width: 2px; }
+.phone .player .wind-tag { --in: calc(var(--corner) * 0.4); left: var(--centre-x); font-size: calc(var(--corner) * 0.59);
+  transform: translate(-50%, -50%) translate(calc(var(--at-x) * (var(--middle-width) / 2 - var(--in))), calc(var(--at-y) * (var(--middle-height) / 2 - var(--in)))) rotate(var(--turn, 0deg)); }
+.phone .player .wind-tag.bottom { --at-x: -1; --at-y: 1; }
+.phone .player .wind-tag.right { --at-x: 1; --at-y: 1; }
+.phone .player .wind-tag.top { --at-x: 1; --at-y: -1; }
+.phone .player .wind-tag.left { --at-x: -1; --at-y: -1; }
+.phone .slot { --long: calc(var(--middle-width) - 2 * var(--corner) - 10px); width: var(--long); height: 5.5px;
+  transform: translate(-50%, -50%) rotate(var(--turn, 0deg)) translateY(calc(var(--middle-height) / 2 - var(--frame) / 2)); }
+.phone .slot:is(.left, .right) { --long: calc(var(--middle-height) - 2 * var(--corner) - 6px);
+  transform: translate(-50%, -50%) rotate(var(--turn)) translateY(calc(var(--middle-width) / 2 - var(--frame) / 2)); }
+.phone .stick { width: calc(var(--long) - 4px); height: 4px; background: radial-gradient(circle, #fff 0 1.1px, #0000 1.6px), linear-gradient(#79b8ff, #2f7be0 45%, #1c56b0); }
+
+/* The others. Their backs only say how many tiles they hold, so they are as thin as tiles seen from above. */
+.phone .seat-area { left: var(--centre-x); }
+.phone .river { --w: inherit; left: calc(-3 * var(--river) - 2.5px); top: calc(var(--middle-height) / 2); }
+.phone :is(.left, .right) .river { top: calc(var(--middle-width) / 2); }
+.phone .tile.latest { outline-width: 1.5px; outline-offset: 0; }
+.phone .strip { display: flex; flex-flow: row-reverse wrap; align-content: flex-start; align-items: flex-end; justify-content: flex-start; gap: 2px 5px; top: calc(var(--side) + var(--side-row)); }
+.phone .top .strip { top: auto; bottom: calc(2px - var(--centre)); flex-wrap: wrap-reverse; }
+.phone .strip :is(.backs, .melds) { display: contents; }
+/* In the middle of their side, whatever room the lines beside them have */
+.phone .row-of-backs { position: absolute; left: calc(-1 * var(--strip-left)); top: calc(-1 * var(--side-row)); transform: translateX(-50%); display: flex; gap: 1px; }
+.phone .top .row-of-backs { top: auto; bottom: 0; }
+.phone .tile.back { background: linear-gradient(#d99a3e, #a86a1c); }
+.phone .row-of-backs .tile { width: var(--back-long); height: var(--back-thick); border-radius: 1.5px; box-shadow: 0 0 0 0.5px #4a2f0c, inset 0 -2px 0 #eee3c4; }
+.phone .row-of-backs .tile::after { content: none; }
+.phone .row-of-backs .drawn { margin-left: 5px; }
+.phone .laid { order: 9; display: flex; flex-wrap: wrap; gap: 2px 1px; }
+.phone .top .laid { flex-wrap: wrap-reverse; }
+.phone .laid .tile { --w: inherit; }
+/* The first meld is at the far right of its player, and a new line starts there too. */
+.phone .meld:nth-last-child(1) { order: 1; }
+.phone .meld:nth-last-child(2) { order: 2; }
+.phone .meld:nth-last-child(3) { order: 3; }
+.phone .meld:nth-last-child(4) { order: 4; }
+.phone .called-stack .tile + .tile { margin-top: calc(var(--w) * -0.62); }
+
+.phone .hand-info { left: 8px; top: 8px; gap: 4px; }
+.phone .indicators .tiles { gap: 2px; }
+.phone .honba { justify-self: start; font-size: 12.5px; }
+
+/* Names, beside the tiles of their players */
+.phone .words { gap: 2px; }
+.phone .left .words { left: 8px; top: max(66px, var(--top-depth) + 8px); width: calc(var(--centre-x) - var(--side) - var(--side-row) - var(--left-depth) - 14px); transform: none; justify-items: start; text-align: left; }
+.phone .right .words { left: calc(var(--centre-x) + var(--side) + var(--side-row) + var(--right-depth) + 6px); right: 6px; top: 24px; width: auto; transform: none; }
+/* Its name stands beside the gear, and the rest below it. */
+.phone .right .words h3 { min-height: calc(var(--gear) - 22px); max-width: calc(100% - var(--gear)); }
+.phone .top .words { left: calc(var(--centre-x) + max(var(--river-half) + 8px, 82px)); right: calc(var(--gear) + 6px); top: 3px; width: auto; grid-template-columns: minmax(0, max-content) max-content; gap: 3px 8px; }
+/* Beside the tiles that the player on the right may have there */
+.phone .top .words button { grid-column: 1 / -1; width: min(78px, var(--side) + var(--side-row) - max(var(--river-half) + 8px, 82px) - 3px); padding: 2px 3px; }
+.phone .bottom .words { left: 8px; top: calc(var(--hand-top) + 4px); bottom: auto; width: calc(var(--hand-left) - 16px); }
+.phone .words h3 { gap: 5px; }
+.phone :is(.offline-tag, .link-tag) { font-size: 12px; }
+.phone .active .player-name { text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+.phone .words button { min-height: 40px; padding: 2px 8px; font-size: 12px; line-height: 1.2; }
+
+/* Your own hand. What takes the tap reaches down to the edge of the screen, and up to the middle between two tiles. */
+.phone .own-hand { left: var(--hand-left); bottom: 4px; gap: 0; }
+.phone .own-tile { position: relative; padding: 0 0.25px; touch-action: none; }
+.phone .own-tile::after { content: ''; position: absolute; inset: 0 0 calc(-4px - env(safe-area-inset-bottom)); }
+.phone .own-tile .tile { transition: transform 90ms; }
+.phone .own-tile.drawn { margin-left: 8px; }
+.phone .own-tile.drawn::after { left: -4px; }
+.phone .own-tile:nth-last-child(2):has(+ .drawn)::after { right: -4px; }
+/* The tile rises and the place that takes the tap stays. */
+.phone .own-tile.selected, .phone .own-tile.selected:hover { transform: none; }
+.phone .own-tile.selected .tile { transform: translateY(-7px); outline-width: 2px; }
+.phone .own-tile.open::before { left: calc(50% - 4px); top: -9px; width: 8px; height: 8px; background: radial-gradient(circle, #241a06 0 1.4px, var(--kin) 2px); }
+.phone .own-tile.open.selected::before { top: -4px; z-index: 1; }
+.phone .own-melds { right: 6px; bottom: 6px; }
+
+/* What can be pressed stands in one line above your hand, on both sides of your river. */
+.phone .switches { left: 8px; top: var(--row-top); bottom: auto; display: flex; width: var(--switches); gap: 4px; }
+.phone .switches button { flex: 1 1 0; max-width: 80px; height: 40px; padding: 0 1px; font-size: min(12px, var(--switches) / 20); line-height: 1.15; }
+.phone .turn-status { left: 8px; top: auto; bottom: calc(var(--stage-height) - var(--row-top) + 6px); gap: 4px;
+  width: calc(var(--centre-x) - var(--side) - var(--side-row) - var(--left-depth) - 14px); }
+.phone .clock { padding: 1px 8px; font-size: 15px; border-radius: 6px; }
+.phone .prompt { line-height: 1.2; }
+.phone .actions { left: auto; right: 3px; bottom: calc(var(--stage-height) - var(--row-top) - 40px); width: var(--lowest-row);
+  flex-wrap: wrap; gap: 6px 2px; }
+.phone .actions::after { content: none; }
+.next-row { flex: 0 0 100%; height: 0; margin-top: -6px; }
+.phone .actions button { height: 40px; }
+.phone .actions img { width: 100%; object-fit: contain; }
+.phone .chooser { right: 6px; bottom: calc(var(--stage-height) - var(--row-top) + 8px); padding: 6px; gap: 5px; border-radius: 9px;
+  max-width: calc(var(--stage-width) - var(--centre-x) - var(--side) - var(--side-row) - var(--right-depth) - 10px); max-height: calc(var(--row-top) - 8px - var(--gear)); overflow-y: auto; }
+/* The prompt says it already. */
+.phone .chooser p { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.phone .variant { height: 44px; padding: 3px 7px 5px; }
+
+.phone .banner { font-size: 19px; border-width: 1.5px; border-radius: 8px; padding: 3px 13px; }
+.phone .banner.bottom { left: var(--centre-x); top: calc(var(--hand-top) - 40px); }
+.phone .banner.top { left: var(--centre-x); top: 34px; }
+.phone .banner:is(.left, .right) { top: var(--centre); }
+.phone .banner.left { left: calc(var(--centre-x) - var(--side) + 20px); }
+.phone .banner.right { left: calc(var(--centre-x) + var(--side) - 20px); }
+.phone .messages { top: 4px; width: max-content; max-width: 70%; }
+.phone .messages p { padding: 4px 12px; }
+.stage.phone .seat-link { left: 50%; top: 6px; width: min(500px, 100% - 110px); max-height: calc(100% - 12px); overflow-y: auto; padding: 10px 14px; gap: 8px; }
+
+@media (hover: none) {
+  .own-tile[aria-disabled='false']:hover { transform: none; }
+  .own-tile.selected:hover { transform: translateY(-15px); }
+  .phone .own-tile.selected:hover { transform: none; }
+  .stage .switches button:not([aria-checked='true']):hover { border-color: #35564f; }
+  .stage .actions button:hover { filter: none; }
+  .stage .variant:hover { border-color: #4d766f; }
+}
+@media (prefers-reduced-motion: reduce) { .phone .own-tile .tile { transition: none; } }

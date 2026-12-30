@@ -6,7 +6,8 @@ import type { Page } from '@playwright/test';
 import type { Meld } from '../../src/engine/scoring/types';
 import { TILES, kindOf, sortTiles, type Kind, type TileId } from '../../src/engine/tiles';
 import type { PlayerView } from '../../src/engine/view';
-import type { RoomView, ServerMessage } from '../../src/shared/protocol';
+import type { Action } from '../../src/engine/types';
+import type { ClientMessage, RoomView, ServerMessage } from '../../src/shared/protocol';
 import { SEATS, type Seat } from '../../src/shared/seats';
 
 export interface Painted {
@@ -115,15 +116,29 @@ export function paintedRoom(p: Painted): RoomView {
 }
 
 /** Open the page, or show the next position in it. */
-export async function paint(page: Page, origin: string, position: Painted): Promise<void> {
-  const messages: ServerMessage[] = [
-    { v: 1, type: 'seated', roomId: 'painted', seat: 0, credential: 'painted', nextSeq: 1 },
-    { v: 1, type: 'room', now: Date.now(), room: paintedRoom(position) },
-  ];
+export const paint = async (page: Page, origin: string, position: Painted): Promise<void> => void (await show(page, origin, paintedRoom(position)));
+
+export interface Shown {
+  /** What the server says next */
+  say(message: ServerMessage): void;
+  next(room: RoomView): void;
+  /** The answers that the window has given */
+  answers: Action[];
+}
+
+/** Open the page with this room. */
+export async function show(page: Page, origin: string, room: RoomView): Promise<Shown> {
+  const roomMessage = (room: RoomView): ServerMessage => ({ v: 1, type: 'room', now: Date.now(), room });
+  const messages: ServerMessage[] = [{ v: 1, type: 'seated', roomId: 'painted', seat: 0, credential: 'painted', nextSeq: 1 }, roomMessage(room)];
+  const answers: Action[] = [];
+  let say: Shown['say'] = () => {};
   await page.unrouteAll();
   await page.routeWebSocket(/\/ws$/, (socket) => {
     let sent = false;
-    socket.onMessage(() => {
+    say = (message) => socket.send(JSON.stringify(message));
+    socket.onMessage((text) => {
+      const message = JSON.parse(String(text)) as ClientMessage;
+      if (message.type === 'play') answers.push(message.action);
       if (!sent) for (const message of messages) socket.send(JSON.stringify(message));
       sent = true;
     });
@@ -132,6 +147,7 @@ export async function paint(page: Page, origin: string, position: Painted): Prom
   await page.getByTestId('table').waitFor();
   await page.evaluate(() => document.fonts.ready);
   await page.evaluate(() => Promise.all([...document.images].map((image) => image.decode().catch(() => {}))));
+  return { say: (message) => say(message), next: (room) => say(roomMessage(room)), answers };
 }
 
 const LONG = ['Maximilian of Orange', 'Wilhelmina Longworth', 'Christopher Marlowe2', 'WWWWWWWWWWWWWWWWWWWW'];
