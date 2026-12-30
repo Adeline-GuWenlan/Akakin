@@ -35,31 +35,35 @@
 .melds { display: inline-flex; align-items: flex-end; gap: 5px; }
 
 /* The corner */
-.hand-info { position: absolute; left: 14px; top: 12px; display: grid; gap: 6px; }
+.hand-info { position: absolute; left: 28px; top: 24px; display: grid; gap: 10px; }
 .indicators { display: grid; gap: 4px; justify-items: start; }
 .indicators .tiles { gap: 3px; }
 .shuffle-id { color: var(--muted); font-size: 12px; }
 .shuffle-id code { user-select: all; }
 .caption { color: var(--muted); font-size: 13px; }
+.honba { color: var(--muted); font-size: 18px; line-height: 1.2; }
 
 /* One side of the table, turned around the centre of the middle. Its river starts at the edge of the middle. */
-.seat-area { position: absolute; left: 640px; top: 328px; width: 0; height: 0; }
+.seat-area { position: absolute; left: 640px; top: var(--centre); width: 0; height: 0; }
 .seat-area.left { transform: rotate(90deg); }
 .seat-area.top { transform: rotate(180deg); }
 .seat-area.right { transform: rotate(-90deg); }
 .river { --w: 32px; list-style: none; display: grid; gap: 1px; justify-items: start; }
-.river.long { --w: 26px; }
+.river.long { --w: 25px; }
 .seat-area .river { position: absolute; left: -97px; top: calc(var(--middle) / 2); }
 .river-row { display: flex; align-items: flex-end; gap: 1px; height: calc(var(--w) * 4 / 3); }
 .tile.latest { outline: 2px solid var(--kin); outline-offset: 1px; z-index: 1; }
-.strip { position: absolute; top: 283px; left: -320px; width: 640px; display: flex; justify-content: center; align-items: flex-end; gap: 12px; }
+.strip { position: absolute; top: 290px; left: -320px; width: 640px; display: flex; justify-content: center; align-items: flex-end; gap: 12px; }
+/* At the sides the hands lie 8 pixels above the centre, so that the longest one ends above the prompt. */
+.left .strip { left: -328px; }
+.right .strip { left: -312px; }
 .backs { display: inline-flex; align-items: flex-end; gap: 1px; }
 /* The tiles of an Open Riichi, larger than the backs so that they can be read. */
 .backs .open { --w: var(--open); }
 .backs .drawn { margin-left: 8px; }
 
 /* Your own hand */
-.own-hand { position: absolute; left: 266px; bottom: 12px; display: flex; gap: 1px; }
+.own-hand { position: absolute; left: 266px; bottom: 10px; display: flex; gap: 1px; }
 .stage .own-tile { padding: 0; border: 0; background: none; border-radius: 6px; line-height: 0; opacity: 1; cursor: default; transition: transform 90ms; }
 .stage .own-tile[aria-disabled='false'] { cursor: pointer; }
 .own-tile[aria-disabled='false']:hover { transform: translateY(-5px); }

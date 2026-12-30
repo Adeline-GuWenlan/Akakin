@@ -11,7 +11,7 @@ import { Hand } from './Hand';
 import { Middle, Player } from './Middle';
 import { ResultScreen } from './Result';
 import { Back, PointedKind, Tile, kindAt, tileSize } from './Tile';
-import { CALLS } from './labels';
+import { CALLS, count } from './labels';
 import { lying, type RiverTile } from './river';
 
 const WIDTH = 1280;
@@ -87,7 +87,10 @@ function useTitle(room: RoomView, table: TableView): void {
 function HandInfo({ table }: { table: TableView }) {
   return (
     <div className="hand-info">
-      <Indicators tiles={table.doraIndicators} label="Dora indicators" unseen />
+      <Indicators tiles={table.doraIndicators} label="Dora indicators" width={44} unseen />
+      <p className="honba" data-testid="honba">
+        {count(table.honba, 'honba', 'honba')}
+      </p>
       <h2 className="unseen">{roundLabel(table.round, table.dealer)}</h2>
       <p className="unseen">
         <ShuffleId table={table} />
@@ -104,9 +107,9 @@ export const ShuffleId = ({ table }: { table: TableView }) => (
 );
 
 /** Five places, as in the dead wall. The ones not turned over yet stay face down. */
-export function Indicators({ tiles, label, unseen = false }: { tiles: readonly TileId[]; label: string; unseen?: boolean }) {
+export function Indicators({ tiles, label, width = 34, unseen = false }: { tiles: readonly TileId[]; label: string; width?: number; unseen?: boolean }) {
   return (
-    <div className="indicators" role="group" aria-label={label} style={tileSize(34)}>
+    <div className="indicators" role="group" aria-label={label} style={tileSize(width)}>
       {!unseen && <span className="caption">{label}</span>}
       <span className="tiles">
         {Array.from({ length: 5 }, (_, i) => (tiles[i] ? <Tile key={i} tile={tiles[i]} /> : <Back key={i} />))}

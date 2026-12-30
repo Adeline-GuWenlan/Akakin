@@ -2,8 +2,8 @@
 import { expect, test } from './fixtures';
 import { POSITIONS, paint } from './painted';
 
-/** The layers of the middle, in pixels from its edge: the frame ends at 18, the ring at 46. A corner of the frame has 42 on each side. */
-const FRAME = 18, RING = 46, CORNER = 42;
+/** The layers of the middle, in pixels from its edge: the frame ends at 21, the ring at 52. A corner of the frame has 46 on each side. */
+const FRAME = 21, RING = 52, CORNER = 46;
 
 for (const [name, position] of Object.entries(POSITIONS))
   test(`the middle is a square, and everything in it has its own place: ${name}`, async ({ page, origin }) => {
@@ -78,8 +78,8 @@ test('the panel names the hand, and the corner of its dealer is red', async ({ p
   }
 });
 
-test('the corner shows the dora without any words, and a name stands alone, but all of it is read out', async ({ page, origin }) => {
-  await paint(page, origin, { round: 1, riichi: ['riichi', 'open', null, null] });
+test('the corner shows the dora and the honba without other words, and a name stands alone, but all of it is read out', async ({ page, origin }) => {
+  await paint(page, origin, { round: 1, honba: 2, riichi: ['riichi', 'open', null, null] });
   // What is only read out takes one pixel.
   const drawn = (selector: string) =>
     page.locator(selector).evaluateAll((all) =>
@@ -89,7 +89,7 @@ test('the corner shows the dora without any words, and a name stands alone, but 
         return words.filter((word) => word.trim());
       }),
     );
-  expect(await drawn('.hand-info')).toEqual([]);
+  expect((await drawn('.hand-info')).join('')).toBe('2 honba');
   expect(await drawn('.words')).toEqual(['Player 0', 'Player 1', 'Player 2', 'Player 3']);
   for (const unseen of await page.locator('.hand-info .unseen, .words .unseen').all()) expect((await unseen.boundingBox())!.width).toBeLessThanOrEqual(1);
   await expect(page.getByRole('heading', { name: '南北 round, hand 1' })).toBeAttached();

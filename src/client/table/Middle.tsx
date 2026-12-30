@@ -1,4 +1,4 @@
-/** The middle of the table: which hand it is, how many tiles are left, and everybody's numbers. The honba and the sticks that are left over are only said to screen readers. And the words next to each player's side. */
+/** The middle of the table: which hand it is, how many tiles are left, and everybody's numbers. The sticks that are left over are only said to screen readers. And the words next to each player's side. */
 import { handName, kindLabel } from '../../shared/names';
 import type { RoomView, TableView } from '../../shared/protocol';
 import { SEATS, positionOf, type Seat } from '../../shared/seats';
@@ -26,7 +26,7 @@ export function Middle({ room, table }: { room: RoomView; table: TableView }) {
           <span className="unseen"> tiles left</span>
         </p>
         <p className="unseen">
-          <span data-testid="honba">{count(table.honba, 'honba', 'honba')}</span>, <span data-testid="bets">{count(table.bets, 'riichi stick')}</span>
+          <span data-testid="bets">{count(table.bets, 'riichi stick')}</span>
         </p>
       </div>
     </section>

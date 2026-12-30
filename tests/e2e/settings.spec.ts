@@ -70,10 +70,17 @@ test('every choice can be reached in a low window and in a narrow one', async ({
   }
 });
 
-test('the honba are not drawn on the table, and the words are still there to be read out', async ({ page, origin }) => {
+test('the honba stand below the dora, inside the window', async ({ page, origin }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
   for (const honba of [0, 1, 12]) {
     await paint(page, origin, { ...POSITIONS['ordinary']!, honba });
     await expect(page.getByTestId('honba')).toHaveText(`${honba} honba`);
+    const words = (await page.getByTestId('honba').boundingBox())!;
+    const dora = (await page.getByRole('group', { name: 'Dora indicators' }).boundingBox())!;
+    expect(words.y).toBeGreaterThan(dora.y + dora.height);
+    expect(words.x).toBeCloseTo(dora.x, 0);
+    // Neither of them sticks to the edge of the window.
+    expect(Math.min(dora.x, dora.y)).toBeGreaterThanOrEqual(24);
   }
 });
 
@@ -88,7 +95,7 @@ test('the ground of the centre lies inside the ring of the numbers, on the table
       const around = element.parentElement!.getBoundingClientRect();
       return [left - around.left, top - around.top, around.right - right, around.bottom - bottom].map((away) => Math.round((away / around.width) * 100));
     });
-  for (const [name, kind, away] of [['Plain', 'plain', 22], ['Full pattern', 'open', 0], ['Fading', 'fade', 0]] as const) {
+  for (const [name, kind, away] of [['Plain', 'plain', 23], ['Full pattern', 'open', 0], ['Fading', 'fade', 0]] as const) {
     await settings.getByText(name).click();
     const drawn = page.locator(`.middle .middle-ground.${kind}`);
     expect(await inset(drawn), name).toEqual([away, away, away, away]);

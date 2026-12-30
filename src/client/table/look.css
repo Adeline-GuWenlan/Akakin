@@ -1,6 +1,6 @@
 /* What the middle looks like. Its ground is a picture, see look.ts, and Look.tsx draws the parts on it. */
 .look { border-radius: 7px; box-shadow: 0 0 0 1px #07141b, 0 4px 12px 1px #000a; user-select: none; }
-.lit, .corner { transform: rotate(var(--turn, 0deg)); transform-origin: 103px 103px; }
+.lit, .corner { transform: rotate(var(--turn, 0deg)); transform-origin: 112px 112px; }
 .ring { fill: #06121a59; stroke: #c9a25899; stroke-width: 0.8; }
 .corner { fill: #06121a40; stroke: #c9a25866; stroke-width: 0.8; }
 /* Red like a seal, for the dealer */
@@ -8,7 +8,7 @@
 .lit { fill: #d5ab55; stroke: #efd59a; stroke-width: 0.8; stroke-linejoin: round; filter: drop-shadow(0 0 2px #06121acc); }
 /* The ground behind the words in the centre, in shares of the middle, so that the settings can show it small. It has none if the pattern runs on. */
 .middle-ground { position: absolute; inset: 0; pointer-events: none; }
-.middle-ground.plain { inset: 22.33%; border-radius: 4.4%; background: #07131bcc; }
+.middle-ground.plain { inset: 23.21%; border-radius: 4.4%; background: #07131bcc; }
 .middle-ground.fade { background: radial-gradient(circle closest-side, #07131bd6 18.6%, #07131bce 28.0%, #07131bb7 37.3%, #07131b94 46.6%, #07131b6b 55.9%, #07131b42 65.2%, #07131b1f 74.6%, #07131b08 83.9%, #07131b00 93.2%); }
 .wind-tag { color: #f0c76c; }
 .wind-tag.dealer { color: #fff1dc; }
