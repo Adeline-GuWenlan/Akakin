@@ -78,7 +78,6 @@ export const riverTile = (sizes: PhoneSizes, tiles: number): number =>
 /** Where the melds of another player lie, and the tiles that an Open Riichi shows: lines beside the row of backs, as seen by that player. */
 export interface Laid {
   tile: number;
-  lines: number;
   left: number;
   length: number;
   /** How far the lines reach */
@@ -87,7 +86,7 @@ export interface Laid {
 
 type Open = Pick<PlayerView, 'melds' | 'shown'>;
 const MELD_GAP = 5;
-export const LINE_GAP = 2;
+const LINE_GAP = 2;
 
 /** How many lines this takes. Melds are not broken, a shown hand may be. */
 export function linesOf({ melds, shown }: Open, tile: number, length: number): number {
@@ -109,8 +108,7 @@ function lay(open: Open, largest: number, left: number, length: number, depth: n
   const line = (tile: number) => (tile * 4) / 3 + LINE_GAP;
   let tile = largest;
   while (tile > 10 && linesOf(open, tile, length) * line(tile) > depth) tile -= 0.25;
-  const lines = linesOf(open, tile, length);
-  return { tile, lines, left, length, depth: lines * line(tile) };
+  return { tile, left, length, depth: linesOf(open, tile, length) * line(tile) };
 }
 
 export function layOut(sizes: PhoneSizes, players: Record<Exclude<Position, 'bottom'>, Open>): Record<Exclude<Position, 'bottom'>, Laid> {
