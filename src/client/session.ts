@@ -36,6 +36,9 @@ export interface SessionState {
   answered: string | null;
 }
 
+/** How long an open connection may take to answer a window that comes back, before a new one takes its place */
+const ANSWER_MS = 1_000;
+
 /** Names one decision of one match: decisions are counted per match, and the epoch changes between matches. */
 export const decisionKey = (room: RoomView): string | null =>
   room.table?.decision ? `${room.epoch}:${room.table.decision.id}` : null;
@@ -72,6 +75,9 @@ export class Session {
   private socket: WebSocket | null = null;
   private nextSeq = 1;
   private retryDelay = 250;
+  private retry: ReturnType<typeof setTimeout> | undefined;
+  /** Runs while nobody knows whether the open connection still works. */
+  private doubt: ReturnType<typeof setTimeout> | undefined;
   /** The link for a seat that opened this window, until the server has answered. */
   private link: Omit<SeatLink, 'local'> | null = null;
   private lastOrigin: string | null = null;
@@ -93,6 +99,10 @@ export class Session {
     };
     // Back and forward between the start page and a room: a fresh load is the simplest correct answer.
     addEventListener('popstate', () => location.reload());
+    // A phone cuts the connection of a page in the background, or freezes the page and lets it believe that the connection is open.
+    document.addEventListener('visibilitychange', () => document.hidden || this.wake());
+    addEventListener('pageshow', (event) => event.persisted && this.wake());
+    addEventListener('online', () => this.wake());
     if (!roomId) return;
     this.link = readSeatHash();
     const stored = this.load(roomId);
@@ -165,6 +175,29 @@ export class Session {
     this.update({ notice: null });
   }
 
+  /** The player looks at this window again. A lost connection comes back now and not at the next attempt, and an open one has to prove itself. */
+  private wake(): void {
+    const { roomId, missing, control } = this.state;
+    if (!roomId || missing || control === 'superseded') return;
+    if (this.socket?.readyState !== WebSocket.OPEN) return this.reconnect();
+    // The server answers this in any case, and it changes nothing for a window that has its seat.
+    this.transmit(this.returning()!);
+    clearTimeout(this.doubt);
+    this.doubt = setTimeout(() => this.reconnect(), ANSWER_MS);
+  }
+
+  private reconnect(): void {
+    clearTimeout(this.retry);
+    clearTimeout(this.doubt);
+    const old = this.socket;
+    // From here on nobody listens to the old one. If it still works, the server hears of its end before it is asked for the seat.
+    this.socket = null;
+    old?.close();
+    this.retryDelay = 250;
+    this.update({ online: false });
+    this.connect();
+  }
+
   private connect(opening?: Opening): void {
     const url = new URL(WS_PATH, location.href);
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -176,15 +209,20 @@ export class Session {
       const first = opening ?? this.returning();
       if (first) this.transmit(first);
     };
-    socket.onmessage = (event) => this.receive(JSON.parse(event.data as string) as ServerMessage);
+    socket.onmessage = (event) => {
+      if (this.socket !== socket) return;
+      clearTimeout(this.doubt);
+      this.receive(JSON.parse(event.data as string) as ServerMessage);
+    };
     socket.onclose = (event) => {
       if (this.socket !== socket) return;
       this.socket = null;
+      clearTimeout(this.doubt);
       this.update({ online: false });
       if (event.code === CLOSE_SUPERSEDED || this.state.missing) return;
       // Reconnecting never repeats a player's action. It only asks for the seat, or for the room.
       if (!this.state.roomId) return this.update({ notice: 'The server cannot be reached. Is it running?' });
-      setTimeout(() => this.connect(), this.retryDelay);
+      this.retry = setTimeout(() => this.connect(), this.retryDelay);
       this.retryDelay = Math.min(this.retryDelay * 2, 3000);
     };
   }
@@ -229,6 +267,8 @@ export class Session {
       case 'superseded':
         return this.update({ control: 'superseded', notice: null });
       case 'rejected':
+        // The answer to `wake`: this connection works. An action may be on its way, so nothing else follows from it.
+        if (message.code === 'already_seated') return;
         if (message.nextSeq !== undefined) this.nextSeq = message.nextSeq;
         this.update({ answered: null });
         if (message.code === 'seat_in_use') return this.update({ control: 'in_use', notice: null });

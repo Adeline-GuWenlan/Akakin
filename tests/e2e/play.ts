@@ -31,6 +31,8 @@ export class ClickedMatch {
     private readonly pages: Page[],
     seed: string,
     private readonly time: FakeTime,
+    /** This seat plays with a finger. */
+    private readonly finger: Seat | null = null,
   ) {
     this.truth = createMatch({ seed });
     this.states = [this.truth];
@@ -67,30 +69,31 @@ export class ClickedMatch {
   }
 
   private async click(seat: Seat, action: Action): Promise<void> {
+    const press = seat === this.finger ? 'tap' : 'click';
     const page = this.pages[seat]!;
     const button = (name: string) => page.getByRole('group', { name: 'Actions' }).getByRole('button', { name, exact: true });
     const own = (tile: string) => page.getByTestId('hand').locator(`button:has([data-tile="${tile}"])`);
     const key = 'open' in action && action.open ? 'open riichi' : action.type;
     this.clicked[key] = (this.clicked[key] ?? 0) + 1;
 
-    if (action.type === 'continue') return page.getByTestId('result').getByRole('button').click();
-    if (SIMPLE[action.type]) return button(SIMPLE[action.type]!).click();
+    if (action.type === 'continue') return page.getByTestId('result').getByRole('button')[press]();
+    if (SIMPLE[action.type]) return button(SIMPLE[action.type]!)[press]();
     // A riichi hand is locked. If it could win or make a kan, passing discards the drawn tile.
-    if (action.type === 'discard' && this.truth.seats[seat]!.riichi) return button('Pass').click();
-    if (action.type === 'riichi') await button(action.open ? 'Open Riichi' : 'Riichi').click();
+    if (action.type === 'discard' && this.truth.seats[seat]!.riichi) return button('Pass')[press]();
+    if (action.type === 'riichi') await button(action.open ? 'Open Riichi' : 'Riichi')[press]();
     if (action.type === 'riichi' || action.type === 'discard') {
-      await own(action.tile).click();
-      return own(action.tile).click();
+      await own(action.tile)[press]();
+      return own(action.tile)[press]();
     }
     const name = CALLS[action.type]!;
-    await button(name).click();
+    await button(name)[press]();
     const variants = this.truth.step.options[seat]!.filter((option) => CALLS[option.type] === name);
     if (variants.length === 1) return;
     const wanted = 'tiles' in action ? sortTiles(action.tiles) : [(action as { tile: string }).tile];
     await page
       .getByRole('group', { name: `Tiles for ${name}` })
       .locator('button' + wanted.map((tile) => `:has([data-tile="${tile}"])`).join(''))
-      .click();
+      [press]();
   }
 
   /** Every window shows the whole settlement: hands, winning tiles, yaku, wild tiles, dora, values and all changes. */
@@ -101,7 +104,7 @@ export class ClickedMatch {
   /** What the windows show is what the engine says each seat may see. */
   async check(): Promise<void> {
     // Nobody waits for the steps of a result here. A window that was loaded again starts with them once more.
-    if (this.truth.result && !this.truth.final) await Promise.all(this.pages.map(showAll));
+    if (this.truth.result && !this.truth.final) await Promise.all(this.pages.map((page, seat) => showAll(page, seat === this.finger ? 'tap' : 'click')));
     await Promise.all(SEATS.map((seat) => expect.poll(() => shown(this.pages[seat]!), { intervals: [5, 10, 20, 50] }).toEqual(expected(this.truth, seat))));
   }
 }
@@ -166,7 +169,7 @@ function shown(page: Page): Promise<unknown> {
         const hidden = closed.filter((t) => 'abcd'.includes(t[2]!));
         return tiles(melds ?? null).filter((t) => !hidden.includes(t)).sort();
       }),
-      concealed: seats.map((s) => id(`concealed-${s}`)?.children.length ?? 0),
+      concealed: seats.map((s) => id(`concealed-${s}`)?.querySelectorAll('.back, .tile').length ?? 0),
     };
   });
 }

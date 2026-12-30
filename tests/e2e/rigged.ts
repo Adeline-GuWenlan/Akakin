@@ -21,11 +21,17 @@ export { expect };
 export const sourceOf = async (page: Page): Promise<string> => (await page.content()).replace(/(\/assets\/[^"]*)-[\w-]{8}\./g, '$1.');
 
 /** All steps of the result at once, as an impatient player gets them: by a click on the panel. */
-export async function showAll(page: Page): Promise<void> {
+export async function showAll(page: Page, press: 'click' | 'tap' = 'click'): Promise<void> {
   const result = page.getByTestId('result');
   await result.waitFor();
-  if ((await result.locator('.later').count()) > 0) await result.getByRole('heading', { level: 2 }).click();
+  if ((await result.locator('.later').count()) > 0) await result.getByRole('heading', { level: 2 })[press]();
   await expect(result.locator('.later')).toHaveCount(0);
+}
+
+async function seatAndStart(context: BrowserContext, port: number): Promise<Page[]> {
+  const pages = await seatFour(context, `http://localhost:${port}`);
+  await startMatch(pages);
+  return pages;
 }
 
 export class RiggedTable {
@@ -35,8 +41,14 @@ export class RiggedTable {
 
   constructor(private readonly context: BrowserContext) {}
 
-  /** Start a server and seat four windows. Each match takes the next of `matches`, and after them random ones. */
-  async open(matches: (Deal | MatchOptions)[], { realTime = false } = {}): Promise<Page[]> {
+  /**
+   * Start a server and seat four windows. Each match takes the next of `matches`, and after them random ones. `seating` replaces the
+   * usual way to the table.
+   */
+  async open(
+    matches: (Deal | MatchOptions)[],
+    { realTime = false, seating = seatAndStart }: { realTime?: boolean; seating?: (context: BrowserContext, port: number) => Promise<Page[]> } = {},
+  ): Promise<Page[]> {
     const queue = matches.map((match) => ('hands' in match ? { seed: 'rigged', firstWall: rig(match) } : match));
     const app = await startApp({
       port: 0,
@@ -45,8 +57,7 @@ export class RiggedTable {
       newMatch: () => queue.shift() ?? { seed: 'later' },
     });
     this.apps.push(app);
-    this.pages = await seatFour(this.context, `http://localhost:${app.port}`);
-    await startMatch(this.pages);
+    this.pages = await seating(this.context, app.port);
     return this.pages;
   }
 
