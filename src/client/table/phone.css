@@ -14,7 +14,9 @@ html:has(.viewport.small) { overflow: hidden; overscroll-behavior: none; }
 
 /* The middle is wider than it is high, so the rivers at the sides start beside those at the top and at the bottom. */
 .phone .middle { left: var(--centre-x); width: var(--middle-width); height: var(--middle-height); }
-.phone .look { object-fit: cover; }
+/* The outermost part of a picture is its own border, which would run through the winds here. So it is a little larger, and cut. */
+.phone .look { object-fit: cover; transform: scale(1.1); clip-path: inset(4.545% round 6px); box-shadow: none; }
+.phone .middle { border-radius: 6px; box-shadow: 0 0 0 1px #07141b, 0 3px 9px 1px #000a; }
 .phone :is(.lit, .corner) { transform: none; }
 .phone .round { inset: calc(var(--frame) + var(--ring)) calc(var(--frame) + var(--side-ring)); }
 .phone .hand-name { inset: 6% 0 auto; font-size: calc(var(--digits) + 0.5px); }
@@ -28,6 +30,8 @@ html:has(.viewport.small) { overflow: hidden; overscroll-behavior: none; }
 .phone .numbers:is(.left, .right) { --out: calc(var(--middle-width) / 2 - var(--frame) - var(--side-ring) / 2); flex-direction: column; align-items: center; gap: 0;
   height: var(--side-ring); line-height: calc(var(--digits) + 1.5px); }
 .phone .numbers :is(.points, .chips) { font-size: var(--digits); }
+/* Long points stay between the slanted ends of a short side. */
+.phone .numbers.long:is(.left, .right) .points { letter-spacing: -0.4px; }
 .phone .chip { width: 9px; height: 9px; border-width: 2px; }
 .phone .player .wind-tag { --in: calc(var(--corner) * 0.4); left: var(--centre-x); font-size: calc(var(--corner) * 0.59);
   transform: translate(-50%, -50%) translate(calc(var(--at-x) * (var(--middle-width) / 2 - var(--in))), calc(var(--at-y) * (var(--middle-height) / 2 - var(--in)))) rotate(var(--turn, 0deg)); }
@@ -78,7 +82,7 @@ html:has(.viewport.small) { overflow: hidden; overscroll-behavior: none; }
 .phone .right .words h3 { min-height: calc(var(--gear) - 22px); max-width: calc(100% - var(--gear)); }
 .phone .top .words { left: calc(var(--centre-x) + max(var(--river-half) + 8px, 82px)); right: calc(var(--gear) + 6px); top: 3px; width: auto; grid-template-columns: minmax(0, max-content) max-content; gap: 3px 8px; }
 /* Beside the tiles that the player on the right may have there */
-.phone .top .words button { grid-column: 1 / -1; width: min(78px, var(--side) + var(--side-row) - max(var(--river-half) + 8px, 82px) - 3px); padding: 2px 3px; }
+.phone .top .words button { grid-column: 1 / -1; width: min(78px, var(--side) + var(--side-row) - max(var(--river-half) + 8px, 82px) - 3px); padding: 1px; font-size: 11px; }
 .phone .bottom .words { left: 8px; top: calc(var(--hand-top) + 4px); bottom: auto; width: calc(var(--hand-left) - 16px); }
 .phone .words h3 { gap: 5px; }
 .phone :is(.offline-tag, .link-tag) { font-size: 12px; }

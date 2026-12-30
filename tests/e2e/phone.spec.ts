@@ -461,7 +461,7 @@ test('the settings take a finger, fit the screen, and every choice works by touc
       await choice.tap();
       await expect(settings.getByRole('radio', { name, exact: true })).toBeChecked();
     }
-    await page.touchscreen.tap(insets.left + 60, 200);
+    await page.touchscreen.tap(insets.left + 20, 200);
     await expect(settings).toBeHidden();
     await expect(gear).toHaveCSS('opacity', '0.25');
     await browser.detach();
@@ -498,6 +498,7 @@ test('messages, calls and the panel for a new link fit into the window', async (
 for (const pattern of ['pine-bough', 'inden', 'kumiko'])
   test(`the words in the middle are clear on every ground: ${pattern}`, async ({ page, origin }) => {
     test.setTimeout(60_000);
+    let least = Infinity;
     for (const blue of ['kachi', 'sea', 'ink'])
       for (const centre of ['fade', 'open', 'plain']) {
         await page.goto(origin);
@@ -515,36 +516,60 @@ for (const pattern of ['pine-bough', 'inden', 'kumiko'])
           }),
         );
         // The page allows no style of others, but it may make its own.
-        await page.evaluate((rules) => {
-          const sheet = new CSSStyleSheet();
-          sheet.replaceSync(rules);
-          document.adoptedStyleSheets = [sheet];
-        }, '.middle *, .numbers *, .wind-tag { color: #0000 !important; text-shadow: none !important; -webkit-text-stroke: 0 !important; } .chip { visibility: hidden; }');
-        const picture = (await page.screenshot({ animations: 'disabled' })).toString('base64');
+        const wear = (rules: string) =>
+          page.evaluate((rules) => {
+            const sheet = new CSSStyleSheet();
+            sheet.replaceSync(rules);
+            document.adoptedStyleSheets = [sheet];
+          }, rules);
+        const picture = async () => (await page.screenshot({ animations: 'disabled' })).toString('base64');
+        const text = '.middle *, .numbers *, .wind-tag';
+        await wear(`${text} { text-shadow: none !important; } .chip { visibility: hidden; }`);
+        const written = await picture();
+        await wear(`${text} { color: #0000 !important; text-shadow: none !important; -webkit-text-stroke: 0 !important; } .chip { visibility: hidden; }`);
+        const ground = await picture();
         const worst = await page.evaluate(
-          async ([picture, words]) => {
-            const image = await createImageBitmap(new Blob([Uint8Array.from(atob(picture), (c) => c.charCodeAt(0))]));
-            const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
-            canvas.drawImage(image, 0, 0);
+          async ([pictures, words]) => {
+            const [written, ground] = await Promise.all(
+              pictures.map(async (picture) => {
+                const image = await createImageBitmap(new Blob([Uint8Array.from(atob(picture), (c) => c.charCodeAt(0))]));
+                const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+                canvas.drawImage(image, 0, 0);
+                return canvas;
+              }),
+            );
             const light = (rgb: ArrayLike<number>) => [0.2126, 0.7152, 0.0722].reduce((sum, share, i) => {
               const c = rgb[i]! / 255;
               return sum + share * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
             }, 0);
-            const scale = image.width / innerWidth;
+            const scale = ground!.canvas.width / innerWidth;
             return words.map(({ name, color, box }) => {
               const own = light(color.match(/[\d.]+/g)!.map(Number));
               const [x, y, w, h] = box.map((n) => Math.round(n * scale)) as [number, number, number, number];
-              const { data } = canvas.getImageData(x, y, w, h);
-              let least = Infinity;
-              for (let i = 0; i < data.length; i += 4) {
-                const other = light(data.subarray(i, i + 3));
-                least = Math.min(least, (Math.max(own, other) + 0.05) / (Math.min(own, other) + 0.05));
-              }
-              return { name, contrast: Math.round(least * 100) / 100 };
+              const [ink, behind] = [written!, ground!].map((canvas) => canvas.getImageData(x, y, w, h).data) as [Uint8ClampedArray, Uint8ClampedArray];
+              const at = (px: number, py: number) => (py * w + px) * 4;
+              let least = Infinity, inked = 0;
+              for (let py = 0; py < h; py++)
+                for (let px = 0; px < w; px++) {
+                  const i = at(px, py);
+                  if (Math.abs(ink[i]! - behind[i]!) < 24) continue;
+                  inked += 1;
+                  // Behind a stroke and one pixel of the screen around it
+                  for (let qy = Math.max(0, py - 2); qy <= Math.min(h - 1, py + 2); qy++)
+                    for (let qx = Math.max(0, px - 2); qx <= Math.min(w - 1, px + 2); qx++) {
+                      const other = light(behind.subarray(at(qx, qy), at(qx, qy) + 3));
+                      least = Math.min(least, (Math.max(own, other) + 0.05) / (Math.min(own, other) + 0.05));
+                    }
+                }
+              return { name, inked, contrast: Math.round(least * 100) / 100 };
             });
           },
-          [picture, words] as const,
+          [[written, ground], words] as const,
         );
+        expect(words).toHaveLength(14);
+        expect(worst.every(({ inked }) => inked > 10), 'the words were found').toBe(true);
+        least = Math.min(least, ...worst.map(({ contrast }) => contrast));
         expect(worst.filter(({ contrast }) => contrast < 4.5), `${blue}, ${centre}`).toEqual([]);
       }
+    test.info().annotations.push({ type: 'least contrast', description: String(least) });
   });
