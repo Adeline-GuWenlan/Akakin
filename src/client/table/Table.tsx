@@ -1,16 +1,17 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Meld } from '../../engine/scoring/types';
-import { isSpecial, sortTiles, type Kind, type TileId } from '../../engine/tiles';
+import { doraFrom, isSpecial, sortTiles, type Kind, type TileId } from '../../engine/tiles';
 import type { PlayerView } from '../../engine/view';
 import type { RoomView, TableView } from '../../shared/protocol';
 import { roundLabel } from '../../shared/names';
 import { SEATS, STARTING_WINDS, positionOf, type Seat } from '../../shared/seats';
+import { useLook } from '../look';
 import type { Session, SessionState } from '../session';
 import { FinalScreen } from './Final';
 import { Hand } from './Hand';
 import { Middle, Player } from './Middle';
 import { ResultScreen } from './Result';
-import { Back, PointedKind, Tile, kindAt, tileSize } from './Tile';
+import { Back, PointedKind, ShinyKinds, Tile, kindAt, tileSize } from './Tile';
 import { CALLS, count } from './labels';
 import { lying, type RiverTile } from './river';
 
@@ -33,6 +34,8 @@ export function Table(props: TableProps) {
   useTitle(room, table);
   const [pointed, setPointed] = useState<Kind | null>(null);
   const latest = table.events.list.findLast((event) => event.type === 'discard');
+  const { shine } = useLook();
+  const dora = shine === 'on' ? table.doraIndicators.map(doraFrom) : [];
   return (
     <div className="viewport">
       <section
@@ -47,13 +50,15 @@ export function Table(props: TableProps) {
         <PointedKind value={pointed}>
           <HandInfo table={table} />
           <Middle room={room} table={table} />
-          {SEATS.map((seat) => (
-            <SeatArea key={seat} room={room} table={table} seat={seat} latest={latest?.type === 'discard' ? latest.tile : null} />
-          ))}
-          {SEATS.map((seat) => (
-            <Player key={seat} room={room} table={table} seat={seat} />
-          ))}
-          {!table.result && <Hand key={table.shuffleId} session={session} state={state} room={room} table={table} />}
+          <ShinyKinds value={dora}>
+            {SEATS.map((seat) => (
+              <SeatArea key={seat} room={room} table={table} seat={seat} latest={latest?.type === 'discard' ? latest.tile : null} />
+            ))}
+            {SEATS.map((seat) => (
+              <Player key={seat} room={room} table={table} seat={seat} />
+            ))}
+            {!table.result && <Hand key={table.shuffleId} session={session} state={state} room={room} table={table} />}
+          </ShinyKinds>
           <Banners table={table} />
           {table.result && !table.final && <ResultScreen {...props} result={table.result} />}
           {table.final && <FinalScreen {...props} final={table.final} />}

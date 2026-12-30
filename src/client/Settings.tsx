@@ -1,6 +1,10 @@
 /** A faint gear in the corner of the window, on every screen. Nobody has to open it. */
-import { BLUES, CENTRES, PATTERNS, chooseLook, pictureOf, useLook, type Look } from './look';
+import { BLUES, CENTRES, PATTERNS, SHINES, chooseLook, pictureOf, useLook, type Look } from './look';
+import { ShinyKinds, Tile, tileSize } from './table/Tile';
 import './settings.css';
+
+/** The 6 man, with a lot of ink for the light to pass over */
+const SAMPLE = 5;
 
 const keys = <K extends string>(names: Record<K, string>) => Object.keys(names) as K[];
 
@@ -43,6 +47,18 @@ export function Settings() {
           {keys(BLUES).map((blue) => (
             <Choice key={blue} kind="blue" value={blue} look={look} label={BLUES[blue]}>
               <i className={blue} />
+            </Choice>
+          ))}
+        </fieldset>
+        <fieldset className="shines">
+          <legend>Shiny dora</legend>
+          {keys(SHINES).map((shine) => (
+            <Choice key={shine} kind="shine" value={shine} look={look} label={SHINES[shine]}>
+              <span className="sample" style={tileSize(42)} aria-hidden>
+                <ShinyKinds value={shine === 'on' ? [SAMPLE] : []}>
+                  <Tile kind={SAMPLE} />
+                </ShinyKinds>
+              </span>
             </Choice>
           ))}
         </fieldset>

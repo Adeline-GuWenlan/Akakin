@@ -42,17 +42,19 @@ test('the look is there to change on every screen, and nobody is asked for it', 
 });
 
 test('a stored look that does not exist gives way to the first one', async ({ page, origin }) => {
-  await page.addInitScript(() => localStorage.setItem('akakin:look', '{"pattern":"toString","blue":"red","centre":"constructor"}'));
+  await page.addInitScript(() => localStorage.setItem('akakin:look', '{"pattern":"toString","blue":"red","centre":"constructor","shine":"valueOf"}'));
   await paint(page, origin, POSITIONS['start']!);
   await expect(page.locator('.look')).toHaveAttribute('src', picture);
   await expect(page.locator('.middle .middle-ground')).toHaveClass('middle-ground fade');
+  await expect(page.locator('.stage .shine')).toHaveCount(0);
 });
 
-test('a look stored before there was a choice of centre keeps its pattern', async ({ page, origin }) => {
+test('a look stored before there was a choice of centre and shine keeps its pattern', async ({ page, origin }) => {
   await page.addInitScript(() => localStorage.setItem('akakin:look', '{"pattern":"inden","blue":"ink"}'));
   await paint(page, origin, POSITIONS['start']!);
   await expect(page.locator('.look')).toHaveAttribute('src', /inden-ink/);
   await expect(page.locator('.middle .middle-ground')).toHaveClass('middle-ground fade');
+  await expect(page.locator('.stage .shine')).toHaveCount(0);
 });
 
 test('every choice can be reached in a low window and in a narrow one', async ({ page, origin }) => {
@@ -63,9 +65,9 @@ test('every choice can be reached in a low window and in a narrow one', async ({
     const settings = page.getByRole('region', { name: 'Table settings' });
     const box = (await settings.boundingBox())!;
     expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height, `${width}×${height}`).toBe(true);
-    for (const name of ['Basket weave', 'Plain', 'Ink', 'Pine bough', 'Fading', 'Grey blue']) {
+    for (const name of ['Basket weave', 'Plain', 'Ink', 'On', 'Pine bough', 'Fading', 'Grey blue', 'Off']) {
       await settings.getByText(name, { exact: true }).click();
-      await expect(settings.getByRole('radio', { name })).toBeChecked();
+      await expect(settings.getByRole('radio', { name, exact: true })).toBeChecked();
     }
   }
 });

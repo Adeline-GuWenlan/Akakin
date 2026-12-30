@@ -23,4 +23,7 @@
 .settings input:focus-visible + * { outline: 3px solid var(--text); outline-offset: 2px; }
 .settings label:has(:checked) { font-weight: 700; }
 
+.settings .sample { pointer-events: none; padding: 0 0 3px; border-radius: 6px; line-height: 0; }
+.settings .sample img { aspect-ratio: auto; border-radius: inherit; outline: 0; }
+
 @media (max-width: 1230px) { header { padding-right: 34px; } }

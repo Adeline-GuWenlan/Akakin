@@ -27,6 +27,12 @@
 /* Every visible tile of the kind under the pointer. Blue, because gold already marks the latest and the selected tile. */
 .tile.alike { box-shadow: 0 0 0 3px #2fb4ff, 0 0 12px 5px #2fb4ffb3; z-index: 1; }
 .tile.alike::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #2fb4ff1f; }
+/* A dora catches the light, if the player wants that: a wide streak and a thin one behind it pass in 2 seconds, and come back 2.6 seconds
+   later. White alone does not show on ivory, so their edges are warm. What the tile shows stays visible below them. */
+.shine { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
+.shine::before { content: ''; position: absolute; inset: -12% -75%; transform: translateX(-38%); animation: shine 4.6s linear var(--since) infinite;
+  background: linear-gradient(108deg, #fff0 42%, #ffd968a0 42.6%, #fffc 43.6%, #fffc 44.2%, #fff0 45%, #fff0 46.4%, #ffd968c0 47.2%, #ffffffd9 48.6%, #ffffffd9 53%, #ffe08ab0 54.4%, #fff0 55.6%); }
+@keyframes shine { 43%, 100% { transform: translateX(40%); } }
 .tiles { display: inline-flex; gap: 1px; }
 .meld { display: inline-flex; align-items: flex-end; gap: 1px; }
 .called-stack { display: inline-flex; flex-direction: column; justify-content: flex-end; height: calc(var(--w) * 4 / 3); }
@@ -186,5 +192,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .own-tile { transition: none; }
+  .shine::before { animation: none; transform: translateX(16%); opacity: 0.7; }
   .stage .actions button { animation: none; }
 }
