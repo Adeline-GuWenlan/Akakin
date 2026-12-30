@@ -158,11 +158,11 @@ copy made with `git clone`, not in a downloaded ZIP. A copy from before this fea
 - **Discard:** click a tile to select it, and click it again to discard it. Clicking another tile moves the selection.
 - **Riichi and Open Riichi:** press the button, then choose one of the bright tiles in the same way. **Cancel** or Escape
   takes it back until the second click. A Riichi costs 1,000 points, and its blue stick lies in the middle.
-  Whoever wins takes all sticks, also those of others, and the top left corner counts them. Open Riichi costs nothing. It
-  shows the others the tiles around your wait, for example 6 and 8 if you wait for 7, and they have to work out the wait
+  Whoever wins takes all sticks, also those of others. Open Riichi costs nothing. It shows the others the tiles around your wait, for example 6 and 8 if you wait for 7, and they have to work out the wait
   themselves. These tiles lie in the middle of your row, wherever they are in your hand, and you see an eye above each of
   them. An open hand can declare neither.
-- **Honba and sticks:** each hand without a winner, and each win of the dealer, adds a honba. The next winner gets 1,500 points
+- **Honba and sticks:** each hand without a winner, and each win of the dealer, adds a honba, which stands below the dora
+  indicators. The next winner gets 1,500 points
   for each honba and all riichi sticks on the table, also those of earlier hands. The result lists both in small type
   below the changes.
 - **After a riichi** your hand is locked, and the server discards what you draw after one second. It asks you only when you
@@ -184,6 +184,9 @@ copy made with `git clone`, not in a downloaded ZIP. A copy from before this fea
   names each kan with its fu.
 - **Same tiles:** point at any open tile, and every tile of that kind on the table lights up, whatever its color. This works
   for your own hand, discards, melds, indicators and the tiles of an Open Riichi, also when it is not your turn.
+- **Your table:** the faint gear at the top right changes the pattern in the middle, its blue, and what is behind the words in the
+  centre. **Shiny dora** lets a light pass over every dora on the table; it is off at first. Only you see your choices, and
+  your browser keeps them for the next match.
 - **Rivers:** a discard that somebody calls goes to their meld, and the next discard takes its place.
 - **Chips:** everybody starts with 20. At the end, each chip above or below 20 is worth 2,000 points.
 - **Clock:** "5 + 20" means 5 free seconds for this decision and 20 more for the whole hand. When both are used up, the
@@ -205,7 +208,7 @@ Each deal starts from 136 tiles in a fixed order and mixes them with a
 every place. Its random numbers come from SHA-256 of a secret 256-bit seed and the number of the deal. Every match gets a new
 random seed from the operating system. Red, gold and prismatic tiles are shuffled like all others (`src/engine/wall.ts`).
 
-Every shuffle has a fixed id such as `6302-58e6-714e`, shown on the table and on the result screen. It is made from the order
+Every shuffle has a fixed id such as `6302-58e6-714e`, shown on the result screen. It is made from the order
 of the tiles, so the same id means the same order. When a hand ends, or the server stops, the server adds the whole order to
 `logs/shuffles.jsonl`. It never does so while the hand is played, because players may have access to that file.
 

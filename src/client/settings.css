@@ -1,0 +1,29 @@
+/* The gear is three quarters transparent until somebody points at it. */
+.gear { position: fixed; right: 12px; top: 12px; z-index: 7; width: 36px; height: 36px; padding: 6px; border: 0; border-radius: 50%; background: none; opacity: 0.25; transition: opacity 0.15s; }
+.gear:hover, .gear:focus-visible, .gear:has(+ :popover-open) { opacity: 1; }
+.gear svg { display: block; width: 24px; height: 24px; fill: var(--text); }
+.gear circle { fill: none; stroke: var(--text); stroke-width: 4.4; }
+
+.settings { position: fixed; inset: 54px 12px auto auto; margin: 0; width: 336px; max-width: calc(100vw - 24px); padding: 18px; border: 1px solid var(--edge); border-radius: 12px; background: var(--card);
+  color: var(--text); font-size: 15px; box-shadow: 0 10px 30px #000a; max-height: calc(100vh - 66px); overflow: auto; }
+.settings:popover-open { display: grid; gap: 12px; }
+.settings h2 { font-size: 18px; }
+.settings p { color: var(--muted); font-size: 14px; }
+.settings fieldset { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.settings label { position: relative; display: grid; gap: 5px; justify-items: center; font-size: 13px; color: var(--text); text-align: center; cursor: pointer; }
+.settings input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.settings img, .settings i { display: block; width: 100%; border-radius: 6px; outline: 1px solid var(--edge); }
+.settings img { aspect-ratio: 1; }
+.settings i { height: 30px; }
+.settings .preview { position: relative; display: block; width: 100%; border-radius: 6px; overflow: hidden; }
+.settings .kachi { background: linear-gradient(135deg, #4b6c7c, #203744 75%); }
+.settings .sea { background: linear-gradient(135deg, #37709f, #183550 75%); }
+.settings .ink { background: linear-gradient(135deg, #2c4557, #112331 60%); }
+.settings input:checked + * { outline: 3px solid var(--kin); }
+.settings input:focus-visible + * { outline: 3px solid var(--text); outline-offset: 2px; }
+.settings label:has(:checked) { font-weight: 700; }
+
+.settings .sample { pointer-events: none; padding: 0 0 3px; border-radius: 6px; line-height: 0; }
+.settings .sample img { aspect-ratio: auto; border-radius: inherit; outline: 0; }
+
+@media (max-width: 1230px) { header { padding-right: 34px; } }

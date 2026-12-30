@@ -1,8 +1,16 @@
+/* The winds are in the slender gold style, 瘦金体. The digits and letters are slender too. scripts/make-fonts.py makes both fonts. */
+@font-face { font-family: 'Akakin Winds'; src: url('./fonts/winds.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Akakin Text'; src: url('./fonts/text.woff2') format('woff2'); font-display: swap; }
+
 /* The table is drawn for 1280×720 and scaled as a whole (Table.tsx), so all sizes here are plain pixels. */
 /* Light falls on the middle of the felt and fades towards the edges. It fills the window, also beside the stage. */
 .viewport { position: fixed; inset: 0; overflow: hidden;
   background: radial-gradient(ellipse 62% 84% at 50% 46%, #4a9a8c 0, #37796e 20%, #265850 42%, #193c38 64%, #102725 84%, #0a1918 100%); }
-.stage { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; font-size: 15px; line-height: 1.35; overflow: hidden; }
+.stage { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; font-size: 15px; line-height: 1.35; overflow: hidden;
+  /* The other fonts are for names in Chinese and other scripts. The slender letters have one weight, and a browser's own bold blurs them. */
+  font-synthesis: none;
+  font-family: 'Akakin Text', 'Songti SC', STSong, SimSun, 'Noto Serif CJK SC', 'Noto Sans SC', serif; }
+.stage :is(button, input) { font-family: inherit; }
 .stage h2 { font-size: 17px; }
 .stage h3 { font-size: 15px; }
 :where(.stage dl, .stage dd, .stage ol, .stage h4) { margin: 0; padding: 0; }
@@ -19,6 +27,12 @@
 /* Every visible tile of the kind under the pointer. Blue, because gold already marks the latest and the selected tile. */
 .tile.alike { box-shadow: 0 0 0 3px #2fb4ff, 0 0 12px 5px #2fb4ffb3; z-index: 1; }
 .tile.alike::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #2fb4ff1f; }
+/* A dora catches the light, if the player wants that: a wide streak and a thin one behind it pass in 2 seconds, and come back 2.6 seconds
+   later. White alone does not show on ivory, so their edges are warm. What the tile shows stays visible below them. */
+.shine { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
+.shine::before { content: ''; position: absolute; inset: -12% -75%; transform: translateX(-38%); animation: shine 4.6s linear infinite;
+  background: linear-gradient(108deg, #fff0 42%, #ffd968a0 42.6%, #fffc 43.6%, #fffc 44.2%, #fff0 45%, #fff0 46.4%, #ffd968c0 47.2%, #ffffffd9 48.6%, #ffffffd9 53%, #ffe08ab0 54.4%, #fff0 55.6%); }
+@keyframes shine { 43%, 100% { transform: translateX(40%); } }
 .tiles { display: inline-flex; gap: 1px; }
 .meld { display: inline-flex; align-items: flex-end; gap: 1px; }
 .called-stack { display: inline-flex; flex-direction: column; justify-content: flex-end; height: calc(var(--w) * 4 / 3); }
@@ -26,77 +40,39 @@
 .called-stack .tile + .tile { margin-top: calc(var(--w) * -0.4); }
 .melds { display: inline-flex; align-items: flex-end; gap: 5px; }
 
-/* Corners and centre */
-.hand-info { position: absolute; left: 14px; top: 12px; display: grid; gap: 6px; }
-.hand-info p { display: flex; gap: 16px; color: var(--muted); }
-.sticks, .chips { display: inline-flex; align-items: center; gap: 6px; }
-/* The blue stick of 1,000 points */
-.stick { width: 30px; height: 6px; border-radius: 3px; background: radial-gradient(circle, #fff 0 1.5px, #0000 2px), linear-gradient(#79b8ff, #2f7be0 45%, #1c56b0); }
-.chip { width: 13px; height: 13px; border-radius: 50%; background: #e3b04b; border: 3px dotted #6e4a0b; }
+/* The corner */
+.hand-info { position: absolute; left: 28px; top: 24px; display: grid; gap: 10px; }
 .indicators { display: grid; gap: 4px; justify-items: start; }
 .indicators .tiles { gap: 3px; }
 .shuffle-id { color: var(--muted); font-size: 12px; }
 .shuffle-id code { user-select: all; }
 .caption { color: var(--muted); font-size: 13px; }
+.honba { color: var(--muted); font-size: 18px; line-height: 1.2; }
 
-.centre-box { position: absolute; left: 545px; top: 233px; width: 190px; height: 190px; border-radius: 14px; background: #0f2220;
-  border: 1px solid #3c635d; display: grid; place-items: center; }
-.edge { position: absolute; width: 74px; text-align: center; font-size: 22px; line-height: 1.2; font-weight: 600; color: var(--muted); border-radius: 8px; padding: 3px 0; }
-.edge.active { background: var(--kin); color: #241a06; }
-.edge.bottom { bottom: 21px; left: 57px; }
-.edge.top { top: 21px; left: 57px; }
-.edge.left { left: 0; top: 78px; transform: rotate(90deg); }
-.edge.right { right: 0; top: 78px; transform: rotate(-90deg); }
-/* A riichi bet lies between the wind and the river of the player who paid it. */
-.bet { position: absolute; width: 140px; height: 10px; border-radius: 5px; box-shadow: 0 0 0 1px #0a2a5c, 0 0 9px 1px #4f9dff99;
-  background: radial-gradient(circle, #fff 0 2.5px, #0000 3px), linear-gradient(#79b8ff, #2f7be0 45%, #1c56b0); }
-.bet.bottom { bottom: 6px; left: 24px; }
-.bet.top { top: 6px; left: 24px; }
-.bet.left { left: -59px; top: 89px; transform: rotate(90deg); }
-.bet.right { right: -59px; top: 89px; transform: rotate(-90deg); }
-.remaining { text-align: center; display: grid; line-height: 1.1; }
-.remaining strong { font-size: 34px; }
-.remaining span { color: var(--muted); font-size: 13px; }
-
-/* One side of the table, turned around the middle of the centre box */
-.seat-area { position: absolute; left: 640px; top: 328px; width: 0; height: 0; }
+/* One side of the table, turned around the centre of the middle. Its river starts at the edge of the middle. */
+.seat-area { position: absolute; left: 640px; top: var(--centre); width: 0; height: 0; }
 .seat-area.left { transform: rotate(90deg); }
 .seat-area.top { transform: rotate(180deg); }
 .seat-area.right { transform: rotate(-90deg); }
 .river { --w: 32px; list-style: none; display: grid; gap: 1px; justify-items: start; }
-.river.long { --w: 26px; }
-.seat-area .river { position: absolute; left: -97px; top: 103px; }
+.river.long { --w: 25px; }
+.seat-area .river { position: absolute; left: -97px; top: calc(var(--middle) / 2); }
 .river-row { display: flex; align-items: flex-end; gap: 1px; height: calc(var(--w) * 4 / 3); }
 .tile.latest { outline: 2px solid var(--kin); outline-offset: 1px; z-index: 1; }
-.strip { position: absolute; top: 283px; left: -320px; width: 640px; display: flex; justify-content: center; align-items: flex-end; gap: 12px; }
+.strip { position: absolute; top: 290px; left: -320px; width: 640px; display: flex; justify-content: center; align-items: flex-end; gap: 12px; }
+/* At the sides the hands lie 8 pixels above the centre, so that the longest one ends above the prompt. */
+.left .strip { left: -328px; }
+.right .strip { left: -312px; }
 .backs { display: inline-flex; align-items: flex-end; gap: 1px; }
 /* The tiles of an Open Riichi, larger than the backs so that they can be read. */
 .backs .open { --w: var(--open); }
 .backs .drawn { margin-left: 8px; }
 
-/* Names, points and chips */
-.plate { position: absolute; width: 262px; display: grid; gap: 4px; padding: 9px 12px; border-radius: 10px; background: #10211fd9;
-  border: 1px solid #35564f; }
-.plate.active { border-color: var(--kin); box-shadow: 0 0 0 1px var(--kin); }
-.plate.top { right: 12px; top: 12px; }
-.plate.left { left: 14px; top: 250px; }
-.plate.right { right: 12px; top: 250px; }
-.plate.bottom { left: 14px; bottom: 10px; width: 236px; }
-.plate h3 { display: flex; align-items: center; gap: 8px; }
-.player-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wind-tag { color: var(--kin); }
-.wind-tag, .offline-tag { flex: none; }
-.offline-tag { color: #ff9a8d; font-size: 13px; }
-.plate p { display: flex; align-items: center; gap: 14px; }
-.points { font-size: 20px; font-variant-numeric: tabular-nums; }
-.chips { color: var(--muted); }
 /* Everybody has to know that somebody else may have this hand now. */
 .link-tag { color: #ffd87a; font-size: 13px; }
-.riichi-tag { font-weight: 700; color: #ffb4a8; }
-.riichi-tag.open { color: #ffd87a; }
 
 /* Your own hand */
-.own-hand { position: absolute; left: 266px; bottom: 12px; display: flex; gap: 1px; }
+.own-hand { position: absolute; left: 266px; bottom: 10px; display: flex; gap: 1px; }
 .stage .own-tile { padding: 0; border: 0; background: none; border-radius: 6px; line-height: 0; opacity: 1; cursor: default; transition: transform 90ms; }
 .stage .own-tile[aria-disabled='false'] { cursor: pointer; }
 .own-tile[aria-disabled='false']:hover { transform: translateY(-5px); }
@@ -246,5 +222,6 @@ p.changes { font-size: 17px; padding-top: 4px; }
 
 @media (prefers-reduced-motion: reduce) {
   .own-tile, .step { transition: none; }
+  .shine::before { animation: none; transform: translateX(16%); opacity: 0.7; }
   .stage .actions button { animation: none; }
 }

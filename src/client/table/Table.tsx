@@ -1,17 +1,19 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Meld } from '../../engine/scoring/types';
-import { isSpecial, sortTiles, type Kind, type TileId } from '../../engine/tiles';
+import { doraFrom, isSpecial, sortTiles, type Kind, type TileId } from '../../engine/tiles';
 import type { PlayerView } from '../../engine/view';
-import { kindLabel, roundLabel } from '../../shared/names';
+import { roundLabel } from '../../shared/names';
 import { nameOf, type RoomView, type TableView } from '../../shared/protocol';
 import { SEATS, positionOf, type Seat } from '../../shared/seats';
+import { useLook } from '../look';
 import type { Session, SessionState } from '../session';
-import { NewLinkButton, SeatLinkPanel } from '../ShareLink';
+import { SeatLinkPanel } from '../ShareLink';
 import { FinalScreen } from './Final';
 import { Hand } from './Hand';
+import { Middle, Player } from './Middle';
 import { ResultScreen } from './Result';
-import { Back, PointedKind, Tile, kindAt, tileSize } from './Tile';
-import { CALLS, count, points } from './labels';
+import { Back, PointedKind, ShinyKinds, Tile, kindAt, tileSize } from './Tile';
+import { CALLS, count } from './labels';
 import { lying, type RiverTile } from './river';
 
 const WIDTH = 1280;
@@ -31,6 +33,8 @@ export function Table(props: TableProps) {
   useTitle(room, table);
   const [pointed, setPointed] = useState<Kind | null>(null);
   const latest = table.events.list.findLast((event) => event.type === 'discard');
+  const { shine } = useLook();
+  const dora = shine === 'on' ? table.doraIndicators.map(doraFrom) : [];
   return (
     <div className="viewport">
       <section
@@ -44,14 +48,16 @@ export function Table(props: TableProps) {
       >
         <PointedKind value={pointed}>
           <HandInfo table={table} />
-          <Centre room={room} table={table} />
-          {SEATS.map((seat) => (
-            <SeatArea key={seat} room={room} table={table} seat={seat} latest={latest?.type === 'discard' ? latest.tile : null} />
-          ))}
-          {SEATS.map((seat) => (
-            <Plate key={seat} {...props} seat={seat} />
-          ))}
-          {!table.result && <Hand key={table.shuffleId} session={session} state={state} room={room} table={table} />}
+          <Middle room={room} table={table} />
+          <ShinyKinds value={dora}>
+            {SEATS.map((seat) => (
+              <SeatArea key={seat} room={room} table={table} seat={seat} latest={latest?.type === 'discard' ? latest.tile : null} />
+            ))}
+            {SEATS.map((seat) => (
+              <Player key={seat} {...props} seat={seat} />
+            ))}
+            {!table.result && <Hand key={table.shuffleId} session={session} state={state} room={room} table={table} />}
+          </ShinyKinds>
           <Banners table={table} />
           {table.result && !table.final && <ResultScreen key={table.shuffleId} {...props} result={table.result} />}
           {table.final && <FinalScreen {...props} final={table.final} />}
@@ -85,17 +91,16 @@ function useTitle(room: RoomView, table: TableView): void {
 
 function HandInfo({ table }: { table: TableView }) {
   return (
-    <section className="hand-info" aria-label="Hand">
-      <h2>{roundLabel(table.round, table.dealer)}</h2>
-      <p>
-        <span data-testid="honba">{count(table.honba, 'honba', 'honba')}</span>
-        <span className="sticks" data-testid="bets">
-          <i className="stick" aria-hidden /> {count(table.bets, 'riichi stick')}
-        </span>
+    <div className="hand-info">
+      <Indicators tiles={table.doraIndicators} label="Dora indicators" width={44} spoken />
+      <p className="honba" data-testid="honba">
+        {count(table.honba, 'honba', 'honba')}
       </p>
-      <ShuffleId table={table} />
-      <Indicators tiles={table.doraIndicators} label="Dora indicators" />
-    </section>
+      <h2 className="spoken">{roundLabel(table.round, table.dealer)}</h2>
+      <p className="spoken">
+        <ShuffleId table={table} />
+      </p>
+    </div>
   );
 }
 
@@ -107,47 +112,14 @@ export const ShuffleId = ({ table }: { table: TableView }) => (
 );
 
 /** Five places, as in the dead wall. The ones not turned over yet stay face down. */
-export function Indicators({ tiles, label }: { tiles: readonly TileId[]; label: string }) {
+export function Indicators({ tiles, label, width = 34, spoken = false }: { tiles: readonly TileId[]; label: string; width?: number; spoken?: boolean }) {
   return (
-    <div className="indicators" role="group" aria-label={label} style={tileSize(34)}>
-      <span className="caption">{label}</span>
+    <div className="indicators" role="group" aria-label={label} style={tileSize(width)}>
+      {!spoken && <span className="caption">{label}</span>}
       <span className="tiles">
         {Array.from({ length: 5 }, (_, i) => (tiles[i] ? <Tile key={i} tile={tiles[i]} /> : <Back key={i} />))}
       </span>
     </div>
-  );
-}
-
-function Centre({ room, table }: { room: RoomView; table: TableView }) {
-  return (
-    <section className="centre-box" aria-label="Wall and winds">
-      {table.players.map(
-        ({ seat, stick }) =>
-          stick && (
-            <i
-              key={seat}
-              className={`stick bet ${positionOf(table.you, seat)}`}
-              role="img"
-              aria-label={`Riichi stick of ${nameOf(room, seat)}`}
-              data-testid={`stick-${seat}`}
-            />
-          ),
-      )}
-      {table.players.map(({ seat, wind }) => (
-        <span
-          key={seat}
-          className={`edge ${positionOf(table.you, seat)}${table.active === seat ? ' active' : ''}`}
-          data-testid={`wind-${seat}`}
-          data-active={table.active === seat}
-        >
-          {kindLabel(wind)}
-        </span>
-      ))}
-      <p className="remaining">
-        <strong data-testid="remaining">{table.remaining}</strong>
-        <span>tiles left</span>
-      </p>
-    </section>
   );
 }
 
@@ -247,35 +219,6 @@ function MeldTiles({ meld, seat }: { meld: Meld; seat: Seat }) {
     <span className="meld" data-meld={meld.type}>
       {tiles}
     </span>
-  );
-}
-
-/** Name, points and chips. Always upright, whatever side of the table the player sits on. */
-function Plate({ session, state, room, table, seat }: TableProps & { seat: Seat }) {
-  const player = table.players[seat]!;
-  const { connected, newLinks } = room.seats[seat]!;
-  return (
-    <article
-      className={`plate ${positionOf(table.you, seat)}${table.active === seat ? ' active' : ''}`}
-      data-testid={`plate-${seat}`}
-    >
-      <h3>
-        <span className="wind-tag">{kindLabel(player.wind)}</span>
-        <span className="player-name">{nameOf(room, seat)}</span>
-        {!connected && <span className="offline-tag">Offline</span>}
-      </h3>
-      <p>
-        <strong className="points">{points(player.points)}</strong>
-        <span className="chips">
-          <i className="chip" aria-hidden /> {count(player.chips, 'chip')}
-        </span>
-      </p>
-      {newLinks > 0 && <p className="link-tag">New link by the host</p>}
-      <NewLinkButton session={session} state={state} room={room} seat={seat} />
-      {player.riichi && (
-        <p className={`riichi-tag ${player.riichi}`}>{player.riichi === 'open' ? 'Open Riichi' : 'Riichi'}</p>
-      )}
-    </article>
   );
 }
 

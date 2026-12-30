@@ -12,6 +12,7 @@ export const fits = (page: Page) =>
     const find = (selector: string) => [...result.querySelectorAll<HTMLElement>(selector)];
 
     // Every text, picture and button. A name that is too long is cut at the edge of its own box.
+    const strayed: string[] = [];
     const things: { name: string; box: Box }[] = find('button, img, .tile.back').map((element) => ({ name: element.className || element.tagName, box: element.getBoundingClientRect() }));
     const walker = document.createTreeWalker(result, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -19,6 +20,8 @@ export const fits = (page: Page) =>
       range.selectNodeContents(node);
       const box = range.getBoundingClientRect();
       const own = node.parentElement!.getBoundingClientRect();
+      const row = node.parentElement!.closest('tr')?.getBoundingClientRect();
+      if (row && node.textContent!.trim() && (box.top < row.top - 0.5 || box.bottom > row.bottom + 0.5 || box.left < row.left - 0.5)) strayed.push(`${node.textContent} is not in its row`);
       if (node.textContent!.trim()) things.push({ name: node.textContent!, box: { left: box.left, right: Math.min(box.right, own.right), top: box.top, bottom: box.bottom } });
     }
     const blocks = ['header', '.wins', '.changes', '.point-lines', '.chip-lines', 'footer > *', '.win > *', '.shown > *', '.row-of-discards > *'].flatMap(find).map((element) => ({
@@ -30,6 +33,7 @@ export const fits = (page: Page) =>
     const panel = result.getBoundingClientRect();
     return {
       cutOff: [
+        ...strayed,
         ...find('.wins').filter((wins) => wins.scrollHeight > wins.clientHeight || wins.scrollWidth > wins.clientWidth).map((wins) => `the hands: ${wins.scrollWidth}×${wins.scrollHeight} in ${wins.clientWidth}×${wins.clientHeight}`),
         ...things.filter(({ box }) => box.left < panel.left || box.right > panel.right || box.top < panel.top || box.bottom > panel.bottom).map(({ name }) => name),
       ],
