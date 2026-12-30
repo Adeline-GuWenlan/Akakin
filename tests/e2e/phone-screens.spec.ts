@@ -127,6 +127,13 @@ for (const view of VIEWS) {
     await expect(page.getByRole('checkbox', { name: /extra round/ })).toBeChecked();
     expect(await faults(page, view.insets), 'start page').toEqual([]);
     expect(await fitsHeight(page), 'start page: no scrolling').toBe(true);
+    await page.getByRole('button', { name: 'Table settings' }).tap();
+    const settings = page.getByRole('region', { name: 'Table settings' });
+    expect(await settings.evaluate((panel) => panel.scrollHeight <= panel.clientHeight), 'all settings are in sight').toBe(true);
+    for (const name of ['Pattern', 'Centre']) {
+      const tops = await settings.getByRole('group', { name }).locator('label > :not(input)').evaluateAll((all) => all.filter((one) => one.matches('img, .preview')).map((one) => one.getBoundingClientRect().top));
+      expect(new Set(tops).size, `${name} is one row`).toBe(1);
+    }
   });
 
   test(`the result and the standings fill the screen, and the button is in sight: ${size}`, async ({ page, origin }) => {

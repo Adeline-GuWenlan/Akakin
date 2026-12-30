@@ -153,7 +153,7 @@ html:has(.viewport.small) { overflow: hidden; overscroll-behavior: none; }
 .phone :is(.wins, aside) { touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: 6px;
   /* A shade at an edge says that there is more. The covers move with the content, and the shades do not. */
   background: linear-gradient(#10211f 40%, #10211f00) top / 100% 26px local no-repeat, linear-gradient(#10211f00, #10211f 60%) bottom / 100% 26px local no-repeat,
-    radial-gradient(farthest-side at 50% 0, #ffd87a73, #ffd87a00) top / 100% 11px scroll no-repeat, radial-gradient(farthest-side at 50% 100%, #ffd87a73, #ffd87a00) bottom / 100% 11px scroll no-repeat; }
+    radial-gradient(farthest-side at 50% 0, #ffd87a73, #ffd87a00) top / 100% 10px scroll no-repeat, radial-gradient(farthest-side at 50% 100%, #ffd87a73, #ffd87a00) bottom / 100% 10px scroll no-repeat; }
 .phone .win, .phone .crowded .win { gap: 5px 10px; }
 .phone .win h3, .phone .crowded .win h3 { font-size: 15px; gap: 8px; }
 .phone .value, .phone .crowded .value { font-size: 15px; }
