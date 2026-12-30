@@ -84,7 +84,8 @@ such as two exchanged tiles that nobody drew. It is no protection against somebo
 off at the end cannot be told from a match that was not finished.
 
 The engine is deterministic: walls and actions are enough for everything else. A match can be checked only with the rules it
-was played with. If the constants differ, `--check` says so.
+was played with. If `rulesVersion` or the constants differ, `--check` says so. Version 2, since
+2026-12-30, ends a match when a player has no points or no chips left. In version 1, only a score below zero did.
 
 **Format 1** was written by test versions before 2026-12-29. The commands name such files and leave them out. In it, a player claimed
 the Maneman, an Open Riichi showed its wait, and the result had no `pointLines`.

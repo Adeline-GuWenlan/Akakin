@@ -39,7 +39,8 @@ Constants and provisional rules are in `src/engine/scoring/config.ts`. Interpret
 | Open Riichi costs nothing and shows the tiles around the wait, but not the wait ([T10](ASSUMPTIONS.md)) | Akakin; the owner |
 | After a draw the sticks stay on the table for the next winner. At the end of the match, first place gets the rest | EMA 3.3.10, 3.7 |
 | Each draw or abort, and each win of the dealer, adds a honba. A winner gets 1,500 for each one (500 from each player on a Tsumo) and all sticks, also those of earlier hands. A win by others clears the honba | House rules, Akakin; the owner; EMA 3.4.4 |
-| 25,000 start, 30,000 return, uma 30/10, busting, honba 1,500, 20 chips to start with, chips at 2,000 | House rules, Akakin |
+| 25,000 start, 30,000 return, uma 30/10, honba 1,500, 20 chips to start with, chips at 2,000 | House rules, Akakin |
+| The match ends when a player has no points or no chips left, at zero or below | Akakin ("busting on"); the owner |
 | Two rounds, East-West and South-North, with two round winds each | Akakin; Tonshaba source |
 | Four equal winds and nine terminals; no other aborts | Akakin; conditions from Wikipedia |
 | Maneman after 6 discards, claimed by itself (12 cannot be reached at the table, see [E11](ASSUMPTIONS.md)); Nagashi Mangan with an open hand | Akakin; details from the sources above |

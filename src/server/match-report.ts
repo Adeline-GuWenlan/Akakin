@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { IllegalAction, applyAction, claimManeman, createMatch, finalResult } from '../engine/match';
 import { forcedDiscard, sameAction, timeoutAction } from '../engine/legal';
 import { TILES, isSpecial, kindName, kindOf, sortTiles, type Kind, type TileId } from '../engine/tiles';
+import { RULES_VERSION } from '../engine/scoring/config';
 import type { Action, FinalResult, HandResult, MatchState } from '../engine/types';
 import { viewFor, type SeatView } from '../engine/view';
 import { SEATS, type Seat } from '../shared/seats';
@@ -57,7 +58,7 @@ export interface Watcher {
 
 /** Plays a match again from its walls and actions. Throws a `Mismatch` at the first thing that is not as it was recorded. */
 export function replay({ header, hands, final }: MatchRecord, watcher: Watcher = {}): void {
-  if (!isDeepStrictEqual(header.rules, plain(currentRules()))) {
+  if (header.rulesVersion !== RULES_VERSION || !isDeepStrictEqual(header.rules, plain(currentRules()))) {
     throw new Mismatch(`it was played with other rules (version ${header.rulesVersion})`);
   }
   let state: MatchState | null = null;

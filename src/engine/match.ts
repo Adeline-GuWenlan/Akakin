@@ -458,8 +458,9 @@ function endHand(
   const aborted = ending.reason === 'four-winds' || ending.reason === 'nine-terminals';
   const lastDealer = state.dealer === 3;
   const lastHand = lastDealer && state.round === RULES.roundWinds.length - 1;
-  const bust = state.points.some((points) => points < 0);
-  const over = bust || (lastHand && (!stays || (!aborted && dealerLeads(state))));
+  // Whoever has no points or no chips left ends the match, once the hand is settled.
+  const broke = [...state.points, ...state.chips].some((left) => left <= 0);
+  const over = broke || (lastHand && (!stays || (!aborted && dealerLeads(state))));
   state.next = over
     ? null
     : {

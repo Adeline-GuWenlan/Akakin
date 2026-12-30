@@ -189,6 +189,7 @@ copy made with `git clone`, not in a downloaded ZIP. A copy from before this fea
   your browser keeps them for the next match.
 - **Rivers:** a discard that somebody calls goes to their meld, and the next discard takes its place.
 - **Chips:** everybody starts with 20. At the end, each chip above or below 20 is worth 2,000 points.
+- **The match ends early** after a hand in which somebody has run out of points or of chips, at zero or below.
 - **Clock:** "5 + 20" means 5 free seconds for this decision and 20 more for the whole hand. When both are used up, the
   server passes, or discards the tile you drew.
 - **Special tiles:** they look like the ordinary ones in other colors. Red tiles are red, the Aka Chun is orange, gold tiles

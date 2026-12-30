@@ -204,6 +204,11 @@ describe('a change is found', () => {
     expect(verdict(forged(() => {}))).toBe('the same');
   });
 
+  test('a match of older rules is named as such, even if all constants are the same', () => {
+    const match = parseMatch(text);
+    expect(() => replay({ ...match, header: { ...match.header, rulesVersion: match.header.rulesVersion - 1 } })).toThrow('it was played with other rules (version 1)');
+  });
+
   test('by the digests: an action, a tile that nobody drew, a result, a time, a missing or an extra line', () => {
     const lines = text.trimEnd().split('\n');
     const edited = (edit: (line: string) => string) => [lines[0], edit(lines[1]!), ...lines.slice(2)].join('\n');

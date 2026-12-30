@@ -327,12 +327,27 @@ describe('the match', () => {
     expect(finish((s) => Object.assign(s, { dealer: 3, round: 1 })).result!.last).toBe(true);
   });
 
-  test('a player below zero ends the match, but zero does not', () => {
-    const points = (south: number) => (s: MatchState) => (s.points = [75_000 - south, south, 25_000, 0]);
-    expect(finish(points(0)).result!.last).toBe(false);
-    const bust = finish((s) => (s.points = [50_000, 100, 25_000, 24_900]), true);
-    expect(bust.points[1]).toBeLessThan(0);
-    expect(bust.result!.last).toBe(true);
+  test('a player without points ends the match, at zero and below', () => {
+    const points = (south: number) => (s: MatchState) => (s.points = [50_000 - south, south, 25_000, 25_000]);
+    expect(finish(points(100)).result!.last).toBe(false);
+    expect(finish(points(0)).result!.last).toBe(true);
+    const below = finish(points(100), true);
+    expect(below.points[1]).toBeLessThan(0);
+    expect(below.result!.last).toBe(true);
+  });
+
+  test('a player without chips ends the match, at zero and below, also if nobody wins', () => {
+    const chips = (south: number) => (s: MatchState) => (s.chips = [40 - south, south, 20, 20]);
+    expect(finish(chips(1))).toMatchObject({ next: { round: 0, dealer: 1 }, result: { last: false } });
+    for (const south of [0, -1]) expect(finish(chips(south))).toMatchObject({ next: null, result: { last: true, chipTotals: [40 - south, south, 20, 20] } });
+  });
+
+  test('chips that are lost in the middle of a hand end the match only after it', () => {
+    // The Golden Pei takes the last chip of the player who feeds the pon.
+    const g = Game.deal({ hands: ['4zg147m369p258s123z', JUNK[1], '44z369m28p147s123z', JUNK[3]], draws: '9p' }, (s) => (s.chips = [1, 39, 20, 20]));
+    g.discard(0, '4zg', true).do(2, 'pon');
+    expect(g.state).toMatchObject({ chips: [0, 39, 21, 20], result: null });
+    expect(g.emptyWall().discard(2, '3m').state).toMatchObject({ next: null, result: { reason: 'exhaustive', last: true } });
   });
 
   test('in the last hand a winning dealer plays on, unless alone in first with 30,000', () => {
@@ -379,7 +394,7 @@ describe('the final conversion', () => {
     ]);
   });
 
-  test('everybody starts with 20 chips, which are worth nothing by themselves, and a stack may go below zero', () => {
+  test('everybody starts with 20 chips, which are worth nothing by themselves, and a stack below zero is paid in full', () => {
     expect(Game.deal({ hands: [...JUNK] as Deal['hands'] }).state.chips).toEqual([20, 20, 20, 20]);
     const { standings } = finalResult({ points: [25_000, 25_000, 25_000, 25_000], chips: [20, 45, -5, 20], bets: 0 });
     expect(standings.map((s) => [s.seat, s.chips, s.chipPoints])).toEqual([[0, 20, 0], [1, 45, 50_000], [2, -5, -50_000], [3, 20, 0]]);
