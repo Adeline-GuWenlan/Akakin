@@ -10,7 +10,8 @@ const BLUES = ['kachi', 'sea', 'ink'];
 
 /** Runs in the page. One unit is a pixel of the table, and the picture has `K` of its own for each. */
 function draw(look, blue, K) {
-  const S = 206, D = 42, N = S * K;
+  // The frame is D deep, and it is cut off in the corners where both ways in add up to CUT: the same border as in Look.tsx
+  const S = 206, D = 18, CUT = 52, N = S * K;
   // The shade in the folds, the blue itself, and the tone of the light on it
   const [dark, base, light] = {
     kachi: [[8, 20, 27], [32, 55, 68], [104, 142, 160]],
@@ -53,9 +54,10 @@ function draw(look, blue, K) {
   /** Which side a place belongs to: 0 bottom, 1 left, 2 top, 3 right, or -1 for the centre. The sides meet in the corners like the parts of a frame.
    *  Then the way along that side, the way in from its edge, and how far it is to the next line. */
   const place = (x, y) => {
-    const edges = [S - y, x, y, S - x], v = Math.min(...edges), side = v < D ? edges.indexOf(v) : -1, u = side % 2 === 0 ? x : y;
-    const line = side < 0 ? v - D : Math.min(D - v, (u - v) / Math.SQRT2, (S - u - v) / Math.SQRT2);
-    return [side, u, v, Math.max(0, line)];
+    const edges = [S - y, x, y, S - x], v = Math.min(...edges), near = edges.indexOf(v), u = near % 2 === 0 ? x : y;
+    const inside = Math.min(v - D, (v + Math.min(u, S - u) - CUT) / Math.SQRT2);
+    const line = inside >= 0 ? inside : Math.min(-inside, (u - v) / Math.SQRT2, (S - u - v) / Math.SQRT2);
+    return [inside >= 0 ? -1 : near, u, v, Math.max(0, line)];
   };
   const rim = (x, y) => Math.min(x, y, S - x, S - y);
 
@@ -88,7 +90,7 @@ function draw(look, blue, K) {
     }
     return [diffuse, gloss];
   };
-  /** Keeps every spot behind a number dark enough to read it: 4.5 to 1 for the gold winds at the sides, and for the words in the centre. */
+  /** Keeps every spot behind a number dark enough to read it: 4.5 to 1 for the gold winds in the frame, and for the numbers in the ring, which Look.tsx darkens a little more. */
   const calm = () => {
     const image = out.getImageData(0, 0, N, N), d = image.data, bent = Float32Array.from({ length: 256 }, (_, v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
     for (let n = 0; n < N * N; n++) {
@@ -99,12 +101,6 @@ function draw(look, blue, K) {
       for (let c = 0; c < 3; c++) d[n * 4 + c] *= less;
     }
     out.putImageData(image, 0, 0);
-  };
-  /** The four sides are only hinted at: a fine dark line, and light on its edge. */
-  const lines = (tone = 0.55) => {
-    const path = () => { out.beginPath(); for (const [x, y] of [[0, 0], [S, 0], [0, S], [S, S]]) { out.moveTo(x, y); out.lineTo(x ? S - D : D, y ? S - D : D); } out.rect(D, D, S - 2 * D, S - 2 * D); out.stroke(); };
-    out.lineWidth = 1; out.strokeStyle = rgb(dark, tone); path();
-    out.save(); out.translate(0.7, 0.8); out.lineWidth = 0.5; out.strokeStyle = rgb(light, tone * 0.3); path(); out.restore();
   };
   const edge = (gold = 0.5) => {
     const frame = (inset, width, color) => { out.lineWidth = width; out.strokeStyle = color; out.beginPath(); out.roundRect(inset, inset, S - 2 * inset, S - 2 * inset, 7 - inset); out.stroke(); };
@@ -186,7 +182,7 @@ function draw(look, blue, K) {
       const pads = [[76, 26, -2.2, 17], [98, 40, -1.5, 15], [120, 46, -1.2, 13], [146, 18, -2.4, 15], [22, 62, -2.3, 17], [42, 78, -1.6, 14], [26, 128, 2.9, 18], [48, 116, -2, 13], [44, 164, 2.2, 17], [54, 146, 0.6, 12],
         [104, 160, 1.9, 17], [101, 138, 2.7, 13], [110, 118, 0.3, 12], [166, 126, 1.6, 15], [186, 140, 1.1, 17], [176, 114, -0.3, 13], [80, 94, -1.2, 13], [140, 62, -1.2, 13], [186, 30, 0.9, 14]];
       for (const [x, y, a, s] of pads) pad(g, x, y, a, s, ink, 0.06);
-      lay(g, 0.62, 0.42); calm(); lines(0.5); edge(0.55);
+      lay(g, 0.62, 0.42); calm(); edge(0.55);
     },
     inden,
     kumiko,
@@ -231,8 +227,8 @@ function draw(look, blue, K) {
       return [shade * (1 - m) + (-0.88 + 0.35 * (diffuse[n] - 0.7)) * m, gloss[n] * 0.12 * g * (1 - m) + sharp[n] * m * 0.62 * calm * (0.45 + 0.55 * g)];
     });
     calm();
-    // Two rows of thread would be too much next to the sticks: one, close to the edge
-    const inset = 4.2, pitch = 5.15, n = Math.floor((S - 2 * inset - 3) / pitch);
+    // One row of thread at the very edge, outside of the sticks and the winds
+    const inset = 2.4, pitch = 5.15, n = Math.floor((S - 2 * inset - 3) / pitch);
     const stitch = (x, y, turn) => {
       out.save(); out.translate(x, y); out.rotate(turn - 0.12);
       out.lineWidth = 2; out.strokeStyle = rgb(dark, 0.8); out.beginPath(); out.moveTo(-1.7, 0.5); out.lineTo(1.7, 0.5); out.stroke();
@@ -278,7 +274,6 @@ function draw(look, blue, K) {
       return [shade, shine];
     });
     calm(); edge(0);
-    out.lineWidth = 0.7; out.strokeStyle = rgb(GOLD, 0.55); out.strokeRect(D + 0.6, D + 0.6, S - 2 * D - 1.2, S - 2 * D - 1.2);
   }
 
   looks[look]();

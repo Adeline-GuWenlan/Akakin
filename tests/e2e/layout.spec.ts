@@ -7,7 +7,7 @@ const WINDOWS = [[1280, 720], [1366, 768], [1440, 900], [1920, 1080], [1280, 600
 const BUTTONS = '.actions button';
 const SWITCHES = '.switches button';
 /** What no button may cover. */
-const PLAYER = ['.gear', '.clock', '.prompt', '.own-tile .tile', '.own-melds .tile', '.chooser', '.words', '.numbers', SWITCHES];
+const PLAYER = ['.gear', '.clock', '.prompt', '.own-tile .tile', '.own-melds .tile', '.chooser', '.words', '.numbers', '.wind-tag', SWITCHES];
 /** What no switch may touch: everything else on the table. */
 const TABLE = ['.gear', '.words', '.numbers', '.hand-info > *', '.tile', '.middle', '.clock', '.prompt', '.chooser', BUTTONS];
 

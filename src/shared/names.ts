@@ -23,5 +23,7 @@ export const tileLabel = (tile: TileId): string =>
 
 /** The hand within the round is the dealer's starting seat. */
 export const roundLabel = (round: number, dealer: number): string => `${ROUNDS[round]} round, hand ${dealer + 1}`;
+/** The short name of the hand, as other games write it: "South 2". */
+export const handName = (round: number, dealer: number): string => `${['East', 'South'][round]} ${dealer + 1}`;
 /** The two winds that are round winds now. */
 export const roundWinds = (round: number): string => ROUNDS[round]!;

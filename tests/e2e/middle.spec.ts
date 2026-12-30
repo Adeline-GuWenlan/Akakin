@@ -7,8 +7,11 @@ type Box = { left: number; top: number; right: number; bottom: number };
 const near = (a: Box, b: Box) =>
   Math.hypot(a.left + a.right - b.left - b.right, a.top + a.bottom - b.top - b.bottom) < a.right - a.left + b.right - b.left;
 
+/** The layers of the middle, in pixels from its edge: the frame ends at 18, the ring at 46. A corner of the frame has 34 on each side. */
+const FRAME = 18, RING = 46, CORNER = 34;
+
 for (const [name, position] of Object.entries(POSITIONS))
-  test(`the middle is a square, and nothing in it touches: ${name}`, async ({ page, origin }) => {
+  test(`the middle is a square, and everything in it has its own place: ${name}`, async ({ page, origin }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await paint(page, origin, position);
     const { middle, rivers, parts } = await page.evaluate(() => {
@@ -20,11 +23,13 @@ for (const [name, position] of Object.entries(POSITIONS))
       return {
         middle: box(document.querySelector('.middle')!),
         rivers: all('.seat-area').map((area) => ({ side: area.getAttribute('data-position')!, ...box(area.querySelector('.river')!) })),
-        parts: all('.numbers .wind-tag, .points, .chip, .remaining strong, .lamp, .stick, .numbers .chips').map((part) => {
+        parts: all('.wind-tag, .points, .chip, .numbers .chips, .hand-name, .remaining strong, .lamp, .stick').map((part) => {
           const words = document.createRange();
           const text = [...part.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim());
-          if (part.matches('.wind-tag, .points, .chips')) words.selectNode(text!);
-          return { name: `${part.getAttribute('class')} ${part.textContent}`, round: part.matches('.lamp'), side: part.closest('.numbers')?.classList.item(1), ...box(part.matches('.wind-tag, .points, .chips') ? words : part) };
+          if (text) words.selectNode(text);
+          const kind = part.matches('.wind-tag') ? 'wind' : part.matches('.stick') ? 'stick' : part.closest('.numbers') ? 'number' : 'panel';
+          const side = ['bottom', 'right', 'top', 'left'].find((s) => part.closest('.numbers, .wind-tag, .slot')?.classList.contains(s));
+          return { name: `${part.getAttribute('class')} ${part.textContent}`, round: part.matches('.lamp'), kind, side, ...box(text ? words : part) };
         }),
       };
     });
@@ -36,20 +41,47 @@ for (const [name, position] of Object.entries(POSITIONS))
       expect(river[start], river.side).toBeCloseTo(middle[edge], 1);
     }
     for (const [i, a] of parts.entries()) {
-      expect(a.left >= middle.left && a.top >= middle.top && a.right <= middle.right && a.bottom <= middle.bottom, `${a.name} is inside`).toBe(true);
-      // The numbers of a player stay in their part of the frame: at each end, the way to the corner is longer than the way to the edge.
-      if (a.side) {
-        const upright = a.side === 'left' || a.side === 'right';
-        const [from, to, start, end] = upright ? [a.top, a.bottom, middle.top, middle.bottom] : [a.left, a.right, middle.left, middle.right];
-        const inmost = { bottom: middle.bottom - a.top, top: a.bottom - middle.top, left: a.right - middle.left, right: middle.right - a.left }[a.side]!;
-        // The box of a text is higher than its digits, by a quarter of the line on each side.
-        const deep = inmost - (upright ? a.right - a.left : a.bottom - a.top) / 4;
-        expect(Math.min(from - start, end - to), `${a.name} is in the part of its player`).toBeGreaterThan(deep);
+      // How far each edge of the part is from the same edge of the middle
+      const away = { left: a.left - middle.left, top: a.top - middle.top, right: middle.right - a.right, bottom: middle.bottom - a.bottom };
+      const across = a.side === 'left' || a.side === 'right' ? a.right - a.left : a.bottom - a.top;
+      const ends = a.side === 'left' || a.side === 'right' ? Math.min(away.top, away.bottom) : Math.min(away.left, away.right);
+      const outer = a.side ? away[a.side as keyof typeof away] : 0;
+      if (a.kind === 'panel') expect(Math.min(...Object.values(away)), `${a.name} is in the panel`).toBeGreaterThan(RING);
+      if (a.kind === 'stick') {
+        expect(outer, `${a.name} is in the frame`).toBeGreaterThan(0);
+        expect(outer + across, `${a.name} is in the frame`).toBeLessThan(FRAME);
+        expect(ends, `${a.name} is between the corners`).toBeGreaterThan(CORNER);
+      }
+      if (a.kind === 'number') {
+        expect(outer, `${a.name} is in the ring`).toBeGreaterThan(FRAME);
+        expect(outer + across, `${a.name} is in the ring`).toBeLessThan(RING);
+        // The ring has slanted ends: towards the panel, and at the corners. The box of a text is higher than its digits, by a sixth on each side.
+        expect(ends, `${a.name} is in the part of its player`).toBeGreaterThan(outer + (across * 5) / 6);
+        expect(ends + outer + across / 6, `${a.name} is beside the corners`).toBeGreaterThan(FRAME + CORNER);
+      }
+      if (a.kind === 'wind') {
+        // At the left hand of its player
+        const corner = ({ bottom: ['left', 'bottom'], right: ['bottom', 'right'], top: ['right', 'top'], left: ['top', 'left'] } as const)[a.side as keyof typeof starts];
+        for (const edge of corner) {
+          expect(away[edge], `${a.name} is in its corner`).toBeGreaterThan(0);
+          expect(away[edge] + (edge === 'left' || edge === 'right' ? a.right - a.left : a.bottom - a.top), `${a.name} is in its corner`).toBeLessThan(CORNER);
+        }
       }
       const touching = parts.slice(i + 1).filter((b) => (a.round && b.round ? near(a, b) : a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom));
       expect(touching.map((b) => `${a.name} touches ${b.name}`)).toEqual([]);
     }
   });
+
+test('the panel names the hand, and the corner of its dealer is red', async ({ page, origin }) => {
+  const sides = ['bottom', 'right', 'top', 'left'];
+  for (const [round, dealer, words] of [[0, 0, 'East 1'], [0, 2, 'East 3'], [1, 1, 'South 2'], [1, 3, 'South 4']] as const) {
+    await paint(page, origin, { round, dealer });
+    await expect(page.getByTestId('hand-name')).toHaveText(words);
+    await expect(page.locator('.corner.dealer')).toHaveCount(1);
+    await expect(page.locator('.corner.dealer')).toHaveClass(new RegExp(`\\b${sides[dealer]}\\b`));
+    await expect(page.locator('.wind-tag.dealer')).toHaveText('东');
+  }
+});
 
 test('the corner under the dora names the two round winds', async ({ page, origin }) => {
   for (const [round, winds] of [[0, '东西'], [1, '南北']] as const) {

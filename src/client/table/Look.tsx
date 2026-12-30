@@ -1,19 +1,26 @@
 import type { Position } from '../../shared/seats';
 import { pictureOf, useLook } from '../look';
 
-/** The ground of the middle, and the lit side of the player whose turn it is. */
-export function Look({ active }: { active: Position | null }) {
+// All in pixels of the middle, which is 206 wide. From the edge inwards: a frame of 18 for the sticks, with a corner of 34 for each
+// wind, then a ring of 28 for the numbers, then the panel in the centre.
+const RING = 'M34 18H172L188 34V172L172 188H34L18 172V34Z';
+const CORNER = 'M0 172V199A7 7 0 0 0 7 206H34V188L18 172Z';
+const SIDE = 'M46 160H160L180 180L172 188H34L26 180Z';
+
+/** The ground of the middle with its parts, the lit side of the player whose turn it is, and the red corner of the dealer. */
+export function Look({ active, dealer }: { active: Position | null; dealer: Position }) {
   const look = useLook();
   return (
     <>
       <img className="look" src={pictureOf(look)} alt="" draggable={false} />
-      {active && (
-        // One part of the frame: a trapezoid from the edge, with its round corners, to the centre
-        <svg className={`lit ${active}`} viewBox="0 0 206 206" aria-hidden>
-          <path d="M42 164L2.05 203.95A7 7 0 0 0 7 206H199A7 7 0 0 0 203.95 203.95L164 164Z" />
-          <path className="arrow" d="M22 195h12l-6 7ZM172 195h12l-6 7Z" />
-        </svg>
-      )}
+      <svg className="parts" viewBox="0 0 206 206" aria-hidden>
+        <path className="ring" d={RING} />
+        {(['bottom', 'right', 'top', 'left'] as const).map((side) => (
+          <path key={side} className={`corner ${side}${side === dealer ? ' dealer' : ''}`} d={CORNER} />
+        ))}
+        {active && <path className={`lit ${active}`} d={SIDE} />}
+        <rect className="panel" x="46" y="46" width="114" height="114" rx="5" />
+      </svg>
     </>
   );
 }

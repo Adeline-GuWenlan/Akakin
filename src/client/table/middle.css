@@ -1,33 +1,38 @@
 /* The middle of the table and the words at its sides. What the middle looks like is in look.css. */
-/* A square. Its four sides meet in the corners like the parts of a frame. */
-.stage { --middle: 206px; --deep: 42px; }
+/* A square with four layers, each for one thing: sticks in the frame, winds in its corners, numbers in the ring, the hand in the panel.
+   Look.tsx draws their borders. */
+.stage { --middle: 206px; }
 .middle { position: absolute; left: 640px; top: 328px; width: var(--middle); height: var(--middle); transform: translate(-50%, -50%); }
-.look { position: absolute; inset: 0; width: 100%; height: 100%; }
-.lit.left, .slot.left, .numbers.left { --turn: 90deg; }
-.lit.right, .slot.right, .numbers.right { --turn: -90deg; }
-.lit.top, .slot.top { --turn: 180deg; }
-.round { position: absolute; inset: var(--deep); }
-.remaining { position: absolute; inset: 24px 0 auto; text-align: center; font-size: 48px; line-height: 1; font-variant-numeric: tabular-nums; }
+.look, .parts { position: absolute; inset: 0; width: 100%; height: 100%; }
+.parts { pointer-events: none; }
+:is(.lit, .corner, .slot, .numbers, .wind-tag).left { --turn: 90deg; }
+:is(.lit, .corner, .slot, .numbers, .wind-tag).right { --turn: -90deg; }
+:is(.lit, .corner, .slot).top { --turn: 180deg; }
+.round { position: absolute; inset: 46px; text-align: center; line-height: 1; }
+.hand-name { position: absolute; inset: 13px 0 auto; font-size: 20px; }
+.remaining { position: absolute; inset: 37px 0 auto; font-size: 44px; font-variant-numeric: tabular-nums; }
 .lamps { position: absolute; inset: 0; pointer-events: none; }
 
-/* One player's side. It is turned at the left and right, and never upside down. The slot has the 13 pixels outside of the numbers. */
-.numbers { position: absolute; left: 640px; top: 328px; width: var(--middle); height: var(--deep); padding-bottom: 13px; display: flex; align-items: center; justify-content: center; gap: 6px; line-height: 1;
-  white-space: nowrap; transform: translate(-50%, -50%) rotate(var(--turn, 0deg)) translateY(calc((var(--middle) - var(--deep)) / 2)); }
-.numbers.top { padding: 13px 0 0; transform: translate(-50%, -50%) translateY(calc((var(--deep) - var(--middle)) / 2)); }
-/* The outline keeps the thin strokes clear on ordinary screens. */
-.wind-tag { font-family: 'Akakin Winds', serif; font-size: 20px; font-weight: 400; -webkit-text-stroke: 0.5px; }
-.amounts { display: flex; align-items: baseline; gap: 6px; }
-.points { font-size: 17px; font-variant-numeric: tabular-nums; }
-.chips { display: inline-flex; align-items: baseline; gap: 3px; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
-/* Long numbers move closer together, so that they stay between the slanted ends of their side. */
-.long, .long .amounts { gap: 4px; }
-.long .points { font-size: 15px; }
+/* One player's points and chips in the ring. They are turned at the left and right, and never upside down. */
+.numbers { position: absolute; left: 640px; top: 328px; height: 28px; display: flex; align-items: baseline; justify-content: center; gap: 7px; line-height: 28px;
+  white-space: nowrap; transform: translate(-50%, -50%) rotate(var(--turn, 0deg)) translateY(71px); }
+.numbers.top { transform: translate(-50%, -50%) translateY(-71px); }
+.points { font-size: 20px; font-variant-numeric: tabular-nums; }
+.points, .hand-name, .remaining { -webkit-text-stroke: 0.3px; }
+.chips { display: inline-flex; align-items: baseline; gap: 3px; font-size: 15px; font-variant-numeric: tabular-nums; }
+/* Long numbers are a little smaller, so that they stay between the slanted ends of their side. */
+.long { gap: 5px; }
+.long .points { font-size: 18px; }
+/* The wind of a player is in the corner at their left hand. The outline keeps the thin strokes clear on ordinary screens. */
+.wind-tag { position: absolute; left: 640px; top: 328px; font-family: 'Akakin Winds', serif; font-size: 21px; line-height: 1; -webkit-text-stroke: 0.5px;
+  transform: translate(-50%, -50%) rotate(var(--turn, 0deg)) translate(-87.5px, 87.5px); }
+.wind-tag.top { transform: translate(-50%, -50%) translate(87.5px, -87.5px); }
 .chip { align-self: center; width: 13px; height: 13px; border-radius: 50%; background: #e3b04b; border: 3px dotted #6e4a0b; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* A shallow slot along the edge. The blue stick of 1,000 points lies in the slot of the player who paid it. */
 .slot { position: absolute; left: 50%; top: 50%; width: 124px; height: 10px; border-radius: 5px; display: grid; place-items: center;
-  transform: translate(-50%, -50%) rotate(var(--turn, 0deg)) translateY(calc(var(--middle) / 2 - 8px)); background: #0000004d; box-shadow: inset 0 0 2px 0.5px #000000b3, 0 0 0 0.6px #ffffff24; }
+  transform: translate(-50%, -50%) rotate(var(--turn, 0deg)) translateY(calc(var(--middle) / 2 - 9px)); background: #0000004d; box-shadow: inset 0 0 2px 0.5px #000000b3, 0 0 0 0.6px #ffffff24; }
 .stick { width: 118px; height: 6px; border-radius: 3px; box-shadow: 0 0 0 0.6px #0a2a5c; background: radial-gradient(circle, #fff 0 1.7px, #0000 2.2px), linear-gradient(#79b8ff, #2f7be0 45%, #1c56b0); }
 
 /* A name and what there is to say about its player, next to their tiles */
