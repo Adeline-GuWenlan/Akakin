@@ -215,6 +215,8 @@ for (const width of [844, 667]) {
     await page.goto(origin);
     const [field, button] = [page.getByLabel('Your name'), page.getByRole('button', { name: 'Create room' })];
     await field.tap();
+    // Most keyboards lie over the page and leave its size alone, so both have to be in the upper part already.
+    for (const part of [field, button]) expect(await part.evaluate((element) => element.getBoundingClientRect().bottom)).toBeLessThanOrEqual(160);
     await page.setViewportSize({ width, height: 160 });
     await field.pressSequentially('A friend');
     await expect(field).toBeInViewport({ ratio: 1 });
@@ -228,6 +230,7 @@ for (const width of [844, 667]) {
     await show(page, origin, ROOMS['a visitor chooses a seat']!());
     const field = page.getByLabel('Your name');
     await field.tap();
+    expect(await field.evaluate((element) => element.getBoundingClientRect().bottom)).toBeLessThanOrEqual(160);
     await page.setViewportSize({ width, height: 160 });
     await field.pressSequentially('A friend');
     await expect(field).toBeInViewport({ ratio: 1 });

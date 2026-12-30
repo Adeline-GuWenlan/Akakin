@@ -70,7 +70,7 @@ Then open a new terminal.
    You should see a box with `Public link:`. Leave this terminal open, and keep the computer awake.
 2. **Host:** open <http://localhost:5170> on the same computer, enter a name, choose a seat and press **Create room**.
 3. **Host:** press **Copy link** in the room, and send the link to your friends. It starts with `https://` and has `/r/` in it.
-4. **Each Friend, on their own computer:** open the link in a browser, enter a name and press **Sit** on a free seat. The seat
+4. **Each Friend, on their own computer or [phone](#on-a-phone):** open the link in a browser, enter a name and press **Sit** on a free seat. The seat
    should say "You", and the Host should see your name.
 5. **Everybody:** press **Ready**.
 6. **Host:** press **Start match**. Everybody should see their own tiles.
@@ -105,6 +105,25 @@ this is fine.
 Yesterday's link does not work today: rooms end when the server stops, and `npm run host` gets a new address each time.
 
 For another match with the same players on the same day, do not stop anything: press **Rematch** after the final standings.
+
+## On a phone
+
+A friend can play on a phone. The Host still needs a computer.
+
+1. Open the link from the Host, and hold the phone sideways. The game is made for a phone in landscape. If the page does not turn
+   with the phone, switch off its rotation lock.
+2. Enter your name, press **Sit** on a free seat, then **Ready**.
+3. The first tap on a tile lifts it, and a second tap on the same tile discards it. A tap on the felt puts it down again.
+4. The faint gear at the top right changes the look of your table.
+5. After a hand, each side of the result scrolls if it has more to show. The button to go on is always in sight.
+
+**You looked at another app, or locked the screen?** Come back to the page: it returns to your seat by itself, with the same hand.
+If it does not within a few seconds, reload it. The clock goes on while you are away, and when your time is up the server passes, or
+discards the tile you drew. Closing the page is different: then the Host has to
+[send you a new link](#if-a-window-is-lost).
+
+Tested in Chromium only, the base of Chrome and Edge, with the screen and the touches of a phone emulated on a computer. Safari on
+an iPhone and real phones were not tested.
 
 ## If a window is lost
 
@@ -202,7 +221,8 @@ copy made with `git clone`, not in a downloaded ZIP. A copy from before this fea
   once. The next hand starts when all four players continue, or after 75 seconds.
 - **Rematch:** after the final standings all four players press **Rematch**, and the host presses **Start rematch**.
 
-The table is made for windows of 1280×720 and larger. It scales to fit any window.
+The table is made for windows of 1280×720 and larger, and scales to fit smaller ones. A window with a side below 500 pixels gets a
+layout of its own, which is made for [a phone in landscape](#on-a-phone).
 
 ## Shuffles
 
