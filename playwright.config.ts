@@ -12,7 +12,8 @@ export default defineConfig({
   reporter: 'list',
   use: {
     viewport: { width: 1280, height: 800 },
-    trace: 'retain-on-failure',
+    // Without a picture of every frame: the tiles of four windows move, and those pictures took longer than the tests.
+    trace: { mode: 'retain-on-failure', screenshots: false },
     actionTimeout: 10_000,
     launchOptions: libraries ? { env: { ...process.env, LD_LIBRARY_PATH: libraries } as Record<string, string> } : {},
   },

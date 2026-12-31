@@ -227,6 +227,7 @@ export class Moves extends Component<Props> {
     const { events, players, you } = table;
     const now = this.look(table);
     /** Everything is measured before anything starts, because a move changes what is measured. */
+    const ends: (() => void)[] = [];
     const starts: (() => void)[] = [];
     const closing = new Map<Position, { delay: number; duration: number }>();
     const arrived = new Set<Element>();
@@ -266,7 +267,10 @@ export class Moves extends Component<Props> {
         if (tile) {
           const delay = start;
           arrived.add(tile.el);
-          starts.push(() => this.arrive(tile, (others ? 46 : 118) * unit, delay, unit));
+          // After a kan it may be the same back that has just come.
+          const again = this.movers.has(tile.el);
+          if (again) ends.push(() => this.stop(tile.el));
+          starts.push(() => this.arrive(tile.el, again ? this.place(tile.el, position) : tile.place, (others ? 46 : 118) * unit, delay, unit));
         }
         start += TIMES.draw / 2;
       } else if (event.type === 'discard') {
@@ -319,7 +323,6 @@ export class Moves extends Component<Props> {
     }
 
     // What is on its way goes on, unless its tile has gone or lies somewhere else now.
-    const ends: (() => void)[] = [];
     for (const copy of this.copies) {
       const target = copy.target.isConnected ? copy.target : copy.id && this.stage.querySelector(`.seat-area [data-tile="${copy.id}"], .own-melds [data-tile="${copy.id}"]`);
       const taken = !target || launched.has(target);
@@ -407,7 +410,7 @@ export class Moves extends Component<Props> {
   }
 
   /** A drawn tile comes by itself, without a copy, so that you can raise it on the way. */
-  private arrive({ el, place }: Standing, far: number, delay: number, unit: number): void {
+  private arrive(el: Element, place: Place, far: number, delay: number, unit: number): void {
     const path = pathOf(arrival(place, far));
     const timing = { delay, duration: TIMES.draw, fill: 'backwards' } as const;
     const shade = document.createElement('i');

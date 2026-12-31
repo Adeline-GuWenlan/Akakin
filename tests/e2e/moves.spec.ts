@@ -273,6 +273,20 @@ test('a discard goes on its way when the next player draws before it has landed'
   expect(await left(page)).toEqual(NOTHING);
 });
 
+test('a kan before the drawn tile has come: the next one comes in its place, and only one is on its way', async ({ page, origin }) => {
+  const table = await open(page, origin, 'a closed kan', 1);
+  await table.set(start({ deal: { ...PLAYS['a closed kan']!.deal, draws: '9m9s9p1m4zg' }, before: (game) => game.discards(0, '9m9s9p'), act: () => {} }), 1);
+  await table.hold();
+  table.game.discard(3, '1m');
+  await table.send();
+  await table.seek(300);
+  table.game.do(0, 'ankan').pass();
+  await table.send();
+  await expect(page.locator('.moves.under > *')).toHaveCount(1);
+  await table.seek(5_000);
+  expect(await left(page)).toEqual(NOTHING);
+});
+
 test('a tile that is taken in the air goes on from there', async ({ page, origin }) => {
   const table = await open(page, origin, 'pon');
   // Before the discard of South
