@@ -298,7 +298,8 @@ export class Moves extends Component<Props> {
       if (!stick || before.players[seat]!.stick) continue;
       const position = positionOf(you, seat);
       const target = this.stage.querySelector(`.slot.${position} .stick`);
-      const delay = events.list.some(({ type }) => type === 'riichi') ? TIMES.riichi / 2 : 0;
+      // It passes over the place of the tile, so that is almost down before.
+      const delay = events.list.some(({ type }) => type === 'riichi') ? TIMES.riichi * 0.7 : 0;
       if (target) {
         const to = this.place(target, position);
         starts.push(() => this.launch(target, to, to, { side: position }, delay, TIMES.stick, undefined, arrival({ ...to, flat: 1 }, -120 * unit, 0.45)));
@@ -313,7 +314,10 @@ export class Moves extends Component<Props> {
       if (target) launched.add(target);
       const position = POSITIONS.find((position) => TURN[position] === copy.to.down)!;
       const to = taken ? copy.to : this.place(target, position);
-      if (!taken && target === copy.target && same(to, copy.to)) continue;
+      if (!taken && target === copy.target && same(to, copy.to)) {
+        if (!target.classList.contains('latest')) for (const part of copy.parts) part.querySelector('.gold')?.remove();
+        continue;
+      }
       const from = aloft(copy), left = Math.max(200, Number(copy.clock.effect!.getComputedTiming().endTime) - Number(copy.clock.currentTime));
       ends.push(() => this.land(copy));
       if (!taken) starts.push(() => this.launch(target, from, to, { side: position, bend: 0, arrive: 0, open: [Math.round(from.open), copy.way.open?.[1] ?? 1] }, 0, left));

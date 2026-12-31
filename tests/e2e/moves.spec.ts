@@ -121,7 +121,7 @@ for (const [size, viewport] of Object.entries(WINDOWS))
 
         // The stick of a riichi comes from its player.
         if (riichi && !riichi.open) {
-          await table.seek(260);
+          await table.seek(360);
           const [stick, slot] = [(await boxes(page, COPIES)).find(({ stick }) => stick)!, (await boxes(page, `.slot.${position} .stick`))[0]!];
           const [dx, dy] = { bottom: [0, 1], top: [0, -1], left: [-1, 0], right: [1, 0] }[position]!;
           expect((stick.x - slot.x) * dx! + (stick.y - slot.y) * dy!, what).toBeGreaterThan(60);
@@ -220,6 +220,29 @@ test('events in quick succession overlap, never wait for each other and leave no
   // Nothing begins later than half a move after its event.
   const waits = await page.evaluate(() => [...(window as unknown as { holding: { held: Set<Animation> } }).holding.held].map((one) => Number(one.effect!.getComputedTiming().endTime) - Number(one.currentTime)));
   expect(Math.max(...waits)).toBeLessThan(700);
+  await table.seek(5_000);
+  expect(await left(page)).toEqual(NOTHING);
+});
+
+test('a discard goes on its way when the next player draws before it has landed', async ({ page, origin }) => {
+  const table = await open(page, origin, 'the drawn tile', 2);
+  // South discards, and East could take the tile. After it has passed, West draws.
+  await table.set(start({ deal: PLAYS.pon!.deal, before: (game) => game.discard(0, '9m'), act: () => {} }), 2);
+  await table.hold();
+  table.game.do(1, 'discard', '5z');
+  await table.send();
+  await table.seek(150);
+  const flying = async () => (await boxes(page, COPIES)).filter(({ shade, opacity }) => !shade && opacity > 0);
+  const [before] = await flying();
+  await expect(page.locator('.moves .gold')).toHaveCount(1);
+  table.game.do(0, 'pass');
+  await table.send();
+  const [after, ...more] = await flying();
+  expect(more).toEqual([]);
+  near(after, before, 'the discard', 0.01);
+  // The gold line marks a tile only until the next event, as it always did.
+  await expect(page.locator('.river .latest, .moves .gold')).toHaveCount(0);
+  await expect(page.getByTestId('drawn').locator('.tile')).toHaveCSS('opacity', '0');
   await table.seek(5_000);
   expect(await left(page)).toEqual(NOTHING);
 });
