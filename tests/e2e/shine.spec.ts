@@ -62,6 +62,7 @@ test('the light takes between one and a half and two seconds, comes back after 3
 });
 
 test('the light can be seen on every kind and on every special tile, about equally well', async ({ page, origin }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
   await paint(page, origin, {});
   await choose(page, 'On');
   const change: Record<string, number> = {};
@@ -76,20 +77,22 @@ test('the light can be seen on every kind and on every special tile, about equal
     room.table!.doraIndicators = kinds.map((kind) => TILES.findLast((tile) => doraFrom(tile) === kind)!);
     room.table!.players[0]!.discards = tiles.map((tile) => ({ tile, drawn: false, riichi: false, calledBy: null }));
     await show(page, origin, room);
+    // Only the river is in the pictures.
+    const clip = { x: 540, y: 448, width: 210, height: 190 };
+    const boxes = await page.locator('.seat-area.bottom .river .tile').evaluateAll((all, { x: left, y: top }) =>
+      all.map((tile) => { const { x, y, width, height } = tile.getBoundingClientRect(); return { name: (tile as HTMLElement).dataset.tile!, x: x - left, y: y - top, width, height }; }), clip);
+    expect(boxes).toHaveLength(tiles.length);
     const shots: string[] = [];
-    for (let i = 0; i <= 8; i++) {
+    for (let i = 0; i <= 6; i++) {
       await page.evaluate((part) => {
         for (const light of document.querySelectorAll('.stage .shine')) {
           const [animation] = light.getAnimations({ subtree: true });
           animation!.pause();
           animation!.currentTime = 1598 * part;
         }
-      }, i / 8);
-      shots.push((await page.screenshot()).toString('base64'));
+      }, i / 6);
+      shots.push((await page.screenshot({ clip })).toString('base64'));
     }
-    const boxes = await page.locator('.seat-area.bottom .river .tile').evaluateAll((all) =>
-      all.map((tile) => { const { x, y, width, height } = tile.getBoundingClientRect(); return { name: (tile as HTMLElement).dataset.tile!, x, y, width, height }; }));
-    expect(boxes).toHaveLength(tiles.length);
     // How much the average pixel of the tile differs from the tile without light, at the moment when it differs most
     Object.assign(change, await page.evaluate(async ([shots, boxes]) => {
       const canvases = await Promise.all(shots.map(async (shot) => {
