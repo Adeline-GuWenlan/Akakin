@@ -41,6 +41,8 @@ test('a river with more rows has smaller tiles and is not higher', () => {
 
 test('melds are not broken into two lines, and shown tiles may be', () => {
   const pon = { type: 'pon' } as Meld;
+  // An added kan is as long as an open one.
+  for (const type of ['daiminkan', 'kakan'] as const) expect(linesOf({ melds: [{ type } as Meld, pon], shown: null }, 20, 160)).toBe(2);
   expect(linesOf({ melds: [], shown: null }, 20, 150)).toBe(0);
   expect(linesOf({ melds: [pon, pon], shown: null }, 20, 150)).toBe(1);
   expect(linesOf({ melds: [pon, pon, pon], shown: null }, 20, 150)).toBe(2);

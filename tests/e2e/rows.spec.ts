@@ -1,0 +1,109 @@
+/** Tiles side by side in melds and rivers: each is in full view, and one that lies sideways has its middle on the middle line of its row. */
+import type { Page } from '@playwright/test';
+import type { RoomView } from '../../src/shared/protocol';
+import { SEATS } from '../../src/shared/seats';
+import { expect, test } from './fixtures';
+import { POSITIONS, paint, paintedRoom, show } from './painted';
+
+const WINDOWS = [[1280, 720], [844, 390], [667, 331]] as const;
+
+/** Each row with its side, its tiles from the player's left to right, and how far their middles are from a common line. */
+const rowsOf = (page: Page, selector: string) =>
+  page.locator(selector).evaluateAll((rows) =>
+    rows.map((row) => {
+      const side = row.closest<HTMLElement>('.seat-area')?.dataset.position ?? 'bottom';
+      const [x, y] = { bottom: [1, 0], left: [0, 1], top: [-1, 0], right: [0, -1] }[side]!;
+      const tiles = [...row.querySelectorAll('.tile')].map((tile) => {
+        const { left, right, top, bottom, width, height } = tile.getBoundingClientRect();
+        const spots = [0.12, 0.5, 0.88].flatMap((a) => [0.12, 0.5, 0.88].map((b) => [left + a * width, top + b * height] as const));
+        const ends = [x! * left + y! * top, x! * right + y! * bottom].sort((a, b) => a - b) as [number, number];
+        return {
+          sideways: tile.classList.contains('sideways'), back: tile.classList.contains('back'), ends, long: ends[1] - ends[0], across: x ? height : width,
+          line: x ? (top + bottom) / 2 : (left + right) / 2,
+          hidden: spots.filter(([a, b]) => document.elementFromPoint(a, b)?.closest('.tile') !== tile).length,
+        };
+      }).sort((a, b) => a.ends[0] - b.ends[0]);
+      return {
+        side, type: row.getAttribute('data-meld'), tiles, hidden: tiles.reduce((sum, { hidden }) => sum + hidden, 0),
+        off: Math.max(...tiles.map(({ line }) => Math.abs(line - tiles[0]!.line))),
+        overlap: Math.max(0, ...tiles.slice(1).map((tile, i) => tiles[i]!.ends[1] - tile.ends[0])),
+      };
+    }),
+  );
+
+for (const [width, height] of WINDOWS)
+  test(`every tile of every meld is in full view, in one line: ${width}×${height}`, async ({ page, origin }) => {
+    await page.setViewportSize({ width, height });
+    const seen = new Set<string>();
+    for (const [name, position] of Object.entries(POSITIONS).filter(([, { kans, melds }]) => kans || melds)) {
+      await paint(page, origin, position);
+      for (const { side, type, tiles, hidden, off, overlap } of await rowsOf(page, '.meld')) {
+        const what = `${name}: ${type} ${side}`;
+        seen.add(`${type} ${side}`);
+        expect(tiles, what).toHaveLength(type === 'pon' || type === 'chi' ? 3 : 4);
+        expect(tiles.filter(({ sideways }) => sideways), what).toHaveLength(type === 'ankan' ? 0 : 1);
+        expect(tiles.map(({ back }) => back), what).toEqual(tiles.map((_, i) => type === 'ankan' && (i === 0 || i === 3)));
+        for (const { sideways, long, across } of tiles) expect(long / across, what).toBeCloseTo(sideways ? 4 / 3 : 3 / 4, 1);
+        expect(hidden, what).toBe(0);
+        expect(off, what).toBeLessThan(0.1);
+        expect(overlap, what).toBeLessThan(0.1);
+      }
+    }
+    for (const type of ['chi', 'pon', 'ankan', 'daiminkan', 'kakan']) for (const side of ['bottom', 'left', 'top', 'right']) if (type !== 'daiminkan' || side !== 'bottom') expect(seen).toContain(`${type} ${side}`);
+  });
+
+/** The riichi tile of everybody was called, so the next one that stays lies sideways. */
+const called = (room: RoomView): RoomView => {
+  for (const { discards } of room.table!.players) {
+    const at = discards.findIndex(({ riichi }) => riichi);
+    discards[at] = { ...discards[at]!, calledBy: 0 };
+  }
+  return room;
+};
+
+for (const [width, height] of WINDOWS)
+  test(`the sideways tile of a riichi has the same middle line as its row: ${width}×${height}`, async ({ page, origin }) => {
+    await page.setViewportSize({ width, height });
+    for (const rivers of [[9, 10, 11, 12], [25, 25, 25, 25]])
+      for (const change of [(room: RoomView) => room, called]) {
+        await show(page, origin, change(paintedRoom({ rivers, riichi: ['riichi', 'riichi', 'riichi', 'riichi'], active: 1 })));
+        const rows = (await rowsOf(page, '.seat-area .river-row')).filter(({ tiles }) => tiles.some(({ sideways }) => sideways));
+        expect(rows.map(({ side }) => side).sort()).toEqual(['bottom', 'left', 'right', 'top']);
+        for (const { side, tiles, off, overlap } of rows) {
+          expect(tiles.length, side).toBeGreaterThan(1);
+          expect(off, side).toBeLessThan(0.1);
+          expect(overlap, side).toBeLessThan(0.1);
+        }
+      }
+  });
+
+test('the longest rows at the sides end above the prompt, the clock and the buttons, and a short one stays in the middle', async ({ page, origin }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const strips = () =>
+    page.evaluate(() => {
+      const boxes = (selector: string) => [...document.querySelectorAll(selector)].map((element) => element.getBoundingClientRect());
+      const others = boxes('.prompt, .clock, .actions button, .words > *:not(.spoken), .river .tile');
+      return ['left', 'right'].map((side) => {
+        const tiles = boxes(`.${side} .strip .tile`);
+        return {
+          top: Math.min(...tiles.map((tile) => tile.top)), bottom: Math.max(...tiles.map((tile) => tile.bottom)),
+          touching: tiles.filter((a) => others.some((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)).length,
+        };
+      });
+    });
+  for (const type of ['kakan', 'daiminkan', 'ankan', 'pon'] as const)
+    for (const count of [0, 1, 2, 3, 4]) {
+      // Nobody has four kans on both sides, but each side has to have the room.
+      const melds = SEATS.map((seat) => (seat % 2 === 1 && !(type !== 'pon' && count > 3 && seat === 1) ? Array<typeof type>(count).fill(type) : []));
+      for (const drawn of [false, true]) {
+        const room = paintedRoom({ melds, active: 0, asked: true, rivers: [12, 12, 12, 12] });
+        for (const seat of [1, 3]) room.table!.players[seat]!.hasDrawn = drawn;
+        await show(page, origin, room);
+        for (const { top, bottom, touching } of await strips()) {
+          expect(touching, `${count} ${type}`).toBe(0);
+          expect(top, `${count} ${type}`).toBeGreaterThanOrEqual(0);
+          if (count < 2) expect((top + bottom) / 2).toBeCloseTo(328, 0);
+        }
+      }
+    }
+});

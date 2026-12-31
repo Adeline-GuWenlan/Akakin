@@ -69,7 +69,7 @@ test('a pon that becomes a kan after a chi keeps its place', async ({ table }) =
   await table.discard(0, '2za');
   await table.runOutUntil(table.action(0, 'Kan'));
   await table.press(0, 'Kan');
-  await expectMelds(table, ['_1m 2m 3m', '9s 9s _9s _9s']);
+  await expectMelds(table, ['_1m 2m 3m', '9s 9s 9s _9s']);
   expect(await edge(table)).toBeCloseTo(right, 1);
 });
 

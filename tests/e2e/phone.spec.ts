@@ -131,7 +131,7 @@ for (const [width, height, least] of WINDOWS)
       expect(sizes.digits, `${name}: digits`).toBeGreaterThanOrEqual(least.digits);
       expect(sizes.dora, `${name}: dora`).toBeGreaterThanOrEqual(18);
       // Nobody has more than one player with four kans at the table, and only those get smaller.
-      expect(sizes.laid, `${name}: melds and shown tiles`).toBeGreaterThanOrEqual(name === 'four kans at the top' ? 12 : 16);
+      expect(sizes.laid, `${name}: melds and shown tiles`).toBeGreaterThanOrEqual(name.endsWith('kans at the top') ? 12 : 16);
       expect(await collisions(page, NONE), name).toEqual([]);
       expect(await cutText(page), name).toEqual([]);
     }

@@ -18,6 +18,8 @@ export interface Painted {
   rivers?: number[];
   /** How many open kans, the widest melds, each player has. */
   kans?: number[];
+  /** The melds of each player by their type, for all other kinds. They come after the open kans. */
+  melds?: Meld['type'][][];
   riichi?: PlayerView['riichi'][];
   /** How many tiles each Open Riichi shows. */
   shown?: number[];
@@ -52,8 +54,22 @@ export function paintedRoom(p: Painted): RoomView {
     for (const tile of tiles) free.delete(tile);
     return { type: 'daiminkan', tiles, called: tiles[0]!, from: ((seat + 1) % 4) as Seat };
   };
-  const melds = SEATS.map((seat) => Array.from({ length: kans[seat]! }, () => kan(seat)));
-  const held = SEATS.map((seat) => 13 - 3 * kans[seat]!);
+  let low = 0;
+  const meld = (seat: Seat, type: Meld['type'], i: number): Meld => {
+    if (type === 'chi') {
+      const tiles = [0, 1, 2].map((more) => [...free].find((tile) => kindOf(tile) === low + more)!);
+      low += 3;
+      for (const tile of tiles) free.delete(tile);
+      return { type, tiles, called: tiles[1]!, from: ((seat + 3) % 4) as Seat };
+    }
+    const { tiles } = kan(seat);
+    // Called from the right, from across and from the left in turn
+    const source = { called: tiles[0]!, from: ((seat + 1 + (i % 3)) % 4) as Seat };
+    if (type === 'pon') return { type, tiles: tiles.slice(0, 3), ...source };
+    return { type, tiles, ...(type === 'ankan' ? { called: null, from: null } : source) };
+  };
+  const melds = SEATS.map((seat) => [...Array.from({ length: kans[seat]! }, () => kan(seat)), ...(p.melds?.[seat] ?? []).map((type, i) => meld(seat, type, i))]);
+  const held = SEATS.map((seat) => 13 - 3 * melds[seat]!.length);
   const hand = sortTiles(take(held[0]!));
   const drawn = active === 0 ? take(1)[0]! : null;
   const opened = SEATS.map((seat) => (seat === 0 ? hand.slice(0, shown[0]) : sortTiles(take(shown[seat]!))));
@@ -170,10 +186,20 @@ export const POSITIONS: Record<string, Painted> = {
   'four kans on the right': { kans: [0, 4, 0, 0], rivers: [12, 12, 12, 12], active: 1, dora: 5, names: LONG },
   'four kans at the top': { kans: [0, 0, 4, 0], rivers: [12, 12, 12, 12], active: 2, dora: 5, names: LONG },
   'your own four kans': { kans: [4, 0, 0, 0], rivers: [12, 12, 12, 12], active: 0, asked: true, dora: 5, names: LONG },
+  'a pon, a chi and every kind of kan': {
+    melds: [['kakan', 'pon', 'ankan', 'chi'], ['pon', 'ankan', 'chi', 'kakan'], ['ankan', 'pon', 'chi'], ['chi', 'ankan', 'pon']], rivers: [12, 12, 12, 12], active: 0, asked: true, names: LONG,
+  },
+  'four mixed kans of your own': { melds: [['kakan', 'ankan', 'daiminkan', 'kakan']], rivers: [18, 17, 17, 16], active: 0, asked: true, dora: 5, names: LONG },
+  'four added kans on the left': { melds: [[], [], [], ['kakan', 'kakan', 'kakan', 'kakan']], rivers: [18, 17, 17, 16], active: 0, asked: true, dora: 5, names: LONG },
+  'four added kans on the right': { melds: [[], ['kakan', 'kakan', 'kakan', 'kakan']], rivers: [12, 12, 12, 12], active: 1, dora: 5, names: LONG },
+  'four added kans at the top': { melds: [[], [], ['kakan', 'kakan', 'kakan', 'kakan']], rivers: [12, 12, 12, 12], active: 2, dora: 5, names: LONG },
   // More than about 24 discards cannot stay in one river of a real hand.
   'long rivers': { rivers: [25, 25, 25, 25], active: 1, remaining: 2, riichi: four('riichi') },
   'open hands': {
     riichi: four('open'), shown: [7, 7, 7, 13], rivers: [18, 18, 18, 18], active: 0, asked: true, names: LONG, points: four(123_400),
+  },
+  'your own long name': {
+    names: [LONG[3]!, LONG[2]!, LONG[1]!, LONG[0]!], renewed: [0], riichi: four('riichi'), rivers: [25, 25, 25, 25], active: 0, asked: true, remaining: 1, dora: 5,
   },
   'offline players': {
     offline: [1, 2, 3], renewed: [0, 1, 2, 3], riichi: ['open', 'open', 'open', 'open'], shown: [7, 7, 7, 13], rivers: [12, 12, 12, 12],

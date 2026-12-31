@@ -122,6 +122,31 @@ test('names, what is said about a player and the button for a new link touch not
   }
 });
 
+test('your own name stands opposite the one at the top, beside your river, and touches nothing whatever you are asked', async ({ page, origin }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  for (const position of [POSITIONS['your turn']!, POSITIONS['your own long name']!]) {
+    const names = position.names ? [position.names[0]!, 'Player 1', position.names[0]!, 'Player 3'] : ['Player 0', 'Player 1', 'Player 0', 'Player 3'];
+    await paint(page, origin, { ...position, riichi: [null, null, null, null], names });
+    const own = page.locator('.bottom .player-name'), top = page.locator('.top .player-name');
+    const [a, b, middle, river] = await Promise.all([own, top, page.locator('.middle'), page.locator('.seat-area.bottom .river')].map(async (one) => (await one.boundingBox())!));
+    // As far to the left of the centre as the other one is to the right
+    expect(640 - a!.x - a!.width).toBeCloseTo(b!.x - 640, 0);
+    expect(a!.y).toBeGreaterThan(middle!.y + middle!.height);
+    expect(a!.x + a!.width).toBeLessThan(river!.x);
+    expect(a!.y + a!.height).toBeLessThan(river!.y + river!.height + 24);
+    const style = (name: typeof own) => name.evaluate((one) => { const { fontSize, fontWeight, fontFamily, color } = getComputedStyle(one); return { fontSize, fontWeight, fontFamily, color }; });
+    expect(await style(own)).toEqual(await style(top));
+    await expect(own).toHaveCSS('text-decoration-line', 'underline');
+    await expect(top).toHaveCSS('text-decoration-line', 'none');
+    // The longest words that the prompt can have
+    await page.getByRole('button', { name: 'Open Riichi' }).click();
+    await page.locator('.own-tile').first().click();
+    await expect(page.locator('.prompt')).toHaveText('Open Riichi: click again to declare');
+    const words = await page.locator('.bottom .words > *:not(.spoken)').evaluateAll((all) => Math.max(...all.map((one) => one.getBoundingClientRect().bottom)));
+    expect(words).toBeLessThanOrEqual((await page.locator('.prompt').boundingBox())!.y);
+  }
+});
+
 test('the table brings its own fonts for the winds and for the numbers', async ({ page, origin }) => {
   await paint(page, origin, {});
   const loaded = await page.evaluate(() => [...document.fonts].filter((font) => font.status === 'loaded').map((font) => font.family.replaceAll('"', '')));
