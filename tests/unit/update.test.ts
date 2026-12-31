@@ -50,6 +50,9 @@ class World {
   }
 }
 
+/** Only against waiting for ever: git writes hundreds of small files, and a folder for temporary files on a slow network drive takes them one by one. */
+const LONG = 120_000;
+
 // The three repositories are made once, and every test gets a copy. Their addresses are relative, so copies stay apart.
 let all: string;
 let copies = 0;
@@ -64,15 +67,15 @@ beforeAll(async () => {
   await first.publish('game.txt', 'old', 'First version');
   await git(first.folder, 'clone', '-q', 'github', 'player');
   await git(first.player, 'remote', 'set-url', 'origin', '../github');
-}, 30_000);
-afterAll(() => rmSync(all, { recursive: true, force: true }));
+}, LONG);
+afterAll(() => rmSync(all, { recursive: true, force: true }), LONG);
 const world = (): World => {
   const folder = join(all, `copy-${(copies += 1)}`);
   cpSync(join(all, 'first'), folder, { recursive: true });
   return new World(folder);
 };
 
-describe.concurrent('the update at the start', { timeout: 30_000 }, () => {
+describe.concurrent('the update at the start', { timeout: LONG }, () => {
   test('nothing is asked when there is nothing new', async () => {
     expect(await world().start('y')).toEqual({ said: 'This is the newest version.\n', asked: 0, installed: 0 });
   });
