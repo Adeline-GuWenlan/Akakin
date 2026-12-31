@@ -1,8 +1,9 @@
 import { Fragment, useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import type { Action } from '../../engine/types';
 import { sortTiles, type TileId } from '../../engine/tiles';
+import { defaultAction } from '../../engine/timeout';
 import { tileLabel } from '../../shared/names';
-import { FREE_MS, type ClockView } from '../../shared/protocol';
+import type { ClockView, TimeLimit } from '../../shared/protocol';
 import { decisionKey } from '../session';
 import { Melds, type TableProps } from './Table';
 import { SWITCHES, automatic, inPlace, loadAuto, offered, saveAuto, type Auto } from './auto';
@@ -162,7 +163,9 @@ export function Hand({ session, state, room, table }: TableProps) {
         ))}
       </div>
       <div className="turn-status">
-        {table.clock && table.decision && !answering && <Clock clock={table.clock} offset={state.clockOffset} />}
+        {table.clock && table.decision && !answering && (
+          <Clock clock={table.clock} limit={room.timeLimit} offset={state.clockOffset} timeUp={asked ? timeUp() : null} />
+        )}
         {asked && <p className="prompt">{prompt()}</p>}
       </div>
       {variants.length > 0 && (
@@ -194,6 +197,11 @@ export function Hand({ session, state, room, table }: TableProps) {
       </div>
     </>
   );
+
+  function timeUp(): string {
+    const next = defaultAction(table.decision!.actions, table.drawn);
+    return `Time is up: about to ${next?.type === 'discard' ? `discard ${tileLabel(next.tile)}` : 'pass'}`;
+  }
 
   function prompt(): string {
     if (choosing) return `${choosing}: choose the exact tiles`;
@@ -271,8 +279,11 @@ const ActionButton = ({ look, text, width, onClick }: Button & { width: number |
   </button>
 );
 
-/** Free seconds and the reserve, as the server counts them. It decides; this only shows. */
-function Clock({ clock, offset }: { clock: ClockView; offset: number }) {
+/**
+ * Free seconds and the reserve, as the server counts them. It decides; this only shows. At first both stand still for a
+ * moment. When both are used up, `timeUp` says what is about to happen, while the server still takes an answer.
+ */
+function Clock({ clock, limit, offset, timeUp }: { clock: ClockView; limit: TimeLimit; offset: number; timeUp: string | null }) {
   const [, tick] = useState(0);
   useEffect(() => {
     const timer = setInterval(() => tick((n) => n + 1), 200);
@@ -280,11 +291,18 @@ function Clock({ clock, offset }: { clock: ClockView; offset: number }) {
   }, []);
   const now = Date.now() + offset;
   const seconds = (until: number, most: number) => Math.ceil(Math.min(most, Math.max(0, until - now)) / 1000);
-  const free = seconds(clock.freeUntil, FREE_MS);
+  const free = seconds(clock.freeUntil, limit.action * 1000);
   const reserve = seconds(clock.deadline, clock.reserve);
   return (
-    <p className={`clock${free + reserve <= 5 ? ' low' : ''}`} role="timer" aria-label="Time left" data-deadline={clock.deadline}>
-      <strong>{free}</strong> + {reserve}
-    </p>
+    <>
+      <p className={`clock${free + reserve <= 5 ? ' low' : ''}`} role="timer" aria-label="Time left" data-deadline={clock.deadline}>
+        <strong>{free}</strong> + {reserve}
+      </p>
+      {timeUp && free + reserve === 0 && (
+        <p className="time-up" role="alert">
+          {timeUp}
+        </p>
+      )}
+    </>
   );
 }

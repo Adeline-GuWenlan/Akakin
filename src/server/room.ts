@@ -1,10 +1,12 @@
 /** One room's rules: seats, readiness, host and phase. No sockets and no timers, so tests can drive it directly. */
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { SEAT_LINK_MS, type Phase, type RejectCode, type RoomView, type SeatedMessage } from '../shared/protocol';
+import { DEFAULT_TIME, SEAT_LINK_MS, type Phase, type RejectCode, type RoomView, type SeatedMessage, type TimeLimit } from '../shared/protocol';
 import type { MatchOptions } from '../engine/match';
+import type { Action, MatchState } from '../engine/types';
+import { tileLabel } from '../shared/names';
 import { SEATS, type Seat } from '../shared/seats';
 import { systemTime } from './clock';
-import type { RecordMatch } from './match-log';
+import type { HandNotes, RecordMatch } from './match-log';
 import { recordOf, type RecordDeal } from './shuffle-log';
 import { Table } from './table';
 
@@ -37,6 +39,10 @@ function same(one: string, other: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+/** What the clock did in a player's place, for that player. */
+const tooLate = (action: Action): string =>
+  `Too late: your time was up, so ${action.type === 'discard' ? `${tileLabel(action.tile)} was discarded for you` : 'you passed'}.`;
+
 /** What the caller must do to connections after a message was applied. */
 export type Effect = { unseat: Seat; reason: 'left' | 'freed' } | null;
 
@@ -49,6 +55,8 @@ export interface RoomOptions {
   newMatch?: () => MatchOptions;
   /** Whether the matches of this room have an extra round if nobody has 30,000 points at the end. They do unless this is false. */
   extraRound?: boolean;
+  /** The time for all matches of this room. */
+  timeLimit?: TimeLimit;
   /** Gets each deal when its hand is over, or when the room closes. */
   recordDeal?: RecordDeal;
   /** Gets everything about each match, hand by hand. Without it nothing is recorded, and nobody is told so. */
@@ -67,6 +75,7 @@ export class Room {
   private readonly now: () => number;
   private readonly newMatch: () => MatchOptions;
   private readonly extraRound: boolean;
+  private readonly timeLimit: TimeLimit;
   private readonly recordDeal: RecordDeal | undefined;
   private readonly recordMatch: RecordMatch | undefined;
 
@@ -77,6 +86,7 @@ export class Room {
     this.now = options.now ?? systemTime.now;
     this.newMatch = options.newMatch ?? (() => ({ seed: randomBytes(32).toString('hex') }));
     this.extraRound = options.extraRound ?? true;
+    this.timeLimit = options.timeLimit ?? DEFAULT_TIME;
     this.recordDeal = options.recordDeal;
     this.recordMatch = options.recordMatch;
   }
@@ -170,7 +180,11 @@ export class Room {
     if (message.type === 'play') {
       if (this.phase !== 'table' || !this.table) throw new Rejection('wrong_phase', 'No match is being played.');
       const outcome = this.table.play(seat, message.decision, message.action, this.now());
-      if (outcome === 'stale') throw new Rejection('stale_decision', 'That decision is already closed.');
+      if (outcome === 'stale') {
+        const made = this.table.madeByClock(seat, message.decision);
+        if (made) throw new Rejection('too_late', tooLate(made));
+        throw new Rejection('stale_decision', 'That decision is already closed.');
+      }
       // Never say why: a reason could tell a player that they are furiten.
       if (outcome === 'illegal') throw new Rejection('illegal_action', 'That action is not available.');
       this.noticeEnd();
@@ -208,12 +222,13 @@ export class Room {
 
   private newTable(): Table {
     const match = (this.matches += 1);
-    const { extraRound } = this;
-    const recordHand = this.recordMatch?.({ startedAt: this.now(), room: this.id, match, names: this.players, extraRound });
-    return new Table({ ...this.newMatch(), extraRound }, this.now(), (state, notes) => {
+    const { extraRound, timeLimit } = this;
+    const recordHand = this.recordMatch?.({ startedAt: this.now(), room: this.id, match, names: this.players, extraRound, timeLimit });
+    const onDealOver = (state: MatchState, notes: HandNotes) => {
       this.recordDeal?.(recordOf(state, notes.dealtAt, this.id, match));
       recordHand?.(state, notes);
-    });
+    };
+    return new Table({ ...this.newMatch(), extraRound }, this.now(), onDealOver, timeLimit);
   }
 
   /** The only way room data leaves the server. Built field by field for one recipient. */
@@ -239,6 +254,7 @@ export class Room {
       mayRenew,
       recorded: this.recordMatch !== undefined,
       extraRound: this.extraRound,
+      timeLimit: this.timeLimit,
       table,
     };
   }

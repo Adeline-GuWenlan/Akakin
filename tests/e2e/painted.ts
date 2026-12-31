@@ -7,7 +7,7 @@ import type { Meld } from '../../src/engine/scoring/types';
 import { TILES, kindOf, sortTiles, type Kind, type TileId } from '../../src/engine/tiles';
 import type { PlayerView } from '../../src/engine/view';
 import type { Action } from '../../src/engine/types';
-import type { ClientMessage, RoomView, ServerMessage } from '../../src/shared/protocol';
+import { DEFAULT_TIME, type ClientMessage, type RoomView, type ServerMessage } from '../../src/shared/protocol';
 import { SEATS, type Seat } from '../../src/shared/seats';
 
 export interface Painted {
@@ -67,7 +67,7 @@ export function paintedRoom(p: Painted): RoomView {
     players: names,
     you: 0,
     mayRenew: true,
-    recorded: true, extraRound: true,
+    recorded: true, extraRound: true, timeLimit: DEFAULT_TIME,
     table: {
       you: 0,
       shuffleId: '20261228-a1b2c',

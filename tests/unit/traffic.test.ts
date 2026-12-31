@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { heldTiles } from '../../src/engine/legal';
 import type { MatchState } from '../../src/engine/types';
 import { SEATS } from '../../src/shared/seats';
-import type { ServerMessage } from '../../src/shared/protocol';
+import { DEFAULT_TIME, type ServerMessage } from '../../src/shared/protocol';
 import { Table } from '../../src/server/table';
 import { sensible } from '../support/players';
 import { playMatch } from '../support/survey';
@@ -27,7 +27,7 @@ function honest(): { sent: string[][]; states: MatchState[] } {
       const table = { ...view, clock: view.decision ? clock : null };
       if (JSON.stringify(table) === last) continue;
       last = JSON.stringify(table);
-      const room = { roomId: 'abcdefghijkm', phase: 'table' as const, epoch: 1, seats, players: seats.map((s) => s.name), you: seat, mayRenew: false, recorded: true, extraRound: true, table };
+      const room = { roomId: 'abcdefghijkm', phase: 'table' as const, epoch: 1, seats, players: seats.map((s) => s.name), you: seat, mayRenew: false, recorded: true, extraRound: true, timeLimit: DEFAULT_TIME, table };
       texts.push(JSON.stringify({ v: 1, type: 'room', now: 5, room } satisfies ServerMessage));
     }
     return texts;

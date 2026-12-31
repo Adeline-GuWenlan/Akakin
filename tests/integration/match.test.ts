@@ -2,8 +2,10 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { forcedDiscard, pendingSeats, timeoutAction } from '../../src/engine/legal';
 import { applyAction, claimManeman, createMatch } from '../../src/engine/match';
+import type { TileId } from '../../src/engine/tiles';
 import type { Action, MatchState } from '../../src/engine/types';
 import { viewFor } from '../../src/engine/view';
+import { tileLabel } from '../../src/shared/names';
 import { RIICHI_DISCARD_MS, type ServerMessage } from '../../src/shared/protocol';
 import { SEATS, type Seat } from '../../src/shared/seats';
 import { checkText } from '../support/leaks';
@@ -125,6 +127,8 @@ test.each([
   },
 );
 
+const tooLate = (action: Action) => `Too late: your time was up, so ${tileLabel((action as { tile: TileId }).tile)} was discarded for you.`;
+
 describe('time', () => {
   test('a timeout plays for the player, and a late or repeated click changes nothing', async () => {
     const match = await Match.start();
@@ -134,14 +138,14 @@ describe('time', () => {
     const discarded = timeoutAction(match.truth, 0)!;
 
     // No window does anything, as if all of them were in the background.
-    time.advance(24_999);
+    time.advance(27_999);
     match.expectNothingElse();
     time.advance(1);
     await match.expect(0, discarded);
 
     for (let i = 0; i < 2; i++) {
       player.act(click);
-      expect((await player.next('rejected')).code).toBe('stale_decision');
+      expect(await player.next('rejected')).toMatchObject({ code: 'too_late', message: tooLate(discarded) });
     }
     expect(player.room!.table!.hand).toEqual(hand);
     expect(player.room!.table!.players[0]!.discards).toHaveLength(1);
@@ -152,10 +156,10 @@ describe('time', () => {
     const player = match.windows[0]!;
     const { hand, decision } = player.room!.table!;
     const discarded = timeoutAction(match.truth, 0)!;
-    time.stall(25_000);
+    time.stall(28_000);
     player.act({ type: 'play', decision: decision!.id, action: { type: 'discard', tile: hand[0]! } });
     await match.expect(0, discarded);
-    expect((await player.next('rejected')).code).toBe('stale_decision');
+    expect((await player.next('rejected')).code).toBe('too_late');
   });
 
   test('a match goes on to its end when nobody answers at all', { timeout: 30_000 }, async () => {

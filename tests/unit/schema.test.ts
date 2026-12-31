@@ -4,11 +4,13 @@ import { clientMessageSchema } from '../../src/shared/schema';
 
 const ok = (message: unknown) => clientMessageSchema.safeParse(message).success;
 const ready = { v: 1, type: 'set_ready', seat: 0, epoch: 0, seq: 1, ready: true };
-const create = { v: 1, type: 'create_room', seat: 0, name: 'A', extraRound: true };
+const create = { v: 1, type: 'create_room', seat: 0, name: 'A', extraRound: true, timeLimit: { action: 5, reserve: 20 } };
+const withTime = (action: unknown, reserve: unknown) => ({ ...create, timeLimit: { action, reserve } });
 
 test('accepts a well-formed message', () => {
   expect(ok(ready)).toBe(true);
   expect(ok(create)).toBe(true);
+  for (const [action, reserve] of [[1, 0], [60, 100], [600, 3_600]]) expect(ok(withTime(action, reserve))).toBe(true);
   expect(ok({ v: 1, type: 'start_match', seat: 0, epoch: 0, seq: 1 })).toBe(true);
 });
 
@@ -20,6 +22,14 @@ test.each([
   ['an unknown field', { ...ready, admin: true }],
   ['a seed for a new room', { ...create, seed: 'x' }],
   ['a new room without a choice about the extra round', { ...create, extraRound: undefined }],
+  ['a new room without a time', { ...create, timeLimit: undefined }],
+  ['a time without a reserve', withTime(5, undefined)],
+  ['no time for an action', withTime(0, 20)],
+  ['more than ten minutes for an action', withTime(601, 20)],
+  ['a negative reserve', withTime(5, -1)],
+  ['more than an hour in reserve', withTime(5, 3_601)],
+  ['a part of a second', withTime(5.5, 20)],
+  ['a time that is not a number', withTime('5', 20)],
   ['a seed for a match', { v: 1, type: 'start_match', seat: 0, epoch: 0, seq: 1, seed: 'x' }],
   ['a wrong type for a field', { ...ready, ready: 'yes' }],
   ['an unknown message type', { ...ready, type: 'win_now' }],

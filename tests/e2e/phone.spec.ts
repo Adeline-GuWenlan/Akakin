@@ -515,7 +515,7 @@ test('messages, calls and the panel for a new link fit into the window', async (
     room.table!.events = { no: 2, list: [0, 1, 2, 3].map((seat) => ({ type: 'riichi', seat, open: true })) as NonNullable<RoomView['table']>['events']['list'] };
     next(room);
     await expect(page.locator('.banner')).toHaveCount(4);
-    say({ v: 1, type: 'rejected', code: 'stale_decision', message: 'That was too late. The time for this decision had already run out.' });
+    say({ v: 1, type: 'rejected', code: 'too_late', message: 'Too late: your time was up, so Prismatic 5 pin was discarded for you.' });
     await expect(page.getByRole('alert')).toBeVisible();
     say({ v: 1, type: 'seat_link', seat: 1, secret: 'x'.repeat(43), local: false });
     say({ v: 1, type: 'public_address', origin: 'https://a-long-name-of-a-tunnel.trycloudflare.com' });

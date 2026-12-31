@@ -59,13 +59,19 @@ describe('the file', () => {
         for (const { by, ms } of actions) {
           makers.add(by);
           expect(ms).toBeGreaterThanOrEqual(0);
-          expect(ms).toBeLessThanOrEqual(25_000);
+          expect(ms).toBeLessThanOrEqual(28_000);
           if (by === 'riichi') expect(ms).toBeGreaterThanOrEqual(1_000);
-          if (by === 'clock') expect(ms).toBeGreaterThanOrEqual(5_000);
+          if (by === 'clock') expect(ms).toBeGreaterThanOrEqual(8_000);
         }
       }
     }
     expect([...makers].sort()).toEqual(['clock', 'player', 'riichi']);
+  });
+
+  test('has the time that the room has chosen', () => {
+    const timeLimit = { action: 60, reserve: 100 };
+    recordMatch({ match: { seed: 'log-1' }, seed: 1, choose: sensible, hands: 1 }, { recordMatch: matchLog(folder), timeLimit });
+    expect(parseMatch(texts()[0]!).header.timeLimit).toEqual(timeLimit);
   });
 
   test('has the extra round and whether the room wanted it, so that both kinds of matches can be played again', () => {
@@ -301,7 +307,8 @@ describe('the export', () => {
   });
 
   test('leaves out a hand that was not finished, and then has no standings', () => {
-    const text = recorded(10, 4);
+    // This match reaches a fourth hand. A change in the clock may need another seed.
+    const text = recorded(11, 4);
     const [match, ...lines] = exportMatch(parseMatch(text));
     expect(match).toMatchObject({ type: 'match', standings: null });
     expect(lines.filter((line) => line.type === 'hand').map((line) => line.hand)).toEqual([1, 2, 3]);

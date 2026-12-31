@@ -111,7 +111,7 @@ test('a timeout, a riichi, a reconnect, a rematch, a Maneman and a stopped serve
 
   // East does nothing at first.
   const late = timeoutAction(first.truth, 0)!;
-  time.advance(25_000);
+  time.advance(28_000);
   await first.step(0, late, 'clock');
   for (let steps = 0; first.truth.step.type !== 'over'; steps++) {
     if (steps === 20) {
@@ -127,7 +127,7 @@ test('a timeout, a riichi, a reconnect, a rematch, a Maneman and a stopped serve
   expect(first.ends.length).toBeGreaterThan(2);
   first.check();
   const { hands, final } = parseMatch(file(1));
-  expect(hands[0]!.actions[0]).toMatchObject({ seat: 0, by: 'clock', ms: 25_000 });
+  expect(hands[0]!.actions[0]).toMatchObject({ seat: 0, by: 'clock', ms: 28_000 });
   expect(final!.standings).toEqual(first.truth.final!.standings);
   const finished = file(1);
 

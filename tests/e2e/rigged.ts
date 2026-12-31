@@ -77,8 +77,8 @@ export class RiggedTable {
     for (let i = 0; i < limit; i++) {
       await this.settle();
       if (await sight.isVisible()) return;
-      // The free time of one decision: once a reserve is used up, a longer step would skip decisions.
-      this.time.advance(5_000);
+      // One decision after the other, however long each of them may take.
+      this.time.advanceToNext();
     }
     throw new Error('It never came into sight.');
   }

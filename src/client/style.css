@@ -38,6 +38,11 @@ fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 18px; }
 legend { color: var(--muted); padding: 0 0 6px; }
 .choice { display: flex; align-items: center; width: auto; color: var(--text); }
 .choice input { accent-color: var(--kin); }
+.time { flex-wrap: wrap; align-items: center; gap: 8px; }
+.time input:not([type]) { width: 4.2em; text-align: center; font-variant-numeric: tabular-nums; }
+.time input[aria-invalid='true'] { border-color: var(--aka); }
+.time p { flex: 1; margin-left: 6px; color: var(--muted); font-size: 0.9rem; line-height: 1.35; }
+.time input[aria-invalid='true'] ~ p { color: #ff9a8d; }
 button, .button { font: inherit; font-weight: 600; color: #241a06; background: var(--kin); border: 1px solid var(--kin);
   border-radius: 8px; padding: 8px 16px; cursor: pointer; text-decoration: none; }
 button.quiet { background: transparent; color: var(--text); border-color: var(--edge); }
@@ -61,6 +66,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .centre { grid-area: centre; align-self: center; display: grid; gap: 14px; justify-items: center; text-align: center; }
 .centre label { text-align: left; }
 .recorded { color: var(--muted); font-size: 0.9rem; }
+.chosen { display: grid; gap: 4px; }
 .seat-link { display: grid; gap: 12px; justify-items: center; text-align: center; }
 .seat-link label { text-align: left; }
 .share { display: grid; gap: 10px; width: 100%; justify-items: center; }
@@ -85,6 +91,11 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   main .panel form { grid-template-columns: 1fr auto; gap: 6px 12px; align-items: end; }
   main .panel form > :is(fieldset, .choice) { grid-column: 1 / -1; }
   main .panel form > button { grid-area: 1 / 2; }
+  /* Right below the name, so that the keyboard leaves "Create room" in sight here too */
+  main .panel form > label:not(.choice) { grid-area: 1 / 1; }
+  main .panel form > .time { grid-row: 2; }
+  main .time p { font-size: 14px; }
+  main .time legend { min-width: 153px; }
   main .panel label:not(.choice), main .table label { grid-template-columns: auto 1fr; align-items: center; gap: 10px; }
   main legend { float: left; padding: 0 14px 0 0; line-height: 44px; }
   main fieldset { gap: 6px; }
@@ -111,6 +122,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   main .centre > .share { order: 2; flex: 1 1 300px; width: auto; }
   main .share { grid-template-columns: 1fr auto; gap: 10px; }
   main .centre > .recorded { order: 3; flex: 0 0 100%; text-align: left; font-size: 13px; line-height: 1.35; }
+  main .chosen { display: flex; flex-wrap: wrap; gap: 0 18px; }
   main .centre > .seat-link { flex: 1 1 100%; padding: 8px 10px; gap: 6px 10px; border: 1px solid var(--kin); border-radius: 9px; grid-template-columns: 1fr auto; text-align: left; font-size: 14px; }
   main .seat-link > p { grid-column: 1 / -1; }
 }

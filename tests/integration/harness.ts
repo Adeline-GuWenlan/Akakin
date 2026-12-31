@@ -5,7 +5,7 @@ import { WebSocket } from 'ws';
 import type { SeatAction } from '../../src/client/session';
 import { startApp, type App } from '../../src/server/http';
 import type { HubOptions } from '../../src/server/hub';
-import type { ClientMessage, RoomView, ServerMessage } from '../../src/shared/protocol';
+import { DEFAULT_TIME, type ClientMessage, type RoomView, type ServerMessage, type TimeLimit } from '../../src/shared/protocol';
 import type { Seat } from '../../src/shared/seats';
 import { startEdge, type Edge } from '../support/edge';
 
@@ -19,6 +19,12 @@ interface OpenOptions {
   /** Come from the internet: through the tunnel, or with exactly these headers. */
   tunnel?: boolean;
   headers?: Record<string, string>;
+}
+
+interface CreateOptions {
+  autoPong?: boolean;
+  extraRound?: boolean;
+  timeLimit?: TimeLimit;
 }
 
 /** A window: one socket, plus everything it was told. */
@@ -133,9 +139,9 @@ export class Server {
     });
   }
 
-  async create(seat: Seat = 0, { extraRound = true, ...options }: { autoPong?: boolean; extraRound?: boolean } = {}): Promise<Window> {
+  async create(seat: Seat = 0, { extraRound = true, timeLimit = DEFAULT_TIME, ...options }: CreateOptions = {}): Promise<Window> {
     const window = await this.open(options);
-    window.send({ v: 1, type: 'create_room', name: `P${seat}`, seat, extraRound });
+    window.send({ v: 1, type: 'create_room', name: `P${seat}`, seat, extraRound, timeLimit });
     await window.next('seated');
     await window.next('room');
     return window;
@@ -157,8 +163,8 @@ export class Server {
   }
 
   /** The host sits at this computer, and the others too unless `friends` says otherwise. */
-  async fourSeated(friends: OpenOptions = {}): Promise<Window[]> {
-    const host = await this.create(0);
+  async fourSeated(friends: OpenOptions = {}, choices: CreateOptions = {}): Promise<Window[]> {
+    const host = await this.create(0, choices);
     const { roomId } = host.seated!;
     return [host, ...(await Promise.all(([1, 2, 3] as const).map((seat) => this.join(roomId, seat, friends))))];
   }

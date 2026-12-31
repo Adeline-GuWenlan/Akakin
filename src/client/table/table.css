@@ -90,6 +90,9 @@
 .clock { background: #0f2220; border: 1px solid #3c635d; border-radius: 8px; padding: 2px 10px; font-size: 18px; font-variant-numeric: tabular-nums; }
 .clock.low { background: #7c2219; border-color: #ff9a8d; }
 .prompt { font-weight: 600; }
+/* In the place of the prompt, for the two seconds in which the server still waits */
+.time-up { background: #7c2219; border: 1px solid #ff9a8d; border-radius: 8px; padding: 2px 12px; font-weight: 600; white-space: nowrap; }
+.time-up + .prompt { display: none; }
 /* What plays by itself, above your own name. A switch that is on has a thick edge and bold words, not only another color. */
 .switches { position: absolute; left: 14px; bottom: 122px; display: grid; grid-template-columns: 104px 104px; gap: 4px; z-index: 2; }
 .stage .switches button { padding: 2px 0; border-radius: 7px; background: #10211fd9; border: 1px solid #35564f; color: var(--muted);

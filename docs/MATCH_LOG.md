@@ -56,6 +56,7 @@ A write that fails does not stop the game. The next one then writes the whole fi
 | `room`, `match` | The room, and the number of the match in it, from 1 |
 | `names` | The four players by seat |
 | `extraRound` | Whether an extra round follows if nobody has 30,000 points at the end. Since version 2 of the rules |
+| `timeLimit` | The time that the room had, in whole seconds: `action` for each decision, and `reserve` for each seat in a whole hand. Since 2026-12-31. Matches without it had 5 + 20 |
 
 **One line for each hand, `type: 'hand'`.**
 
@@ -67,7 +68,8 @@ A write that fails does not stop the game. The next one then writes the whole fi
 | `actions` | Every action in order: `seat`, `ms`, `by`, `action` |
 | `result` | `HandResult` of `src/engine/types.ts`. **Null: the server stopped in the middle of this hand** |
 
-`ms` is the time since the seat was asked. Leaving the result screen is not recorded. A decision that somebody else's claim closed
+`ms` is the time since the seat was asked. Since 2026-12-31 that includes one second before the clock starts, and an answer counts
+until two seconds after the time is up. So `ms` can be up to 3 seconds more than the chosen time. Leaving the result screen is not recorded. A decision that somebody else's claim closed
 has no action. `by` is one of these:
 
 | `by` | Who made the action |

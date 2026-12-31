@@ -1,7 +1,7 @@
 /** Runtime validation of client messages. Imported by the server only, so the browser bundle stays free of zod. */
 import { z } from 'zod';
 import { isTileId } from '../engine/tiles';
-import { NAME_MAX, PROTOCOL_VERSION } from './protocol';
+import { NAME_MAX, PROTOCOL_VERSION, TIME_RANGE } from './protocol';
 
 const v = z.literal(PROTOCOL_VERSION);
 const seat = z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]);
@@ -13,6 +13,9 @@ const name = z
   .max(NAME_MAX)
   // No control, bidi-override or zero-width characters: names are shown to the other players.
   .regex(/^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]*$/u);
+
+const seconds = ([least, most]: readonly [number, number]) => z.int().min(least).max(most);
+const timeLimit = z.strictObject({ action: seconds(TIME_RANGE.action), reserve: seconds(TIME_RANGE.reserve) });
 
 const tile = z.string().refine(isTileId);
 const simple = z.enum(['tsumo', 'nine-terminals', 'ron', 'maneman', 'pass', 'continue']);
@@ -33,7 +36,7 @@ const action = z.discriminatedUnion('type', [
 const seated = { v, seat, epoch: z.int().nonnegative(), seq: z.int().positive() };
 
 export const clientMessageSchema = z.discriminatedUnion('type', [
-  z.strictObject({ v, type: z.literal('create_room'), name, seat, extraRound: z.boolean() }),
+  z.strictObject({ v, type: z.literal('create_room'), name, seat, extraRound: z.boolean(), timeLimit }),
   z.strictObject({ v, type: z.literal('watch_room'), roomId }),
   z.strictObject({ v, type: z.literal('claim_seat'), roomId, seat, name }),
   z.strictObject({

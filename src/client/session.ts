@@ -12,6 +12,7 @@ import {
   type RoomView,
   type SeatedMessage,
   type ServerMessage,
+  type TimeLimit,
 } from '../shared/protocol';
 import type { Action } from '../engine/types';
 import type { Seat } from '../shared/seats';
@@ -119,8 +120,8 @@ export class Session {
   };
   readonly snapshot = (): SessionState => this.state;
 
-  createRoom(name: string, seat: Seat, extraRound: boolean): void {
-    this.connect({ v: 1, type: 'create_room', name, seat, extraRound });
+  createRoom(name: string, seat: Seat, extraRound: boolean, timeLimit: TimeLimit): void {
+    this.connect({ v: 1, type: 'create_room', name, seat, extraRound, timeLimit });
   }
 
   claimSeat(seat: Seat, name: string): void {
@@ -271,6 +272,8 @@ export class Session {
         if (message.code === 'already_seated') return;
         if (message.nextSeq !== undefined) this.nextSeq = message.nextSeq;
         this.update({ answered: null });
+        // A second click, or somebody else was first. The table shows what happened.
+        if (message.code === 'stale_decision') return;
         if (message.code === 'seat_in_use') return this.update({ control: 'in_use', notice: null });
         if (message.code === 'no_such_room') {
           this.forget();

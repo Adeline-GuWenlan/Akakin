@@ -3,7 +3,7 @@ import { forcedDiscard, isPending, timeoutAction } from '../engine/legal';
 import { IllegalAction, applyAction, claimManeman, createMatch, type MatchOptions } from '../engine/match';
 import type { Action, MatchState } from '../engine/types';
 import { viewFor } from '../engine/view';
-import type { TableView } from '../shared/protocol';
+import type { TableView, TimeLimit } from '../shared/protocol';
 import { SEATS, type Seat } from '../shared/seats';
 import { DecisionClock, type Asked } from './clock';
 import type { HandNotes, Maker } from './match-log';
@@ -12,16 +12,20 @@ export type PlayOutcome = 'applied' | 'stale' | 'illegal';
 
 export class Table {
   private state: MatchState;
-  private readonly clock = new DecisionClock();
+  private readonly clock: DecisionClock;
   private notes: HandNotes;
   private reported = false;
+  /** The latest choice of each seat that the clock has made. */
+  private readonly missed: ({ decision: number; action: Action } | null)[] = SEATS.map(() => null);
 
   /** `onDealOver` hears of each deal once: when its hand ends, or when the table closes before that. */
   constructor(
     options: MatchOptions,
     now: number,
     private readonly onDealOver: (state: MatchState, notes: HandNotes) => void = () => {},
+    timeLimit?: TimeLimit,
   ) {
+    this.clock = new DecisionClock(timeLimit);
     this.state = createMatch(options);
     this.notes = this.newNotes(now);
     this.clock.update(this.asked(), now);
@@ -51,12 +55,21 @@ export class Table {
   /** Act for every seat whose time is up. Returns whether anything changed. */
   expire(now: number): boolean {
     let changed = false;
-    for (let first = this.clock.first(); first && first.deadline <= now; first = this.clock.first()) {
-      const by = forcedDiscard(this.state, first.seat) ? 'riichi' : 'clock';
-      this.advance(first.seat, timeoutAction(this.state, first.seat)!, now, by);
+    for (let first = this.clock.first(); first && first.at <= now; first = this.clock.first()) {
+      const { seat } = first;
+      const by = forcedDiscard(this.state, seat) ? 'riichi' : 'clock';
+      const action = timeoutAction(this.state, seat)!;
+      if (by === 'clock' && action.type !== 'continue') this.missed[seat] = { decision: this.state.decisions[seat]!, action };
+      this.advance(seat, action, now, by);
       changed = true;
     }
     return changed;
+  }
+
+  /** What the clock did for this seat, if it has just made that choice. Only for the seat itself. */
+  madeByClock(seat: Seat, decision: number): Action | null {
+    const missed = this.missed[seat];
+    return missed?.decision === decision ? missed.action : null;
   }
 
   /** The match is finished and everybody has left its last result. */
@@ -65,7 +78,7 @@ export class Table {
   }
 
   nextDeadline(): number | null {
-    return this.clock.first()?.deadline ?? null;
+    return this.clock.first()?.at ?? null;
   }
 
   view(seat: Seat): TableView {

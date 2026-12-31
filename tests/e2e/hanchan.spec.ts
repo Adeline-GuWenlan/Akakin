@@ -3,6 +3,7 @@
  * settlement opened, and a rematch. Everything the server sent to each window is recorded and checked afterwards.
  */
 import type { Page } from '@playwright/test';
+import { DEFAULT_TIME } from '../../src/shared/protocol';
 import type { Seat } from '../../src/shared/seats';
 import { caller } from '../support/players';
 import { checkTraffic } from '../support/traffic';
@@ -26,7 +27,7 @@ const hostile = (seat: Seat, epoch: number, seq: number, decision: number): [str
     ['seq_gap', { ...play, seq: seq + 5 }],
     ['bad_message', { ...play, action: { type: 'show-wall' } }],
     ['bad_message', '{"v":1,'],
-    ['already_seated', { v: 1, type: 'create_room', name: 'Again', seat: 0, extraRound: true }],
+    ['already_seated', { v: 1, type: 'create_room', name: 'Again', seat: 0, extraRound: true, timeLimit: DEFAULT_TIME }],
     // These two are in the right order, so each uses up a number.
     ['stale_decision', { ...play, decision: decision + 1 }],
     ['illegal_action', { ...play, seq: seq + 1, action: { type: 'maneman' } }],

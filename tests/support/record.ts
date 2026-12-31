@@ -22,7 +22,7 @@ export interface Recorded {
  */
 export function recordMatch(
   { match, seed, choose, hands = Infinity }: { match: MatchOptions; seed: number; choose: Style; hands?: number },
-  options: Pick<RoomOptions, 'recordMatch' | 'recordDeal' | 'extraRound'>,
+  options: Pick<RoomOptions, 'recordMatch' | 'recordDeal' | 'extraRound' | 'timeLimit'>,
   watch: (room: Room) => void = () => {},
 ): Recorded {
   let now = Date.UTC(2031, 3, 6, 7, 8, 9) + seed * 1_000_000;

@@ -127,6 +127,10 @@ for (const view of VIEWS) {
     await expect(page.getByRole('checkbox', { name: /extra round/ })).toBeChecked();
     expect(await faults(page, view.insets), 'start page').toEqual([]);
     expect(await fitsHeight(page), 'start page: no scrolling').toBe(true);
+    await page.getByLabel('Seconds for each action').fill('');
+    await expect(page.getByText('Whole numbers, please')).toBeVisible();
+    expect(await faults(page, view.insets), 'start page with a hint').toEqual([]);
+    expect(await fitsHeight(page), 'start page with a hint: no scrolling').toBe(true);
     await page.getByRole('button', { name: 'Table settings' }).tap();
     const settings = page.getByRole('region', { name: 'Table settings' });
     expect(await settings.evaluate((panel) => panel.scrollHeight <= panel.clientHeight), 'all settings are in sight').toBe(true);
@@ -230,6 +234,29 @@ for (const width of [844, 667]) {
     await expect(button).toBeInViewport({ ratio: 1 });
     await page.keyboard.press('Enter');
     await expect(page.getByTestId('lobby')).toBeVisible();
+  });
+
+  test(`the time with a keyboard: its fields and the button stay in sight (${width} px)`, async ({ page, origin }) => {
+    await page.setViewportSize({ width, height: 340 });
+    await page.goto(origin);
+    await page.getByLabel('Your name').fill('A friend');
+    const button = page.getByRole('button', { name: 'Create room' });
+    const fields = [page.getByLabel('Seconds for each action'), page.getByLabel('Seconds in reserve for a whole hand')];
+    // The keyboard with digits only
+    for (const field of fields) await expect(field).toHaveAttribute('inputmode', 'numeric');
+    await fields[0]!.tap();
+    await page.setViewportSize({ width, height: 160 });
+    for (const [i, text] of ['60', '100'].entries()) {
+      // The first tap marks what is there. Another one would put the cursor into it.
+      if (i > 0) await fields[i]!.tap();
+      await page.keyboard.type(text);
+      await expect(fields[i]!).toHaveValue(text);
+      // A phone does this when its keyboard opens. What matters is that all three fit above it together.
+      await fields[i]!.scrollIntoViewIfNeeded();
+      for (const part of [...fields, button]) await expect(part).toBeInViewport({ ratio: 1 });
+    }
+    await button.tap();
+    await expect(page.getByText('Time: 60 + 100 seconds')).toBeVisible();
   });
 
   test(`a friend's name with a keyboard: Enter leads to the free seats (${width} px)`, async ({ page, origin }) => {
