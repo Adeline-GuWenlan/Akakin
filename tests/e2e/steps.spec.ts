@@ -4,6 +4,8 @@ import type { HandResult } from '../../src/engine/types';
 import type { RoomView, ServerMessage } from '../../src/shared/protocol';
 import { JUNK, type Deal } from '../support/deal';
 import { expect, showAll, test, type RiggedTable } from './rigged';
+import { show } from './painted';
+import { RESULTS, roomOf } from './screens';
 import { FITS, RON, fits, paymentsOn, pursesOn, watch } from './settlement';
 
 const NINE: Deal = { hands: ['19m19p19s1234z258m', JUNK[1], JUNK[2], JUNK[3]], draws: '8p' };
@@ -169,6 +171,20 @@ test('three winners: one hand after the other, and everything within ten seconds
     expect(at.button).toBeLessThan(10_200);
     expect(moved).toEqual([]);
   }
+});
+
+test('the ura come with the first winner who had a riichi, and the dora stay where they are', async ({ page, origin }) => {
+  const room = roomOf(RESULTS['three winners']!(), { elapsed: 0 });
+  room.table!.result!.wins[0]!.uraIndicators = [];
+  await show(page, origin, room);
+  const [ura, dora] = [page.locator('.result .ura'), page.locator('.result header > .indicators')];
+  await expect(value(page).first()).toHaveCSS('opacity', '1');
+  await expect(ura).toHaveCSS('opacity', '0');
+  const before = await dora.boundingBox();
+  await expect(page.getByTestId('win-2')).not.toHaveClass(/later/);
+  await expect(ura).toHaveCSS('opacity', '1');
+  await expect(page.getByTestId('win-3')).toHaveClass(/later/);
+  expect(await dora.boundingBox()).toEqual(before);
 });
 
 test('an aborted hand shows the hand first, and then that nothing changes', async ({ table }) => {
