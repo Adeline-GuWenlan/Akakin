@@ -5,6 +5,7 @@ import type { MatchState } from '../../src/engine/types';
 import { RESULT_MS, type RoomView, type SeatSummary } from '../../src/shared/protocol';
 import { SEATS } from '../../src/shared/seats';
 import { Game, JUNK, type Deal } from '../support/deal';
+import { contextOf, type Win } from '../support/fixture';
 import { LONG, paintedRoom } from './painted';
 
 /** What seat 0 sees of this match, `elapsed` milliseconds after the end of the hand. */
@@ -15,7 +16,7 @@ export function roomOf(state: MatchState, { names = LONG, elapsed = 60_000 } = {
   return { ...room, phase: view.final ? 'over' : 'table', table: { ...view, clock: view.decision && { freeUntil: deadline, deadline, reserve: 0 } } };
 }
 
-const piled = (state: MatchState) => void Object.assign(state, { honba: 3, bets: 2 });
+const piled = (state: MatchState) => Object.assign(state, { honba: 3, bets: 2 });
 /** Everybody discards what they draw until the hand ends. A Maneman is claimed at once, as the server does it. */
 function drift(game: Game): MatchState {
   while (game.state.step.type === 'turn') {
@@ -26,6 +27,42 @@ function drift(game: Game): MatchState {
   }
   return game.state;
 }
+
+/** South wins with this hand, whatever it took to get there: on a discard of East, or on its own first draw. */
+function south(win: Pick<Win, 'hand' | 'melds' | 'tile' | 'from'>): MatchState {
+  const { concealed, melds, winningTile } = contextOf(win);
+  const game = Game.deal({ hands: [...JUNK] as Deal['hands'], draws: win.from === undefined ? `8m${winningTile}` : winningTile }, (state) => {
+    // Its calls have ended the first go-around.
+    Object.assign(piled(state), { interrupted: true });
+    Object.assign(state.seats[1]!, { concealed, melds });
+  });
+  if (win.from === undefined) return game.discard(0, '8m').do(1, 'tsumo').state;
+  return game.discard(0, winningTile, true).do(1, 'ron').state;
+}
+
+/** Three sets of dragons on the table. West fed the last of them. */
+const DRAGONS = { hand: '234m9p', melds: ['pon 555z @0', 'pon 666z @0', 'pon 777z @2'], tile: '9p' };
+
+/** The wall is empty after the first discard, and only these players are tenpai. */
+function noten(ready: readonly number[]): MatchState {
+  const hands: Deal['hands'] = ['234m678p234p67s88s', '345m678m345p56s22s', '678m123s678p99p12p', '789m123p789p44z13s'];
+  const game = Game.deal({ hands, draws: '8m' }, piled);
+  for (const seat of SEATS) if (!ready.includes(seat)) game.state.seats[seat]!.concealed = [];
+  return game.emptyWall().discard(0, game.state.seats[0]!.drawn!).state;
+}
+
+/** Everybody but these discards a simple tile. */
+const nagashi = (achieved: readonly number[]): MatchState => {
+  const terminals = ['1m', '9p', '1s', '9s', '1z', '3z', '5z', '7z'];
+  const game = Game.deal({ hands: [...JUNK] as Deal['hands'], draws: achieved.includes(0) ? '9m' : '8m' }, (state) => {
+    piled(state);
+    for (const seat of SEATS) {
+      const kinds = achieved.includes(seat) ? [...terminals, ...terminals] : ['2m', '5p', '3s', '1z'];
+      state.seats[seat]!.discards = kinds.map((kind, i) => ({ tile: `${kind}${'abcd'[(seat + (i > 7 ? 2 : 0)) % 4]}` as never, drawn: true, riichi: false, calledBy: null }));
+    }
+  });
+  return game.emptyWall().discard(0, game.state.seats[0]!.drawn!).state;
+};
 
 /** Seats 1, 2 and 3 win on the same tile of East, and all four have declared riichi. */
 const THREE: Deal = {
@@ -42,6 +79,14 @@ export const RESULTS: Record<string, () => MatchState> = {
   'a win with two kans': () =>
     Game.deal({ hands: ['111z999s234m78p55m', '28m147p36s234567z', '369m28p147s22367z', '147m369p28s23567z'], draws: '9s 1z', replacements: '4s 6p', dora: '8m8m8m' }, piled)
       .do(0, 'ankan').discard(0, '4s').discard(1, '1z', true).do(0, 'kan').do(0, 'tsumo').state,
+  'a Ron without a riichi': () => south({ hand: '234678m234p56s88s', tile: '4s', from: 0 }),
+  'a win with four kans': () => south({ hand: '9m', melds: ['ankan 2222m', 'daiminkan 4444p @3', 'daiminkan 6666s @0', 'ankan 8888s'], tile: '9m' }),
+  'a yakuman': () => south({ hand: '19m19p19s1234567z', tile: '9p', from: 0 }),
+  'a liable player pays a Tsumo alone': () => south(DRAGONS),
+  'a liable player shares a Ron': () => south({ ...DRAGONS, from: 0 }),
+  'two winners': () =>
+    Game.deal({ hands: ['4s147m369p28s1235z', '234678m234p56s88s', '345m567m345p5s6s22s', '19m169p19s123467z'], draws: '9p', dora: '4z' }, piled)
+      .discard(0, '4s', true).do(1, 'ron').do(2, 'ron').state,
   'three winners': () => {
     const game = Game.deal(THREE, piled);
     for (const [seat, tile] of (['5za', '4za', '7za', '6za'] as const).entries()) game.do(seat as 0, 'riichi', tile, false).pass();
@@ -49,6 +94,11 @@ export const RESULTS: Record<string, () => MatchState> = {
   },
   'four hands in tenpai': () =>
     drift(Game.deal({ hands: ['234m678p234p67s88s', '345m678m345p56s22s', '678m123s678p99p12p', '789m123p789p44z13s'] }, piled)),
+  'one hand in tenpai': () => noten([1]),
+  'two hands in tenpai': () => noten([1, 3]),
+  'three hands in tenpai': () => noten([0, 2, 3]),
+  'two Nagashi Mangan': () => nagashi([1, 2]),
+  'two Nagashi Mangan, one of the dealer': () => nagashi([0, 2]),
   'Nagashi Mangan': () => {
     const three = (kinds: string[]) => kinds.flatMap((kind) => [kind, kind, kind]);
     const terminals = three(['1m', '9m', '1p', '9p', '1s', '9s']);

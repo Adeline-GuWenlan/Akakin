@@ -217,11 +217,11 @@ test('the result in steps, for friends who come through the public link, load it
     await tile.click();
     await south.getByRole('group', { name: 'Actions' }).getByRole('button', { name: 'Ron' }).click();
     await expect(south.getByTestId('result')).toBeVisible();
-    // The link stays in the host's window, and covers nothing of the result.
+    // The link stays in the host's window, and covers nothing of the result but its title.
     await expect(host.getByTestId('result')).toBeVisible();
     const covered = await host.getByRole('region', { name: 'New link for a seat' }).evaluate((panel) => {
       const box = panel.getBoundingClientRect();
-      return [...document.querySelectorAll('.result header, .win > *, .result aside > *, .result footer > *')]
+      return [...document.querySelectorAll('.result .indicators, .win > *, .result aside > *, .result footer > *')]
         .filter((element) => {
           const { left, right, top, bottom } = element.getBoundingClientRect();
           return left < box.right && box.left < right && top < box.bottom && box.top < bottom;

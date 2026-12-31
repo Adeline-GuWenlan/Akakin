@@ -136,54 +136,84 @@ html:has(.viewport.small) { overflow: hidden; overscroll-behavior: none; }
 .phone .messages p { padding: 4px 12px; }
 .stage.phone .seat-link { left: 50%; top: 6px; width: min(500px, 100% - 110px); max-height: calc(100% - 12px); overflow-y: auto; padding: 10px 14px; gap: 8px; }
 
-/* The result of a hand fills the screen. The hands scroll on the left, the changes on the right, and below them stands the button, always
-   in sight. The gear keeps its corner. */
-.phone .overlay { inset: 0; border: 0; border-radius: 0; box-shadow: 0 0 0 1400px #10211f; padding: 6px var(--result-edge) 8px; font-size: 13px; line-height: 1.3; }
+/* The result of a hand fills the screen. The hands scroll on the left, the payments stand on the right, and below them the button, always
+   in sight. A single winning hand has a line of its own above both, and only what it is worth scrolls. The gear keeps its corner. */
+.phone .overlay { inset: 0; border: 0; border-radius: 0; box-shadow: 0 0 0 1400px #10211f; padding: 4px var(--result-edge) 5px; font-size: 13px; line-height: 1.3; }
 .phone .overlay h2 { font-size: 17px; line-height: 1.2; }
+/* The title and the rest take two lines together. */
+.phone .result header > :first-child > * { display: inline; margin-right: 8px; }
 .phone .overlay header { padding-right: 42px; align-items: center; gap: 12px; }
-.phone .overlay header p { font-size: 12px; }
-.phone .overlay .indicators { --w: 21px !important; display: flex; align-items: center; gap: 6px; }
-.phone .caption { font-size: 12px; line-height: 1.1; width: min-content; text-align: right; }
+.phone .overlay header p { font-size: 12px; line-height: 1.2; }
+.phone .overlay .indicators { --w: 21px !important; gap: 0; }
+.phone .caption { font-size: 12px; line-height: 1.1; }
+.phone .result .shuffle-id { white-space: nowrap; }
 .phone .shuffle-id code { font-family: inherit; }
 .phone .overlay button { min-height: 44px; padding: 4px 14px; font-size: 14px; }
-.phone .result { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) var(--result-changes); gap: 6px var(--result-gap); }
+.phone .result { grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr) var(--result-payments); gap: 4px var(--result-gap); }
 .phone .result header { grid-column: 1 / -1; }
-.phone .wins { grid-area: 2 / 1 / 4; gap: 10px; }
-.phone .result aside { grid-area: 2 / 2; grid-template-columns: minmax(0, 1fr); gap: 8px; min-height: 0; overflow-y: auto; }
-.phone :is(.wins, aside) { touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: 6px;
+.phone .wins { grid-area: 2 / 1 / 5; gap: 10px; }
+.phone .result aside { grid-area: 2 / 2 / 4; grid-template: minmax(min-content, 1fr) auto / minmax(0, 1fr); gap: 3px; overflow-y: auto; }
+.phone :is(.wins, .worth, aside) { touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: none; }
+.phone :is(.wins, .worth) { overflow-y: auto; min-height: 0; padding-bottom: 6px; }
+.phone :is(.wins, .worth, aside) {
   /* A shade at an edge says that there is more. The covers move with the content, and the shades do not. */
   background: linear-gradient(#10211f 40%, #10211f00) top / 100% 26px local no-repeat, linear-gradient(#10211f00, #10211f 60%) bottom / 100% 26px local no-repeat,
     radial-gradient(farthest-side at 50% 0, #ffd87a73, #ffd87a00) top / 100% 10px scroll no-repeat, radial-gradient(farthest-side at 50% 100%, #ffd87a73, #ffd87a00) bottom / 100% 10px scroll no-repeat; }
-.phone .win, .phone .crowded .win { gap: 5px 10px; }
-.phone .win h3, .phone .crowded .win h3 { font-size: 15px; gap: 8px; }
-.phone .value, .phone .crowded .value { font-size: 15px; }
+.phone :is(.wins, .win):has(> .win:only-child > .worth, > .worth):not(.several, .several *) { display: contents; }
+.phone .wins:not(.several) > .win:has(> .worth) > :is(h3, .value) { grid-area: 2 / 1 / auto / -1; }
+.phone .wins:not(.several) > .win:has(> .worth) > h3 { max-width: calc(100% - 225px); }
+.phone .wins:not(.several) > .win > .win-hand { grid-area: 3 / 1 / auto / -1; }
+.phone .wins:not(.several) > .win > .worth { grid-area: 4 / 1 / 6; align-content: start; }
+.phone .result:has(.wins:not(.several) > .win > .worth) { grid-template-rows: auto auto auto minmax(0, 1fr) auto; }
+.phone .result:has(.wins:not(.several) > .win > .worth) aside { grid-row: 4; }
+.phone .result:has(.wins:not(.several) > .win > .worth) footer { grid-row: 5; }
+.phone .win, .phone .several .win, .phone .several:has(.win:nth-child(3)) .win { grid-template: none / minmax(0, 1fr) auto; gap: 4px 10px; }
+.phone .several .win > :is(.win-hand, .worth) { grid-area: auto; grid-column: 1 / -1; }
+.phone .several .win > .value { justify-self: end; }
+.phone .win h3, .phone .several .win h3, .phone .several:has(.win:nth-child(3)) h3 { font-size: 15px; line-height: 20px; gap: 8px; }
+.phone .value, .phone .several .win > .value, .phone .several:has(.win:nth-child(3)) .value { font-size: 18px; line-height: 20px; }
+.phone .several .win > .value { font-size: 16px; }
 .phone .method { font-size: 13px; }
-.phone .win-hand { gap: 8px; }
-.phone .crowded .win > .win-hand { grid-area: auto; grid-column: 1 / -1; }
-.phone .crowded .win > .ura { grid-area: auto; grid-column: 1 / -1; justify-self: start; }
-.phone .ura, .phone .crowded .win > .ura, .phone .crowded .kans, .phone .kans { font-size: 12.5px; }
+.phone .win-hand { gap: 8px; padding-bottom: 3px; }
+.phone .worth, .phone .several .win > .worth { gap: 3px 14px; font-size: 12.5px; }
+.phone .several .worth { overflow: visible; background: none; padding: 0; }
 .phone .wilds { gap: 4px 16px; flex-wrap: wrap; }
-.phone .lines, .phone .crowded .lines { grid-template-columns: 1.35fr 1fr 1fr; gap: 0 12px; font-size: 12.5px; }
-.phone .crowded .lines dl:first-child { grid-template-columns: 1fr; gap: 1px; }
-.phone .lines dl { gap: 1px; }
+.phone .lines, .phone .lines:has(dl:first-child > :nth-child(7)), .phone .several .lines, .phone .several:has(.win:nth-child(3)) .lines { grid-template-columns: minmax(112px, 1fr) auto auto; gap: 0 10px; font-size: 13px; line-height: 1.3; }
+.phone .lines dl:first-child, .phone .several .lines dl:first-child, .phone .several:has(.win:nth-child(3)) .lines dl:first-child { grid-template-columns: 1fr; gap: 1px; }
 .phone .lines dl div { gap: 6px; }
+.phone .win.pairs { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+.phone .win:is(.drawn-hands, .four-winds), .phone .wins.special { font-size: 13px; }
 .phone .shown { gap: 2px; }
-.phone .win:has(.shown) { gap: 3px; }
 .phone .shown h3 { font-size: 13.5px; }
+.phone .win.four-winds { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.phone .wins.special { grid-auto-flow: row; gap: 10px; }
 .phone .row-of-discards { grid-template-columns: 96px auto; }
 .phone .overlay .river { --w: 21px; }
-.phone .result .changes th, .phone .result .changes td { padding: 3px 6px; font-size: 16px; }
-/* The name takes what the numbers leave. */
-.phone .result .changes th:first-child { font-size: 14px; width: 100%; max-width: 0; }
-.phone .result .changes .wind-tag { font-size: 17px; line-height: 1; }
-.phone .result .changes thead th, .phone .result .changes thead th:first-child { font-size: 12px; padding: 0 6px 1px; }
-.phone .reasons { font-size: 12px; line-height: 1.25; }
-.phone .result .reasons th, .phone .result .reasons td { padding: 1px 0 1px 5px; vertical-align: top; }
-.phone .result .reasons tbody th { width: 100%; max-width: 0; white-space: normal; overflow: visible; }
+.phone .overlay .four-winds .river { --w: 30px; }
 .phone .overlay thead th { font-size: 12px; }
-.phone .reasons caption { font-size: 12px; padding: 2px 5px 0; }
-.phone p.changes { font-size: 14px; padding: 0; }
-.phone .result footer { grid-area: 3 / 2; gap: 8px; min-height: 44px; justify-content: space-between; }
+.phone .payments, .phone .result:has(.win:nth-child(3)) .payments { grid-template-columns: minmax(0, 1fr) minmax(74px, 0.72fr) minmax(0, 1fr); gap: 4px 0; grid-auto-rows: minmax(34px, 1fr); max-height: calc(var(--rows) * 54px); }
+.phone .purse { padding: 0 5px 0 7px; gap: 0 5px; border-radius: 7px; }
+/* The wind stands beside the name only, because the points need the width. */
+.phone .purse.to { border-width: 1.5px; }
+.phone .purse .wind-tag { grid-area: 2 / 1; font-size: 16px; }
+.phone .purse .who { font-size: 12.5px; line-height: 16px; }
+.phone .purse .amounts { grid-column: 1 / -1; gap: 4px; line-height: 16px; }
+.phone .purse .points { font-size: 15px; }
+.phone .purse .chips { font-size: 12px; }
+.phone :is(.purse, .amount) .chips { gap: 2px; }
+.phone .you-tag { font-size: 12px; line-height: 14px; padding: 0 4px; }
+.phone .lane.group { --t: 6px; margin: 0; }
+.phone .lane { margin: 0 3px; padding-right: 11px; }
+.phone .lane:not(.group)::before { right: 6px; }
+.phone .lane::after { width: 8px; height: 10px; top: calc(50% - 5px); }
+/* The chips stand below the points. */
+.phone .amount { flex-direction: column; align-items: flex-end; gap: 0; padding: 0 3px; font-size: 12px; line-height: 1; }
+.phone .amount .points { font-size: 16px; }
+.phone .amount .chips { font-size: 13px; }
+.phone .no-payments { font-size: 14px; }
+.phone .notes { min-height: 0; max-width: none; font-size: 12px; line-height: 14px; gap: 1px; }
+.phone .earlier .who { max-width: 90px; }
+.phone .result footer { grid-area: 4 / 2; justify-self: stretch; gap: 8px; min-height: 44px; justify-content: space-between; }
 .phone .result [role='timer'] { width: 108px; font-size: 12.5px; }
 .phone .next { width: auto; flex: 1; }
 
@@ -206,7 +236,10 @@ html:has(.viewport.small) { overflow: hidden; overscroll-behavior: none; }
 .phone .share { gap: 4px 10px; }
 .phone .final .share label { grid-template-columns: auto 1fr; align-items: center; gap: 10px; }
 .phone .share input { height: 44px; padding: 4px 12px; font-size: 16px; }
-.stage.phone .result ~ .seat-link { bottom: auto; transform: translateX(-50%); max-height: calc(100% - 66px); }
+/* On the left, below the hand and beside the payments */
+.stage.phone .result ~ .seat-link { left: var(--result-edge); top: auto; bottom: 6px; width: calc(100% - 2 * var(--result-edge) - var(--result-gap) - var(--result-payments)); max-height: calc(100% - 52px); transform: none; padding: 6px 10px; gap: 4px 8px; font-size: 12px; line-height: 1.25; }
+.phone .result ~ .seat-link label { grid-template-columns: 1fr; gap: 1px; }
+.phone .result ~ .seat-link .share, .phone .result ~ .seat-link > button { align-self: end; align-items: end; }
 
 @media (hover: none) {
   .own-tile[aria-disabled='false']:hover { transform: none; }

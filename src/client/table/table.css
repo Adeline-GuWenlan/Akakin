@@ -127,10 +127,11 @@
 
 .stage .seat-link { position: absolute; left: 640px; top: 56px; width: 500px; transform: translateX(-50%); z-index: 6; background: #10211f;
   border: 1px solid var(--kin); border-radius: 12px; padding: 14px 18px; box-shadow: 0 8px 30px #000a; }
-/* Below the winning hand while a result shows, so that both can be read. */
-.stage .result ~ .seat-link { left: 54px; top: auto; bottom: 44px; width: 706px; transform: none; grid-template-columns: 1fr auto; align-items: end; text-align: left; }
+/* While a result shows, it lies on the title of that and leaves the dora, the hands and the payments free. */
+.stage .result ~ .seat-link { left: 38px; top: 8px; width: 716px; transform: none; padding: 8px 14px; gap: 6px 10px; grid-template-columns: 1fr auto; align-items: center; text-align: left; font-size: 13px; }
 .result ~ .seat-link p { grid-column: 1 / -1; }
-.result ~ .seat-link .share { grid-template-columns: 1fr auto; align-items: end; }
+.result ~ .seat-link .share { grid-template-columns: 1fr auto; align-items: center; }
+.result ~ .seat-link label { grid-template-columns: auto 1fr; align-items: center; gap: 10px; }
 
 /* Results */
 .overlay { position: absolute; inset: 20px 30px; z-index: 5; background: #10211f; box-shadow: 0 0 0 1400px #0a1514e0; border: 1px solid #4d766f; border-radius: 16px;
@@ -138,69 +139,81 @@
 .overlay h2 { font-size: 24px; }
 .overlay header { display: flex; justify-content: space-between; align-items: flex-start; grid-column: 1 / -1; }
 .overlay header p { color: var(--muted); }
-/* The hands are on the left. The changes are on the right, with what they are made of in small type below. */
-.result { display: grid; grid-template: auto 1fr auto / 1fr 440px; gap: 14px 24px; }
-.result header { grid-column: 1; }
+/* The hands are above, who pays whom is below, and both have the whole width. payments.css has the lower part. */
+.result { display: grid; grid-template: auto minmax(0, auto) minmax(min-content, 1fr) 38px / minmax(0, 1fr); gap: 12px; padding-bottom: 14px; }
+.result header { grid-column: 1; align-items: flex-start; gap: 26px; }
+.result header > :first-child { flex: 1; min-width: 0; }
+.result header .indicators { justify-items: start; gap: 2px; }
+/* The dora keep their place at the edge, whether there are ura or not. */
+.result .ura { order: 1; }
+.result header > .indicators { order: 2; }
 /* What comes in a later step has its place from the start, and nothing else moves. It only fades in. */
 .step { transition: opacity 350ms ease-out; }
 .step.later { opacity: 0; pointer-events: none; }
-.wins { display: grid; gap: 14px; align-content: start; overflow-y: auto; min-height: 0; }
-.win { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; justify-items: start; }
+.wins { display: grid; gap: 12px; align-content: start; min-height: 0; }
+.win { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 24px; justify-items: start; align-content: start; }
 .win > * { grid-column: 1 / -1; }
 .win > h3 { grid-area: 1 / 1; }
 .win > .value { grid-area: 1 / 2; justify-self: end; }
-.wins.crowded { gap: 9px; }
-.crowded .win { gap: 5px; padding-bottom: 7px; border-bottom: 1px solid #35564f; }
-.crowded .win:last-child { padding-bottom: 0; border-bottom: 0; }
-/* Three winners have to fit without scrolling: the ura indicators move up next to the hand, and yaku take two columns. */
-.crowded .win > .win-hand { grid-area: 2 / 1; }
-.crowded .win > .ura { grid-area: 2 / 2; justify-self: end; font-size: 13px; }
-.crowded .lines { grid-template-columns: 2.4fr 1fr 1fr; gap: 0 20px; }
-.crowded .lines dl:first-child { grid-template-columns: 1fr 1fr; gap: 1px 18px; }
-.win h3 { display: flex; align-items: baseline; gap: 14px; font-size: 19px; width: 100%; white-space: nowrap; }
+.win h3 { display: flex; align-items: baseline; gap: 14px; font-size: 24px; line-height: 1.25; width: 100%; white-space: nowrap; }
 .who, .method { overflow: hidden; text-overflow: ellipsis; }
-.crowded .win h3 { font-size: 16px; }
-.method { color: var(--muted); font-weight: 400; }
-.value { color: var(--kin); font-size: 19px; }
-.crowded .value { font-size: 16px; }
-.win-hand { display: flex; align-items: flex-end; gap: 14px; padding-bottom: 4px; }
+.method { color: var(--muted); font-weight: 400; font-size: 19px; }
+.value { color: var(--kin); font-size: 32px; line-height: 1; white-space: nowrap; }
+.win-hand { display: flex; align-items: flex-end; gap: 14px; padding-bottom: 5px; }
 .winning .tile { outline: 2px solid var(--kin); outline-offset: 1px; }
-.wilds, .wilds span, .ura { display: flex; align-items: center; gap: 8px; }
+.worth { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 28px; width: 100%; font-size: 16px; }
+.wilds, .wilds span { display: flex; align-items: center; gap: 8px; }
 .wilds { gap: 24px; }
 .kans { display: flex; flex-wrap: wrap; gap: 2px 22px; color: var(--muted); }
 .kans strong { color: var(--text); }
-.crowded .kans { font-size: 13px; }
-.lines { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 0 30px; width: 100%; }
-.lines dl { align-content: start; display: grid; gap: 2px; }
+.lines { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 0 32px; width: 100%; font-size: 21px; line-height: 1.45; }
+/* A long list */
+.lines:has(dl:first-child > :nth-child(7)) { font-size: 18px; line-height: 1.35; }
+.lines dl { align-content: start; display: grid; gap: 1px; }
+.lines dl:first-child { grid-template-columns: 1fr 1fr; gap: 1px 32px; }
 .lines dl div { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px solid #28443f; }
-.lines { font-size: 16px; }
-.crowded .lines { font-size: 13px; }
-.crowded .lines dl { gap: 1px; }
 .lines dd { color: var(--kin); white-space: nowrap; }
-.shown { display: grid; gap: 10px; }
+/* Two or three winners fit without scrolling, because the value and the lists stand beside each hand. */
+.several .win { grid-template: auto 1fr / 606px minmax(0, 1fr); gap: 5px 24px; }
+.several .win + .win { border-top: 1px solid #35564f; padding-top: 10px; }
+.several .win > .win-hand { grid-area: 2 / 1; align-self: start; }
+.several .win > .value { justify-self: start; font-size: 24px; line-height: 1.25; }
+.several .win > .worth { grid-area: 2 / 2; align-self: start; gap: 2px 20px; font-size: 14px; line-height: 1.25; }
+.several .win h3 { font-size: 20px; line-height: 30px; }
+.several .method { font-size: 16px; }
+.several .lines { grid-template-columns: minmax(0, 1fr) auto auto; gap: 0 16px; font-size: 16px; line-height: 1.35; }
+.several .lines dl:first-child { grid-template-columns: 1fr 1fr; gap: 1px 16px; }
+.result:has(.win:nth-child(3)) { row-gap: 8px; }
+.several:has(.win:nth-child(3)) { gap: 6px; }
+.several:has(.win:nth-child(3)) .win { grid-template-columns: 510px minmax(0, 1fr); gap: 2px 18px; }
+.several:has(.win:nth-child(3)) :is(h3, .value) { line-height: 26px; }
+.several:has(.win:nth-child(3)) .lines, .several .lines:has(dl:first-child > :nth-child(7)) { gap: 0 12px; font-size: 13.5px; line-height: 1.25; }
+.several:has(.win:nth-child(3)) .lines dl:first-child { column-gap: 12px; grid-template-columns: auto auto; }
+.several:has(.win:nth-child(3)) .win + .win { padding-top: 6px; }
+/* A draw */
+.win:is(.drawn-hands, .four-winds), .wins.special { font-size: 17px; }
+/* Two of its hands stand next to each other. */
+.win.pairs { grid-template-columns: 1fr 1fr; gap: 12px 40px; }
+.win.pairs .shown { grid-column: auto; }
+.shown { display: grid; gap: 6px; }
+.pairs .shown h3 { font-size: 19px; }
+.win.four-winds { grid-template-columns: repeat(4, 1fr); }
+.win.four-winds .row-of-discards { grid-column: auto; grid-template-columns: 1fr; gap: 6px; }
+.four-winds .river { --w: 48px; }
+.wins.special { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 32px; }
 .row-of-discards { display: grid; grid-template-columns: 170px auto; align-items: center; }
+
 .row-of-discards h4 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 12px; }
 .overlay table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
 .overlay th, .overlay td { padding: 6px 8px; text-align: right; border-bottom: 1px solid #28443f; }
 .overlay th:first-child { text-align: left; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.overlay .chip-lines th { max-width: 78px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.overlay .chip-lines th:first-child { max-width: none; }
 .overlay thead th { color: var(--muted); font-weight: 400; font-size: 13px; }
 .overlay tr.you { background: #24433f; }
 .gain { color: #8fe0ae; }
 .loss { color: #ff9a8d; }
 .even { color: var(--muted); }
-.result aside { grid-area: 1 / 2 / 3; display: grid; gap: 20px; align-content: start; }
-p.changes { font-size: 17px; padding-top: 4px; }
-.result .changes th, .result .changes td { padding: 7px 10px; font-size: 21px; font-weight: 700; }
-.result .changes th:first-child { max-width: 236px; font-size: 17px; }
-.result .changes thead th, .result .changes thead th:first-child { padding: 0 10px 5px; font-size: 13px; font-weight: 400; }
-.reasons { font-size: 13px; line-height: 1.3; }
-.result .reasons th, .result .reasons td { padding: 2px 10px; border-bottom-color: #1d3532; }
-.result .reasons th { font-weight: 400; color: var(--muted); }
-.result .reasons th:first-child { max-width: none; }
-.reasons caption { caption-side: bottom; text-align: left; color: var(--muted); padding: 4px 10px 0; }
-.result footer { grid-column: 1 / -1; display: flex; justify-content: flex-end; align-items: center; gap: 18px; min-height: 38px; }
+/* The notes of the payments share the last line with it. */
+.result footer { grid-area: 4 / 1; justify-self: end; display: flex; justify-content: flex-end; align-items: center; gap: 18px; }
 .result footer p { color: var(--muted); }
 /* Both are as wide as their longest text, so that the countdown stays where it is. */
 .result [role='timer'] { width: 124px; font-variant-numeric: tabular-nums; }

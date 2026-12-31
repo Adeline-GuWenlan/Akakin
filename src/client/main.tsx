@@ -7,6 +7,7 @@ import './style.css';
 import './table/table.css';
 import './table/middle.css';
 import './table/look.css';
+import './table/payments.css';
 import './table/phone.css';
 
 const session = new Session();

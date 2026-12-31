@@ -2,7 +2,8 @@
 import { expect } from 'vitest';
 import { heldTiles, pendingSeats, remaining, timeoutAction } from '../../src/engine/legal';
 import { TILES, type TileId } from '../../src/engine/tiles';
-import type { MatchState } from '../../src/engine/types';
+import { paymentsOf } from '../../src/client/table/settlement';
+import type { HandResult, MatchState } from '../../src/engine/types';
 import { DEAD_WALL } from '../../src/engine/wall';
 import { SEATS } from '../../src/shared/seats';
 
@@ -22,7 +23,23 @@ export function tilesInPlay(state: MatchState): TileId[] {
   ];
 }
 
+/** Who pays whom, as the result shows it, and the sticks add up to what the hand has changed. */
+export function checkPayments(result: HandResult): void {
+  const { payments, earlier, sticks } = paymentsOf(result);
+  const points = SEATS.map(() => 0);
+  const chips = SEATS.map(() => 0);
+  for (const { from, to, points: paid, chips: given } of [...payments, ...earlier]) {
+    if (paid < 0 || given < 0 || paid + given === 0) throw new Error('A payment of nothing.');
+    for (const seat of from) (points[seat]! -= paid / from.length, chips[seat]! -= given / from.length);
+    for (const seat of to) (points[seat]! += paid / to.length, chips[seat]! += given / to.length);
+  }
+  for (const stick of sticks) points[stick.to]! += stick.points;
+  if (points.join() !== result.pointDeltas.join()) throw new Error(`The payments make ${points}, not ${result.pointDeltas}.`);
+  if (chips.join() !== result.chipDeltas.join()) throw new Error(`The payments make ${chips} chips, not ${result.chipDeltas}.`);
+}
+
 export function checkState(state: MatchState): void {
+  if (state.result) checkPayments(state.result);
   if (tilesInPlay(state).sort().join() !== ALL) throw new Error('The 136 tiles are not conserved.');
   if (sum(state.points) + 1000 * state.bets !== 100_000) throw new Error('Points and riichi bets are not conserved.');
   if (sum(state.chips) !== 4 * 20) throw new Error('Chips are not conserved.');
