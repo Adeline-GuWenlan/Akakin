@@ -52,7 +52,7 @@ html:has(.viewport.small) { overflow: hidden; overscroll-behavior: none; }
 .phone .seat-area { left: var(--centre-x); }
 .phone .river { --w: inherit; left: calc(-3 * var(--river) - 2.5px); top: calc(var(--middle-height) / 2); }
 .phone :is(.left, .right) .river { top: calc(var(--middle-width) / 2); }
-.phone .tile.latest { outline-width: 1.5px; outline-offset: 0; }
+.phone :is(.tile.latest, .gold) { outline-width: 1.5px; outline-offset: 0; }
 .phone .strip { display: flex; flex-flow: row-reverse wrap; align-content: flex-start; align-items: flex-end; justify-content: flex-start; gap: 2px 5px; top: calc(var(--side) + var(--side-row)); }
 .phone .top .strip { top: auto; bottom: calc(2px - var(--centre)); flex-wrap: wrap-reverse; }
 .phone .seat-area .strip::before, .phone .seat-area .strip::after { content: none; }

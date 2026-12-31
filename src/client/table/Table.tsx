@@ -13,6 +13,7 @@ import { Hand } from './Hand';
 import { Middle, Player } from './Middle';
 import { ResultScreen } from './Result';
 import { Back, PointedKind, ShinyKinds, Tile, kindAt, tileSize } from './Tile';
+import { Moves } from './Moves';
 import { CALLS, count } from './labels';
 import { PhoneContext, arrange, meldLength, phoneStyle, riverTile, useFit, type Fit, type Laid, type Phone } from './phone';
 import { lying, type RiverTile } from './river';
@@ -67,6 +68,7 @@ export function Table(props: TableProps) {
                 {!table.result && <Hand key={table.shuffleId} session={session} state={state} room={room} table={table} />}
               </ShinyKinds>
               <Banners table={table} />
+              <Moves table={table} online={state.online} scale={fit.scale} phone={phone !== null} />
               {table.result && !table.final && <ResultScreen key={table.shuffleId} {...props} result={table.result} />}
               {table.final && <FinalScreen {...props} final={table.final} />}
               <SeatLinkPanel session={session} state={state} room={room} />

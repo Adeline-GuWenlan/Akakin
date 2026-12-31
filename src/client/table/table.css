@@ -138,6 +138,13 @@
 .result ~ .seat-link .share { grid-template-columns: 1fr auto; align-items: center; }
 .result ~ .seat-link label { grid-template-columns: auto 1fr; align-items: center; gap: 10px; }
 
+/* Tiles on their way (Moves.tsx), above all others and below the banners, the buttons and a result. The shadows of drawn tiles lie on the felt. */
+.moves { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.moves.under { z-index: -1; }
+.moves > * { position: absolute; left: 0; top: 0; will-change: transform; }
+.shade { width: var(--w); height: calc(var(--w) * 4 / 3); border-radius: calc(var(--w) * 0.11); background: #000; opacity: 0; }
+.gold { position: absolute; inset: 0; border-radius: inherit; outline: 2px solid var(--kin); outline-offset: 1px; }
+
 /* Results */
 .overlay { position: absolute; inset: 20px 30px; z-index: 5; background: #10211f; box-shadow: 0 0 0 1400px #0a1514e0; border: 1px solid #4d766f; border-radius: 16px;
   padding: 18px 24px; }
