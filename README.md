@@ -3,8 +3,8 @@
 A four-player Akakin Mahjong client. One player's computer runs the game. Everybody plays in an ordinary browser window, on
 that computer or anywhere else.
 
-It plays complete matches: every call, Riichi and Open Riichi, a clock with the time you choose, full scoring with chips, final placements
-and a rematch.
+It plays complete matches: every call, Riichi and Open Riichi, a clock with the time you choose, full scoring with chips,
+final placements and a rematch.
 
 ![The table during a hand](docs/table.png)
 
@@ -217,10 +217,9 @@ copy made with `git clone`, not in a downloaded ZIP. A copy from before this fea
 - **Special tiles:** they look like the ordinary ones in other colors. Red tiles are red, the Aka Chun is orange, gold tiles
   are gold and black, and each coin of the Prismatic 5p has its own color. A dot marks the two red tiles that can be wild:
   Shiro Pocchi and the Aka Chun ([all of them](docs/ASSETS.md)).
-- **Results** come in steps: the hand with the dora and, after a riichi, the ura beside them, then the yaku and the value, then below who
-  pays whom. The amounts move to the winner, and the points and chips count to their new values. Players without a change are not
-  listed. Click anywhere on the result, or press Enter or Space, to see the rest at
-  once. The next hand starts when all four players continue, or after 75 seconds.
+- **Results** come in steps: the hand with the dora and, after a riichi, the ura beside them, then the yaku and the value,
+  then below who pays whom. The amounts move to the winner, and the points and chips count to their new values. Players without a
+  change are not listed. Click anywhere on the result, or press Enter or Space, to see the rest at once. The next hand starts when all four players continue, or after 75 seconds.
 - **Rematch:** after the final standings all four players press **Rematch**, and the host presses **Start rematch**.
 
 The table is made for windows of 1280×720 and larger, and scales to fit smaller ones. A window with a side below 500 pixels gets a
