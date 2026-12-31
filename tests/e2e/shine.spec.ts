@@ -1,8 +1,8 @@
 /** The light that passes over the dora, for a player who wants it. */
 import type { Page } from '@playwright/test';
-import { doraFrom, isRed, isTileId, kindOf, type TileId } from '../../src/engine/tiles';
+import { TILES, doraFrom, isRed, isSpecial, isTileId, kindOf, type TileId } from '../../src/engine/tiles';
 import { expect, test } from './fixtures';
-import { POSITIONS, paint } from './painted';
+import { POSITIONS, paint, paintedRoom, show } from './painted';
 
 const choose = async (page: Page, name: 'On' | 'Off') => {
   await page.getByRole('button', { name: 'Table settings' }).click();
@@ -37,7 +37,7 @@ test('nothing shines until a player asks for it, and then every dora does and no
   await expect(page.locator('.stage .shine')).toHaveCount(0);
 });
 
-test('the light takes between one and a half and two seconds, and passes over all dora at once', async ({ page, origin }) => {
+test('the light takes between one and a half and two seconds, comes back after 3.7, and passes over all dora at once', async ({ page, origin }) => {
   await paint(page, origin, { ...POSITIONS['large numbers']!, dora: 5 });
   for (const wait of [0, 900]) {
     // Whenever a light appears, it counts from the same moment. So a dora that is drawn later joins the others.
@@ -47,17 +47,72 @@ test('the light takes between one and a half and two seconds, and passes over al
       all.map((light) => {
         const [animation] = light.getAnimations({ subtree: true });
         const effect = animation!.effect as KeyframeEffect;
-        return { pass: effect.getKeyframes()[1]!.computedOffset * Number(effect.getComputedTiming().duration), start: animation!.startTime, runs: animation!.playState };
+        return { pass: effect.getKeyframes()[1]!.computedOffset * Number(effect.getComputedTiming().duration), cycle: effect.getComputedTiming().duration, start: animation!.startTime, runs: animation!.playState };
       }),
     );
     expect(lights.length).toBeGreaterThan(3);
-    for (const { pass, start, runs } of lights) {
+    for (const { pass, cycle, start, runs } of lights) {
       expect(pass).toBeGreaterThanOrEqual(1500);
       expect(pass).toBeLessThanOrEqual(2000);
+      expect(cycle).toBe(3700);
       expect({ start, runs }).toEqual({ start: 0, runs: 'running' });
     }
     await choose(page, 'Off');
   }
+});
+
+test('the light can be seen on every kind and on every special tile, about equally well', async ({ page, origin }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await paint(page, origin, {});
+  await choose(page, 'On');
+  const change: Record<string, number> = {};
+  for (let first = 0; first < 34; first += 5) {
+    // Five kinds are dora at once: the special tiles of each, and one ordinary tile.
+    const kinds = [0, 1, 2, 3, 4].map((more) => (first + more) % 34);
+    const tiles = kinds.flatMap((kind) => {
+      const all = TILES.filter((tile) => kindOf(tile) === kind);
+      return [...all.filter(isSpecial), all.find((tile) => !isSpecial(tile))!];
+    });
+    const room = paintedRoom({ rivers: [1, 0, 0, 0] });
+    room.table!.doraIndicators = kinds.map((kind) => TILES.findLast((tile) => doraFrom(tile) === kind)!);
+    room.table!.players[0]!.discards = tiles.map((tile) => ({ tile, drawn: false, riichi: false, calledBy: null }));
+    await show(page, origin, room);
+    // Only the river is in the pictures.
+    const clip = { x: 540, y: 448, width: 210, height: 190 };
+    const boxes = await page.locator('.seat-area.bottom .river .tile').evaluateAll((all, { x: left, y: top }) =>
+      all.map((tile) => { const { x, y, width, height } = tile.getBoundingClientRect(); return { name: (tile as HTMLElement).dataset.tile!, x: x - left, y: y - top, width, height }; }), clip);
+    expect(boxes).toHaveLength(tiles.length);
+    const shots: string[] = [];
+    for (let i = 0; i <= 6; i++) {
+      await page.evaluate((part) => {
+        for (const light of document.querySelectorAll('.stage .shine')) {
+          const [animation] = light.getAnimations({ subtree: true });
+          animation!.pause();
+          animation!.currentTime = 1598 * part;
+        }
+      }, i / 6);
+      shots.push((await page.screenshot({ clip })).toString('base64'));
+    }
+    // How much the average pixel of the tile differs from the tile without light, at the moment when it differs most
+    Object.assign(change, await page.evaluate(async ([shots, boxes]) => {
+      const canvases = await Promise.all(shots.map(async (shot) => {
+        const image = await createImageBitmap(new Blob([Uint8Array.from(atob(shot), (c) => c.charCodeAt(0))]));
+        const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+        canvas.drawImage(image, 0, 0);
+        return canvas;
+      }));
+      return Object.fromEntries(boxes.map(({ name, x, y, width, height }) => {
+        const [rest, ...lit] = canvases.map((canvas) => canvas.getImageData(Math.ceil(x), Math.ceil(y), Math.floor(width) - 1, Math.floor(height) - 1).data);
+        return [name, Math.max(...lit.map((data) => data.reduce((sum, value, i) => sum + Math.abs(value - rest![i]!), 0) / (data.length * 0.75)))];
+      }));
+    }, [shots, boxes] as const));
+  }
+  expect(new Set(Object.keys(change).filter((tile) => isTileId(tile) && isSpecial(tile))).size).toBe(17);
+  expect(new Set(Object.keys(change).map((tile) => kindOf(tile as TileId))).size).toBe(34);
+  const all = Object.values(change);
+  test.info().annotations.push({ type: 'change', description: JSON.stringify(change) });
+  expect(Math.min(...all), JSON.stringify(change)).toBeGreaterThan(13);
+  expect(Math.max(...all) / Math.min(...all), JSON.stringify(change)).toBeLessThan(2);
 });
 
 test('nothing moves for a player whose system asks for less motion', async ({ page, origin }) => {

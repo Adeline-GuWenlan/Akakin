@@ -55,6 +55,7 @@ html:has(.viewport.small) { overflow: hidden; overscroll-behavior: none; }
 .phone .tile.latest { outline-width: 1.5px; outline-offset: 0; }
 .phone .strip { display: flex; flex-flow: row-reverse wrap; align-content: flex-start; align-items: flex-end; justify-content: flex-start; gap: 2px 5px; top: calc(var(--side) + var(--side-row)); }
 .phone .top .strip { top: auto; bottom: calc(2px - var(--centre)); flex-wrap: wrap-reverse; }
+.phone .seat-area .strip::before, .phone .seat-area .strip::after { content: none; }
 .phone .strip :is(.backs, .melds) { display: contents; }
 /* In the middle of their side, whatever room the lines beside them have */
 .phone .row-of-backs { position: absolute; left: calc(-1 * var(--strip-left)); top: calc(-1 * var(--side-row)); transform: translateX(-50%); display: flex; gap: 1px; }
@@ -71,7 +72,6 @@ html:has(.viewport.small) { overflow: hidden; overscroll-behavior: none; }
 .phone .strip .meld:nth-last-child(2) { order: 2; }
 .phone .strip .meld:nth-last-child(3) { order: 3; }
 .phone .strip .meld:nth-last-child(4) { order: 4; }
-.phone .called-stack .tile + .tile { margin-top: calc(var(--w) * -0.62); }
 
 .phone .hand-info { left: 8px; top: 8px; gap: 4px; }
 .phone .indicators .tiles { gap: 2px; }
@@ -86,7 +86,7 @@ html:has(.viewport.small) { overflow: hidden; overscroll-behavior: none; }
 .phone .top .words { left: calc(var(--centre-x) + max(var(--river-half) + 8px, 82px)); right: calc(var(--gear) + 6px); top: 3px; width: auto; grid-template-columns: minmax(0, max-content) max-content; gap: 3px 8px; }
 /* Beside the tiles that the player on the right may have there */
 .phone .top .words button { grid-column: 1 / -1; width: min(78px, var(--side) + var(--side-row) - max(var(--river-half) + 8px, 82px) - 3px); padding: 1px; font-size: 11px; }
-.phone .bottom .words { left: 8px; top: calc(var(--hand-top) + 4px); bottom: auto; width: calc(var(--hand-left) - 16px); }
+.phone .bottom .words { left: 8px; top: calc(var(--hand-top) + 4px); width: calc(var(--hand-left) - 16px); justify-items: start; text-align: left; }
 .phone .words h3 { gap: 5px; }
 .phone :is(.offline-tag, .link-tag) { font-size: 12px; }
 .phone .active .player-name { text-decoration-thickness: 1.5px; text-underline-offset: 3px; }

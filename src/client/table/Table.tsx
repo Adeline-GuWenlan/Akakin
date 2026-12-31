@@ -14,7 +14,7 @@ import { Middle, Player } from './Middle';
 import { ResultScreen } from './Result';
 import { Back, PointedKind, ShinyKinds, Tile, kindAt, tileSize } from './Tile';
 import { CALLS, count } from './labels';
-import { PhoneContext, arrange, phoneStyle, riverTile, useFit, type Fit, type Laid, type Phone } from './phone';
+import { PhoneContext, arrange, meldLength, phoneStyle, riverTile, useFit, type Fit, type Laid, type Phone } from './phone';
 import { lying, type RiverTile } from './river';
 
 export interface TableProps {
@@ -147,11 +147,18 @@ function SeatArea({ room, table, seat, latest }: { room: RoomView; table: TableV
       {position !== 'bottom' && (
         <div className="strip" style={laid ? ({ left: laid.left, width: laid.length, '--strip-left': `${laid.left}px` } as CSSProperties) : undefined}>
           <Concealed player={player} laid={laid} label={`${nameOf(room, seat)}: hand`} />
-          <Melds player={player} width={laid?.tile ?? 30} label={`${nameOf(room, seat)}: melds`} />
+          <Melds player={player} width={laid?.tile ?? (position === 'top' ? 30 : sideMelds(player))} label={`${nameOf(room, seat)}: melds`} />
         </div>
       )}
     </div>
   );
+}
+
+/** At the sides, a row with three or four kans has smaller ones, so that it ends above your prompt, also with a drawn tile. */
+function sideMelds({ melds, concealedCount }: PlayerView): number {
+  const length = (tile: number) => melds.reduce((sum, meld) => sum + 5 + meldLength(meld, tile), 0);
+  const room = 540 - 25 * concealedCount - 39 - length(0);
+  return Math.min(30, Math.floor(room / (length(1) - length(0))));
 }
 
 /** What an Open Riichi shows lies in the middle, wherever it is in the real hand. An odd back more lies on the right. */
@@ -220,7 +227,7 @@ export function Melds({ player, width, label }: { player: Pick<PlayerView, 'seat
   );
 }
 
-/** The called tile lies sideways, on the side of the player who discarded it. */
+/** The called tile lies sideways, on the side of the player who discarded it. The one that makes a pon a kan stands with the others. */
 function MeldTiles({ meld, seat }: { meld: Meld; seat: Seat }) {
   let tiles: ReactNode[];
   if (meld.type === 'ankan') {
@@ -233,18 +240,11 @@ function MeldTiles({ meld, seat }: { meld: Meld; seat: Seat }) {
       ...(last ? [<Back key="last" />] : []),
     ];
   } else {
-    const added = meld.type === 'kakan' ? meld.tiles.at(-1)! : null;
-    const own = meld.tiles.filter((tile) => tile !== meld.called && tile !== added);
-    const called = (
-      <span key="called" className="called-stack">
-        {added && <Tile tile={added} className="sideways" />}
-        <Tile tile={meld.called!} className="sideways" />
-      </span>
-    );
+    const own = meld.tiles.filter((tile) => tile !== meld.called);
     const source = (meld.from! - seat + 4) % 4;
     const at = source === 3 ? 0 : source === 2 ? 1 : own.length;
     tiles = sortTiles(own).map((tile) => <Tile key={tile} tile={tile} />);
-    tiles.splice(at, 0, called);
+    tiles.splice(at, 0, <Tile key="called" tile={meld.called!} className="sideways" />);
   }
   return (
     <span className="meld" data-meld={meld.type}>

@@ -3,6 +3,7 @@
  * has tiles too small to read and to tap. Your own hand comes first, then the rivers, and the middle takes the rest.
  */
 import { createContext, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import type { Meld } from '../../engine/scoring/types';
 import type { PlayerView } from '../../engine/view';
 import type { Position } from '../../shared/seats';
 
@@ -88,9 +89,13 @@ type Open = Pick<PlayerView, 'melds' | 'shown'>;
 const MELD_GAP = 5;
 const LINE_GAP = 2;
 
+/** How long a meld is: all kans but a closed one have a tile that lies sideways, as every other meld has. */
+export const meldLength = ({ type }: Pick<Meld, 'type'>, tile: number): number =>
+  type === 'ankan' ? 4 * tile + 3 : type === 'daiminkan' || type === 'kakan' ? (13 / 3) * tile + 3 : (10 / 3) * tile + 2;
+
 /** How many lines this takes. Melds are not broken, a shown hand may be. */
 export function linesOf({ melds, shown }: Open, tile: number, length: number): number {
-  const parts = melds.map(({ type }) => (type === 'ankan' ? 4 * tile + 3 : type === 'daiminkan' ? (13 / 3) * tile + 3 : (10 / 3) * tile + 2));
+  const parts = melds.map((meld) => meldLength(meld, tile));
   let lines = 0, used = Infinity;
   const add = (part: number) => {
     if (used + MELD_GAP + part <= length) used += MELD_GAP + part;
