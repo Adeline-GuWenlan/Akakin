@@ -44,11 +44,15 @@ export const WINDS = ['东', '南', '西', '北'] as const;
 
 export const seatCard = (page: Page, seat: number) => page.getByTestId(`seat-${seat}`);
 
-/** Four pages of ONE browser context, so they share cookies and local storage. Or the guests come from other contexts. */
-export async function seatFour(context: BrowserContext, origin: string, guestContexts = [context, context, context]): Promise<Page[]> {
+/**
+ * Four pages of ONE browser context, so they share cookies and local storage. Or the guests come from other contexts. `choose`
+ * may change what the start page offers.
+ */
+export async function seatFour(context: BrowserContext, origin: string, guestContexts: Pick<BrowserContext, 'newPage'>[] = [context, context, context], choose = async (_host: Page) => {}): Promise<Page[]> {
   const host = await context.newPage();
   await host.goto(origin);
   await host.getByLabel('Your name').fill('Player 0');
+  await choose(host);
   await host.getByRole('button', { name: 'Create room' }).click();
   await expect(host.getByTestId('lobby')).toBeVisible();
   const link = await host.getByLabel('Join link').inputValue();
