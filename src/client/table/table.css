@@ -157,7 +157,8 @@
 .win > .value { grid-area: 1 / 2; justify-self: end; }
 .win h3 { display: flex; align-items: baseline; gap: 14px; font-size: 24px; line-height: 1.25; width: 100%; white-space: nowrap; }
 .who, .method { overflow: hidden; text-overflow: ellipsis; }
-.method { color: var(--muted); font-weight: 400; font-size: 19px; }
+/* The name of the winner matters more than the rest of the line. */
+.method { flex-shrink: 6; color: var(--muted); font-weight: 400; font-size: 19px; }
 .value { color: var(--kin); font-size: 32px; line-height: 1; white-space: nowrap; }
 .win-hand { display: flex; align-items: flex-end; gap: 14px; padding-bottom: 5px; }
 .winning .tile { outline: 2px solid var(--kin); outline-offset: 1px; }
