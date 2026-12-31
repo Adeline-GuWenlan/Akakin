@@ -4,7 +4,9 @@ import type { HandResult } from '../../src/engine/types';
 import type { RoomView, ServerMessage } from '../../src/shared/protocol';
 import { JUNK, type Deal } from '../support/deal';
 import { expect, showAll, test, type RiggedTable } from './rigged';
-import { FITS, RON, fits, watch } from './settlement';
+import { show } from './painted';
+import { RESULTS, roomOf } from './screens';
+import { FITS, RON, fits, paymentsOn, pursesOn, watch } from './settlement';
 
 const NINE: Deal = { hands: ['19m19p19s1234z258m', JUNK[1], JUNK[2], JUNK[3]], draws: '8p' };
 const THREE: Deal = {
@@ -35,6 +37,49 @@ const value = (page: Page) => page.getByTestId('value');
 const aside = (page: Page) => page.getByTestId('result').locator('aside');
 const next = (page: Page) => page.getByTestId('result').getByRole('button', { name: 'Next hand' });
 
+/** The window goes into the background, and comes back. */
+const glanceAway = (page: Page) =>
+  page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    Object.defineProperty(document, 'hidden', { value: false, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+
+interface Jump {
+  payer: number[];
+  winner: number[];
+  ms: number;
+  times: number;
+}
+
+/** What the points of seats 0 and 1 show from the last step on, for two seconds. Each value counts once. */
+const jump = (page: Page): Promise<Jump> =>
+  page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const seen = { payer: [] as number[], winner: [] as number[], ms: 0, times: 0 };
+        let start = 0, from = 0;
+        const read = (seat: number, values: number[]) => {
+          const value = Number(document.querySelector(`[data-testid="purse-${seat}"] .points`)!.textContent!.replace(/\D/g, ''));
+          if (values.at(-1) !== value) values.push(value);
+        };
+        const look = (now: number) => {
+          if (document.querySelector('.result aside:not(.later)')) {
+            start ||= now;
+            read(0, seen.payer);
+            read(1, seen.winner);
+            const jumping = document.querySelector('.jumping') !== null;
+            if (jumping && !from) (from = now, seen.times++);
+            if (!jumping && from) (seen.ms = now - from, from = 0);
+            if (now - start > 2_000) return resolve(seen);
+          }
+          requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      }),
+  );
+
 test('one winner: the hand, then its value, then the changes with the button, and nothing moves', async ({ table }) => {
   const pages = await table.open([RON]);
   // One window wants no motion. It has the same steps, but nothing fades.
@@ -47,12 +92,13 @@ test('one winner: the hand, then its value, then the changes with the button, an
   await expect(next(pages[0]!)).toBeHidden();
   // Screen readers have everything from the start, in the order of the steps, and no step is announced.
   const spoken = await pages[0]!.getByTestId('result').ariaSnapshot();
-  const words = ['Dora indicators', 'Ron from Player 0', 'Winning tile', '2 han, 30 fu', 'Pinfu', 'No dora', 'No chips', '−2,000', '+2,000'];
+  const words = ['Dora indicators', 'Ron from Player 0', 'Winning tile', '2 han, 30 fu', 'Pinfu', 'No dora', 'No chips', '23,000', 'Player 0 pays Player 1', '27,000'];
   expect(words.map((word) => spoken.indexOf(word))).toEqual(words.map((word) => spoken.indexOf(word)).toSorted((a, b) => a - b));
   expect(words.filter((word) => !spoken.includes(word))).toEqual([]);
   await expect(pages[0]!.getByTestId('result').locator('[aria-live], [role="status"], [role="alert"]')).toHaveCount(0);
   await expect(value(pages[0]!)).toHaveCSS('transition-duration', '0.35s');
   await expect(value(pages[3]!)).toHaveCSS('transition-property', 'none');
+  const jumps = [pages[0]!, pages[3]!].map(jump);
 
   for (const { order, at, moved, timer } of await Promise.all(watching)) {
     expect(order).toEqual(['hand', 'value', 'changes', 'button']);
@@ -64,6 +110,53 @@ test('one winner: the hand, then its value, then the changes with the button, an
     expect(timer).toBe(true);
   }
   await expect(aside(pages[0]!)).toHaveCSS('opacity', '1');
+
+  // The points count from the old values to the new ones, once and in about a second.
+  const [counted, still] = (await Promise.all(jumps)) as [Jump, Jump];
+  expect(counted.payer[0]).toBe(25_000);
+  expect(counted.payer.at(-1)).toBe(23_000);
+  expect(counted.payer).toEqual(counted.payer.toSorted((a, b) => b - a));
+  expect(counted.winner[0]).toBe(25_000);
+  expect(counted.winner.at(-1)).toBe(27_000);
+  expect(counted.winner).toEqual(counted.winner.toSorted((a, b) => a - b));
+  expect(counted.payer.length).toBeGreaterThan(4);
+  expect(counted.ms).toBeGreaterThan(800);
+  expect(counted.ms).toBeLessThan(1_600);
+  expect(counted.times).toBe(1);
+  // Nothing moves for whoever wants it so.
+  expect(still).toEqual({ payer: [23_000], winner: [27_000], ms: 0, times: 0 });
+  expect(await pursesOn(pages[0]!)).toEqual({ 0: '23,000 20', 1: '27,000 20' });
+});
+
+test('the counting ends at the exact values at once after a click, a key, a reload or a look at something else', async ({ table }) => {
+  const pages = (await table.open([RON])) as [Page, Page, Page, Page];
+  await ron(table);
+  await Promise.all(
+    pages.map(async (page, seat) => {
+      await page.waitForFunction(() => document.querySelector('.jumping') !== null, null, { polling: 'raf' });
+      if (seat === 0) await page.getByTestId('result').getByRole('heading', { level: 2 }).click();
+      if (seat === 1) await page.keyboard.press('Enter');
+      if (seat === 2) {
+        // The server's clock stands at 4 seconds: in the middle of the jump.
+        table.time.advance(4_000);
+        await page.reload();
+      }
+      if (seat === 3) await glanceAway(page);
+      await expect(next(page)).toBeVisible();
+      expect(await page.locator('.jumping').count()).toBe(0);
+      expect(await pursesOn(page)).toEqual({ 0: '23,000 20', 1: '27,000 20' });
+      expect(await page.locator('.amount').evaluate((amount) => amount.getAnimations().length)).toBe(0);
+    }),
+  );
+  for (const page of pages) await expect(page.getByText('Waiting for the other players')).toHaveCount(0);
+});
+
+test('the button works while the points still count', async ({ table }) => {
+  const pages = await table.open([RON]);
+  await ron(table);
+  await pages[0]!.waitForFunction(() => document.querySelector<HTMLElement>('.jumping') && (document.querySelector<HTMLElement>('.next button')!.click(), true), null, { polling: 'raf' });
+  await expect(pages[0]!.getByText('Waiting for the other players')).toBeVisible();
+  expect(await pursesOn(pages[0]!)).toEqual({ 0: '23,000 20', 1: '27,000 20' });
 });
 
 test('three winners: one hand after the other, and everything within ten seconds', async ({ table }) => {
@@ -78,6 +171,20 @@ test('three winners: one hand after the other, and everything within ten seconds
     expect(at.button).toBeLessThan(10_200);
     expect(moved).toEqual([]);
   }
+});
+
+test('the ura come with the first winner who had a riichi, and the dora stay where they are', async ({ page, origin }) => {
+  const room = roomOf(RESULTS['three winners']!(), { elapsed: 0 });
+  room.table!.result!.wins[0]!.uraIndicators = [];
+  await show(page, origin, room);
+  const [ura, dora] = [page.locator('.result .ura'), page.locator('.result header > .indicators')];
+  await expect(value(page).first()).toHaveCSS('opacity', '1');
+  await expect(ura).toHaveCSS('opacity', '0');
+  const before = await dora.boundingBox();
+  await expect(page.getByTestId('win-2')).not.toHaveClass(/later/);
+  await expect(ura).toHaveCSS('opacity', '1');
+  await expect(page.getByTestId('win-3')).toHaveClass(/later/);
+  expect(await dora.boundingBox()).toEqual(before);
 });
 
 test('an aborted hand shows the hand first, and then that nothing changes', async ({ table }) => {
@@ -104,7 +211,7 @@ test('a draw without payments: nobody is tenpai', async ({ table }) => {
     await showAll(page);
     await expect(page.getByText('Nobody is tenpai.')).toBeVisible();
     await expect(aside(page)).toHaveText('No points or chips change hands.');
-    await expect(page.locator('[data-testid^="settlement"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid^="purse"]')).toHaveCount(0);
     expect(await fits(page)).toEqual(FITS);
   }
 });
@@ -141,13 +248,9 @@ test('a window that is loaded again goes on where the time is, and one from the 
   await ron(table);
   await expect(next(west)).toBeHidden();
   // West looks at something else for a moment.
-  await west.evaluate(() => {
-    Object.defineProperty(document, 'hidden', { value: true, configurable: true });
-    document.dispatchEvent(new Event('visibilitychange'));
-    Object.defineProperty(document, 'hidden', { value: false });
-    document.dispatchEvent(new Event('visibilitychange'));
-  });
+  await glanceAway(west);
   await expect(next(west)).toBeVisible({ timeout: 1_000 });
+  await expect(west.locator('.jumping')).toHaveCount(0);
 
   table.time.advance(1_800);
   await east.reload();
@@ -167,21 +270,25 @@ function harder(room: RoomView): void {
   room.players = ['Maximiliana Wolfgang', 'WWWWWWWWWWWWWWWWWWWW', 'Bartholomew Longname', 'Wilhelmina Moonwater'];
   const result = room.table!.result as HandResult;
   const yaku = ['riichi', 'double-riichi', 'ippatsu', 'pinfu', 'all-simples', 'mixed-triple-sequence', 'pure-double-sequence', 'big-all-stars'];
-  const reasons = ['red', 'gold', 'prismatic', 'ippatsu', 'ura-dora', 'yakuman', 'golden-pei', 'golden-pei-kan'];
-  for (const win of result.wins) {
+  for (const [i, win] of result.wins.entries()) {
+    const to = (n: number) => [-n, ...[1, 2, 3].map((seat) => (seat === win.seat ? n : 0))];
     win.result.yaku = yaku.map((id) => ({ id, han: 2, yakuman: 0 }));
     win.result.dora = ['dora', 'ura-dora', 'red', 'prismatic'].map((id) => ({ id, han: 4 }));
-    win.result.chips = ['red', 'prismatic', 'ippatsu', 'ura-dora'].map((id) => ({ id, deltas: [-12, 12, 12, 12] }));
+    win.result.chips = ['red', 'prismatic', 'ippatsu', 'ura-dora'].map((id) => ({ id, deltas: to(12) }));
+    win.result.pointDeltas = to(144_000);
     win.uraIndicators = ['1za', '2za', '3za', '4za', '5za'];
+    result.chips = [...(i ? result.chips : []), ...win.result.chips];
   }
   room.table!.doraIndicators = ['1za', '2za', '3za', '4za', '5za'];
-  Object.assign(result, { honba: 14, bets: 17, pointDeltas: [-207_000, 153_000, 117_000, 117_000], chipDeltas: [-288, 96, 96, 96] });
   result.pointLines = [
-    { id: 'hand', deltas: [-144_000, 132_000, 116_000, 116_000] },
-    { id: 'honba', deltas: [-163_000, 121_000, 121_000, 121_000] },
-    { id: 'riichi', deltas: [0, 115_000, 101_000, 101_000] },
+    { id: 'hand', deltas: [-432_000, 144_000, 144_000, 144_000] },
+    { id: 'honba', deltas: [-63_000, 21_000, 21_000, 21_000] },
+    { id: 'riichi', deltas: [0, 115_000, 1_000, 1_000] },
   ];
-  result.chips = reasons.map((id) => ({ id, deltas: [-36, 12, 12, 12] }));
+  // The Golden Pei was called as a pon, and became a kan.
+  result.chips.push({ id: 'golden-pei', deltas: [0, 0, 1, -1] }, { id: 'golden-pei-kan', deltas: [-1, -1, 3, -1] });
+  const sum = (lines: { deltas: number[] }[]) => [0, 1, 2, 3].map((seat) => lines.reduce((total, { deltas }) => total + deltas[seat]!, 0));
+  Object.assign(result, { honba: 14, bets: 117, pointDeltas: sum(result.pointLines), chipDeltas: sum(result.chips), points: [-470_000, 304_000, 189_000, 190_000], chipTotals: [-125, 67, 71, 66] });
 }
 
 test('the longest names, the largest amounts and every reason fit next to three winners', async ({ table, context }) => {
@@ -197,9 +304,10 @@ test('the longest names, the largest amounts and every reason fit next to three 
   await threeWinners(table);
   for (const page of pages) {
     await showAll(page);
-    await expect(page.getByTestId('chip-lines').locator('tbody tr')).toHaveCount(8);
-    await expect(page.getByTestId('point-lines').locator('tbody tr')).toHaveCount(3);
-    await expect(page.getByTestId('settlement-0').getByRole('cell')).toHaveText(['−207,000', '−288']);
+    expect(await paymentsOn(page)).toEqual(['0>1 165000 48', '0>2 165000 48', '0>3 165000 48']);
+    expect((await pursesOn(page))[0]).toBe('−470,000 −125');
+    await expect(page.getByTestId('earlier')).toHaveCount(3);
+    await expect(page.getByTestId('notes')).toContainText('Includes 21,000 to each winner for 14 honba. From the table: 115,000 to 南, 1,000 to 西, 1,000 to 北 for 117 sticks.');
     expect(await fits(page)).toEqual(FITS);
   }
 });

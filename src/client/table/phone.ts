@@ -206,10 +206,19 @@ export function middleLines({ middle: { height } }: PhoneSizes) {
 /** The space around the result, and between its two halves */
 const RESULT = { edge: 10, gap: 14 };
 
-/** The result of a hand has the winning hands on the left, and the changes with the button on the right. */
-export function resultWidths({ width }: Pick<PhoneSizes, 'width'>): { hands: number; changes: number } {
-  const changes = Math.round(Math.min(330, Math.max(270, width * 0.37)));
-  return { hands: width - 2 * RESULT.edge - RESULT.gap - changes, changes };
+/** The result of a hand has the winning hands on the left, and the payments with the button on the right. */
+export function resultWidths({ width }: Pick<PhoneSizes, 'width'>): { hands: number; payments: number } {
+  const payments = Math.round(Math.min(380, Math.max(316, width * 0.43)));
+  return { hands: width - 2 * RESULT.edge - RESULT.gap - payments, payments };
+}
+
+/**
+ * The largest tile of a hand in the result, and the room for the hand. One winning hand has a line of its own above both parts, but in a
+ * low window it must leave them their height. `drawn` hands of a draw are shown.
+ */
+export function resultHand(sizes: Pick<PhoneSizes, 'width' | 'height'>, winners: number, drawn = 0): { most: number; room: number } {
+  if (winners === 1) return { most: sizes.height < 360 ? 38 : 50, room: sizes.width - 2 * RESULT.edge - 12 };
+  return { most: winners > 0 || drawn === 1 ? 36 : 23, room: resultWidths(sizes).hands - 16 };
 }
 
 /** Everything that phone.css needs to know */
@@ -221,7 +230,7 @@ export function phoneStyle({ sizes, laid, rows, gear }: Phone): CSSProperties {
     'river-half': riverHalf(sizes.river), frame, ring, 'side-ring': sideRing, corner, digits, remaining,
     'left-depth': laid.left.depth, 'right-depth': laid.right.depth, 'back-long': BACK.long, 'back-thick': BACK.thick,
     'top-depth': laid.top.depth, 'lowest-row': rows.lowest, switches: rows.switches, gear,
-    'result-edge': RESULT.edge, 'result-gap': RESULT.gap, 'result-changes': resultWidths(sizes).changes,
+    'result-edge': RESULT.edge, 'result-gap': RESULT.gap, 'result-payments': resultWidths(sizes).payments,
   };
   return Object.fromEntries(Object.entries(px).map(([name, size]) => [`--${name}`, `${size}px`])) as CSSProperties;
 }

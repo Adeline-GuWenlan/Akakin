@@ -4,6 +4,7 @@ import type { RoomView } from '../../src/shared/protocol';
 import { expect, test } from './fixtures';
 import { LONG, show } from './painted';
 import { RESULTS, ROOMS, roomOf, standings } from './screens';
+import { paymentsOn, pursesOn } from './settlement';
 
 test.use({ viewport: { width: 844, height: 340 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
 
@@ -40,7 +41,7 @@ const faults = (page: Page, insets = NONE) =>
       // Words for screen readers only are one pixel large.
       return width > 1 && height > 1 && getComputedStyle(element).visibility !== 'hidden' && !element.closest('.spoken');
     };
-    const scroller = (element: Element) => element.closest('.wins, aside, .final');
+    const scroller = (element: Element) => element.closest('.several, .wins:not(:has(.worth)), .wins:not(.several) .worth, aside, .final');
     type Box = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>;
     const cut = (box: Box, by: Box): Box => ({ left: Math.max(box.left, by.left), right: Math.min(box.right, by.right), top: Math.max(box.top, by.top), bottom: Math.min(box.bottom, by.bottom) });
     const problems: string[] = [];
@@ -87,7 +88,7 @@ const faults = (page: Page, insets = NONE) =>
       }
     });
     if (document.documentElement.scrollWidth > innerWidth) problems.push('the page scrolls sideways');
-    for (const part of root.parentElement!.querySelectorAll('.wins, aside, .final')) if (part.scrollWidth > part.clientWidth) problems.push(`${part.className || part.tagName} scrolls sideways`);
+    for (const part of root.parentElement!.querySelectorAll('.wins, .worth, aside, .final')) if (part.scrollWidth > part.clientWidth) problems.push(`${part.className || part.tagName} scrolls sideways`);
     return problems;
   }, insets);
 
@@ -148,8 +149,10 @@ for (const view of VIEWS) {
       const box = (await button.boundingBox())!;
       expect(box.y + box.height, `${name}: button`).toBeLessThanOrEqual(view.height - view.insets.bottom);
       // The last line of each part can be scrolled into sight, clear of the edge.
-      const hidden = await page.locator('.wins, aside, .final').evaluateAll((parts) =>
+      const hidden = await page.locator('.wins, .wins:not(.several) .worth, aside, .final').evaluateAll((parts) =>
         parts.flatMap((part) => {
+          // One winning hand has a line of its own, and only the list below it scrolls.
+          if (getComputedStyle(part).display === 'contents') return [];
           part.scrollTo({ top: part.scrollHeight, behavior: 'instant' });
           const lines = [...part.querySelectorAll('*')].map((line) => line.getBoundingClientRect().bottom);
           return Math.max(0, ...lines) > part.getBoundingClientRect().bottom + 0.6 ? [part.className || part.tagName] : [];
@@ -166,11 +169,12 @@ test('the result of a hand has all numbers of the settlement on a phone too', as
     const win = page.getByTestId(`win-${seat}`);
     await win.scrollIntoViewIfNeeded();
     await expect(win.getByTestId('value')).toHaveText(/\d+ han, \d+ fu$/);
-    await expect(win.getByRole('group', { name: 'Ura dora indicators' })).toBeVisible();
     for (const list of ['yaku', 'dora', 'win-chips']) await expect(win.getByTestId(list)).toBeVisible();
   }
-  await expect(page.getByTestId('point-lines').locator('tbody th')).toHaveText(['Hand', '3 honba × 1,500', '6 sticks × 1,000']);
-  await expect(page.getByTestId('chip-lines').locator('tbody th')).toHaveText(['Red tiles', 'Ippatsu', 'Ura dora']);
+  await expect(page.getByRole('group', { name: 'Ura indicators' })).toBeInViewport({ ratio: 1 });
+  expect(await paymentsOn(page)).toEqual(['0>1 36500 8', '0>2 16500 2', '0>3 12500 1']);
+  expect(await pursesOn(page)).toEqual({ 0: '−41,500 9', 1: '64,500 28', 2: '41,500 22', 3: '37,500 21' });
+  await expect(page.getByTestId('notes')).toHaveText('Includes 4,500 to each winner for 3 honba. From the table: 4,000 to 南, 1,000 to 西, 1,000 to 北 for 6 sticks.');
 });
 
 test('each of three winners comes into sight with its step, and a finger can scroll without skipping the rest', async ({ page, origin }) => {
@@ -189,7 +193,24 @@ test('each of three winners comes into sight with its step, and a finger can scr
   await expect(page.getByRole('button', { name: 'Final standings' })).toBeInViewport({ ratio: 1 });
 });
 
-test('the panel for a new link leaves the button of the result free', async ({ page, origin }) => {
+test('a single winning hand takes the width of the phone, and all payments are in sight beside its list', async ({ page, origin }) => {
+  for (const view of VIEWS) {
+    await setView(page, view);
+    await show(page, origin, AFTER['a win with everything']!());
+    const at = async (selector: string) => (await page.locator(selector).last().boundingBox())!;
+    const [ura, dora] = [await at('.result .ura .indicators'), await at('.result header > .indicators')];
+    expect([ura.y, ura.height]).toEqual([dora.y, dora.height]);
+    expect(dora.x - ura.x - ura.width).toBeLessThan(20);
+    expect((await at('.win-hand .tile')).width).toBeGreaterThanOrEqual(38);
+    const [hand, list, payments, next] = [await at('.win-hand'), await at('.worth'), await at('.payments'), await at('.next button')];
+    expect(payments.y).toBeGreaterThanOrEqual(hand.y + hand.height);
+    expect(payments.x).toBeGreaterThanOrEqual(list.x + list.width);
+    expect(payments.y + payments.height).toBeLessThanOrEqual(next.y);
+    expect(await page.locator('.result aside').evaluate((aside) => aside.scrollHeight - aside.clientHeight)).toBeLessThanOrEqual(0);
+  }
+});
+
+test('the panel for a new link leaves the hand, the payments and the button of the result free', async ({ page, origin }) => {
   for (const view of VIEWS) {
     await setView(page, view);
     const room = AFTER['a win with everything']!();
@@ -197,8 +218,13 @@ test('the panel for a new link leaves the button of the result free', async ({ p
     const { say } = await show(page, origin, room);
     say({ v: 1, type: 'seat_link', seat: 1, secret: 'x'.repeat(43), local: false });
     const panel = page.getByRole('region', { name: 'New link for a seat' });
-    const [link, next] = [(await panel.boundingBox())!, (await page.getByRole('button', { name: 'Next hand' }).boundingBox())!];
-    expect(link.y + link.height).toBeLessThanOrEqual(next.y);
+    const link = (await panel.boundingBox())!;
+    for (const part of ['.result .indicators', '.win-hand', '.payments', '.next button']) {
+      const { x, y, height } = (await page.locator(part).first().boundingBox())!;
+      expect(link.y >= y + height || link.x + link.width <= x, part).toBe(true);
+    }
+    expect(link.y + link.height).toBeLessThanOrEqual(view.height - view.insets.bottom);
+    await expect(panel.getByRole('button', { name: 'Copy link' })).toBeInViewport({ ratio: 1 });
     expect(link.x).toBeGreaterThanOrEqual(view.insets.left);
     expect(link.x + link.width).toBeLessThanOrEqual(view.width - view.insets.right);
     await panel.getByRole('button', { name: 'Close' }).tap();

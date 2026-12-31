@@ -115,7 +115,7 @@ A friend can play on a phone. The Host still needs a computer.
 2. Enter your name, press **Sit** on a free seat, then **Ready**.
 3. The first tap on a tile lifts it, and a second tap on the same tile discards it. A tap on the felt puts it down again.
 4. The faint gear at the top right changes the look of your table.
-5. After a hand, each side of the result scrolls if it has more to show. The button to go on is always in sight.
+5. After a hand, the part with the hands scrolls if it has more to show. The payments and the button to go on are always in sight.
 
 **You looked at another app, or locked the screen?** Come back to the page: it returns to your seat by itself, with the same hand.
 If it does not within a few seconds, reload it. The clock goes on while you are away, and when your time is up the server passes, or
@@ -182,8 +182,8 @@ copy made with `git clone`, not in a downloaded ZIP. A copy from before this fea
   them. An open hand can declare neither.
 - **Honba and sticks:** each hand without a winner, and each win of the dealer, adds a honba, which stands below the dora
   indicators. The next winner gets 1,500 points
-  for each honba and all riichi sticks on the table, also those of earlier hands. The result lists both in small type
-  below the changes.
+  for each honba and all riichi sticks on the table, also those of earlier hands. The result names both in small type
+  below the payments.
 - **After a riichi** your hand is locked, and the server discards what you draw after one second. It asks you only when you
   could win or make a closed kan.
 - **Calls and wins:** buttons appear above the right end of your hand when you have a choice. If you could use different
@@ -216,8 +216,9 @@ copy made with `git clone`, not in a downloaded ZIP. A copy from before this fea
 - **Special tiles:** they look like the ordinary ones in other colors. Red tiles are red, the Aka Chun is orange, gold tiles
   are gold and black, and each coin of the Prismatic 5p has its own color. A dot marks the two red tiles that can be wild:
   Shiro Pocchi and the Aka Chun ([all of them](docs/ASSETS.md)).
-- **Results** come in steps: the hand and the dora, then the yaku and the value, then on the right who won or lost points and
-  chips. Players without a change are not listed. Click anywhere on the result, or press Enter or Space, to see the rest at
+- **Results** come in steps: the hand with the dora and, after a riichi, the ura beside them, then the yaku and the value, then below who
+  pays whom. The amounts move to the winner, and the points and chips count to their new values. Players without a change are not
+  listed. Click anywhere on the result, or press Enter or Space, to see the rest at
   once. The next hand starts when all four players continue, or after 75 seconds.
 - **Rematch:** after the final standings all four players press **Rematch**, and the host presses **Start rematch**.
 
