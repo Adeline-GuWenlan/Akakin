@@ -8,7 +8,7 @@ import type { PublicEvent } from '../../engine/types';
 import type { TileId } from '../../engine/tiles';
 import type { TableView } from '../../shared/protocol';
 import { positionOf, type Position, type Seat } from '../../shared/seats';
-import { TIMES, TURN, arrival, closeFrames, comeFrames, copyFrames, edgeFrames, fadeFrames, flight, goldFrames, shadeFrames, type Aloft, type Place, type Way } from './motion';
+import { FADE, GOLD, TIMES, TURN, arrival, closeFrames, comeFrames, copyFrames, edgeFrames, flight, pathOf, shadeFrames, type Aloft, type Place, type Way } from './motion';
 
 interface Props {
   table: TableView;
@@ -80,6 +80,9 @@ export class Moves extends Component<Props> {
   }
 
   override componentDidMount() {
+    // The first use of this code takes a browser much longer than the next ones. It should not be in the first move.
+    const here: Place = { x: 0, y: 0, w: 1, flat: 1, turn: 0, down: 0 };
+    for (const at of [flight(here, here, { side: 'bottom', open: [0, 1] }), arrival(here, 1)]) for (let i = 0; i < 5; i++) shadeFrames(pathOf(at), 1, 1);
     addEventListener('resize', this.finish);
     document.addEventListener('visibilitychange', this.finish);
     calm.addEventListener('change', this.finish);
@@ -163,9 +166,9 @@ export class Moves extends Component<Props> {
   private meldsOf = (position: Position): Element => (position === 'bottom' ? this.stage.querySelector('.own-melds')! : this.area(position));
 
   /** In pixels of the table, as the player at `position` sees it */
-  private place(el: Element, position: Position): Place {
+  private place(el: Element, position: Position, stage = this.stage.getBoundingClientRect()): Place {
     const { scale } = this.props;
-    const stage = this.stage.getBoundingClientRect(), box = el.getBoundingClientRect();
+    const box = el.getBoundingClientRect();
     const across = position === 'left' || position === 'right', sideways = el.classList.contains('sideways');
     const [w, h] = across === sideways ? [box.width, box.height] : [box.height, box.width];
     return {
@@ -179,19 +182,22 @@ export class Moves extends Component<Props> {
   }
 
   private look({ events, players, you }: TableView): Seen {
+    const stage = this.stage.getBoundingClientRect();
     const standing = (el: Element, position: Position): Standing => ({
       el,
-      place: this.place(el, position),
+      place: this.place(el, position, stage),
       back: el.classList.contains('back'),
       drawn: el.closest('.drawn') !== null,
     });
     const own = new Map<string, Standing>();
-    for (const el of this.stage.querySelectorAll<HTMLElement>('.own-hand .tile')) own.set(el.dataset.tile!, standing(el, 'bottom'));
+    // Only where something happens
+    const acting = new Set(events.list.flatMap((event) => ('seat' in event ? [positionOf(you, event.seat)] : [])));
+    if (acting.has('bottom')) for (const el of this.stage.querySelectorAll<HTMLElement>('.own-hand .tile')) own.set(el.dataset.tile!, standing(el, 'bottom'));
     const rows = new Map<Position, Standing[]>();
     const melds = new Map<Element, Place>();
-    for (const position of POSITIONS) {
+    for (const position of acting) {
       if (position !== 'bottom') rows.set(position, [...this.area(position).querySelectorAll('.backs > .tile, .row-of-backs > .tile')].map((el) => standing(el, position)));
-      for (const el of this.meldsOf(position).querySelectorAll('.meld .tile')) melds.set(el, this.place(el, position));
+      for (const el of this.meldsOf(position).querySelectorAll('.meld .tile')) melds.set(el, this.place(el, position, stage));
     }
     // The page may show it still in its river, or already in the meld.
     const call = events.list.find(({ type }) => type === 'chi' || type === 'pon' || type === 'daiminkan') as Extract<PublicEvent, { seat: Seat }> | undefined;
@@ -336,7 +342,7 @@ export class Moves extends Component<Props> {
         settle(el, position, from.back === back ? from.place : { ...from.place, w: place.w }, place);
       });
     }
-    for (const position of POSITIONS) for (const el of this.meldsOf(position).querySelectorAll('.meld .tile')) settle(el, position, seen.melds.get(el), now.melds.get(el)!);
+    for (const [el, place] of now.melds) settle(el, POSITIONS.find((position) => TURN[position] === place.down)!, seen.melds.get(el), place);
 
     for (const el of this.movers.keys()) if (!el.isConnected) this.stop(el);
     for (const end of ends) end();
@@ -349,6 +355,7 @@ export class Moves extends Component<Props> {
     const stick = target.classList.contains('stick'), unit = phone ? 0.75 : 1;
     const timing = { delay, duration, fill: 'both' } as const;
     const id = (target as HTMLElement).dataset.tile ?? null;
+    const path = pathOf(at);
     const parts: HTMLElement[] = [];
     const shade = document.createElement('i');
     shade.className = 'shade';
@@ -358,7 +365,7 @@ export class Moves extends Component<Props> {
     };
     size(shade);
     parts.push(shade);
-    shade.animate(shadeFrames(at, to.w, unit, stick ? 0.5 : 0.62), timing);
+    shade.animate(shadeFrames(path, to.w, unit, stick ? 0.5 : 0.62), timing);
 
     const sides = stick ? (['stick'] as const) : (['back', 'face'] as const).filter((side) => (way.open ?? [1]).some((open) => (side === 'face') === open > 0.5));
     let clock!: Animation;
@@ -366,12 +373,12 @@ export class Moves extends Component<Props> {
       const part = side === 'face' ? bare(face ?? target) : document.createElement(stick ? 'i' : 'span');
       part.className = side === 'stick' ? 'stick' : side === 'back' ? 'tile back' : 'tile';
       size(part);
-      clock = part.animate(copyFrames(at, to.w, side), timing);
-      if (side !== 'stick' && (from.turn !== from.down || to.turn !== to.down || from.down !== to.down)) part.animate(edgeFrames(at, to.w, side), timing);
+      clock = part.animate(copyFrames(path, to.w, side), timing);
+      if (side !== 'stick' && (from.turn !== from.down || to.turn !== to.down || from.down !== to.down)) part.animate(edgeFrames(path, to.w, side), timing);
       if (side === 'face' && target.classList.contains('latest')) {
         const gold = document.createElement('i');
         gold.className = 'gold';
-        gold.animate(goldFrames(), timing);
+        gold.animate(GOLD, timing);
         part.append(gold);
       }
       parts.push(part);
@@ -385,14 +392,14 @@ export class Moves extends Component<Props> {
 
   /** A drawn tile comes by itself, without a copy, so that you can raise it on the way. */
   private arrive({ el, place }: Standing, far: number, delay: number, unit: number): void {
-    const at = arrival(place, far);
+    const path = pathOf(arrival(place, far));
     const timing = { delay, duration: TIMES.draw, fill: 'backwards' } as const;
     const shade = document.createElement('i');
     shade.className = 'shade';
     shade.style.setProperty('--w', `${place.w}px`);
     this.under.current!.append(shade);
-    shade.animate(shadeFrames(at, place.w, unit), { ...timing, fill: 'both' });
-    this.run(el, [el.animate(comeFrames(at, place), { ...timing, composite: 'add' }), el.animate(fadeFrames(at), timing)], false, shade);
+    shade.animate(shadeFrames(path, place.w, unit), { ...timing, fill: 'both' });
+    this.run(el, [el.animate(comeFrames(path, place), { ...timing, composite: 'add' }), el.animate(FADE, timing)], false, shade);
   }
 
   private close(el: Element, from: Place, to: Place, far: boolean, delay: number, duration: number): void {

@@ -52,7 +52,8 @@ function bezier(x1: number, y1: number, x2: number, y2: number): (x: number) => 
 }
 /** Heavy: it starts from rest, glides, and comes to rest. */
 const glide = bezier(0.38, 0, 0.16, 1);
-const close = bezier(0.35, 0, 0.2, 1);
+const CLOSE = [0.35, 0, 0.2, 1] as const;
+const close = bezier(...CLOSE);
 /** Up at once, down at the end: the tile is over its place before it is put down. */
 const height = (p: number) => smooth(0, 0.3, p) * (1 - clamp((p - 0.68) / 0.32) ** 1.7);
 
@@ -97,53 +98,54 @@ export function arrival(to: Place, far: number, landing = 0.25): (p: number) => 
 
 // --- The same as keyframes ---
 
-const STEPS = 28;
+/** Between two of them everything goes in a straight line. That is 20 to 30 milliseconds, and cannot be seen. */
+const STEPS = 20;
+export type Path = readonly Aloft[];
+/** Worked out once, because the tile, its other side and its shadow all follow it. */
+export const pathOf = (at: (p: number) => Aloft): Path => Array.from({ length: STEPS + 1 }, (_, i) => at(i / STEPS));
 const frames = (at: (p: number) => Keyframe): Keyframe[] => Array.from({ length: STEPS + 1 }, (_, i) => at(i / STEPS));
 
 const put = (x: number, y: number, turn: number) => `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${turn}deg)`;
 
 /** A copy that has the size of its target, so that it lands without a jump. Of its two sides only the upper one is seen. */
-export const copyFrames = (at: (p: number) => Aloft, size: number, side: 'face' | 'back' | 'stick'): Keyframe[] =>
-  frames((p) => {
-    const { x, y, w, flat, turn, z, alpha, open } = at(p);
+export const copyFrames = (path: Path, size: number, side: 'face' | 'back' | 'stick'): Keyframe[] =>
+  path.map(({ x, y, w, flat, turn, z, alpha, open }) => {
     const seen = side === 'stick' || (side === 'face') === open > 0.5;
     const scale = (w / size) * (1 + (side === 'stick' ? 0.08 : 0.1) * z);
     return { transform: `${put(x, y, turn)} scale(${scale}) scaleY(${side === 'stick' ? 1 : flat})`, opacity: seen ? alpha : 0 };
   });
 
 /** The lower edge of a tile is always the one towards its player, also while it turns. */
-export const edgeFrames = (at: (p: number) => Aloft, size: number, side: 'face' | 'back'): Keyframe[] =>
-  frames((p) => {
-    const { turn, down } = at(p), a = rad(down - turn);
+export const edgeFrames = (path: Path, size: number, side: 'face' | 'back'): Keyframe[] =>
+  path.map(({ turn, down }) => {
+    const a = rad(down - turn);
     const [line, edge] = side === 'face' ? ['#5d5747', '#c3b68f'] : ['#4a2f0c', '#eee3c4'];
     return { boxShadow: `0 0 0 0.5px ${line}, ${-Math.sin(a) * size * 0.06}px ${Math.cos(a) * size * 0.06}px 0 ${edge}` };
   });
 
 /** The shadow on the table. `unit` is smaller on a phone. */
-export const shadeFrames = (at: (p: number) => Aloft, size: number, unit: number, dark = 0.62): Keyframe[] =>
-  frames((p) => {
-    const { x, y, w, flat, turn, z, alpha } = at(p);
-    return {
-      transform: `${put(x + 3 * z * unit, y + 17 * z * unit, turn)} scale(${(w / size) * (1 + 0.1 * z) * 0.98}) scaleY(${flat})`,
-      filter: `blur(${(1 + 7 * z) * unit}px)`,
-      opacity: (dark - 0.2 * z) * alpha * smooth(0, 0.12, z),
-    };
-  });
+export const shadeFrames = (path: Path, size: number, unit: number, dark = 0.62): Keyframe[] =>
+  path.map(({ x, y, w, flat, turn, z, alpha }) => ({
+    transform: `${put(x + 3 * z * unit, y + 17 * z * unit, turn)} scale(${(w / size) * (1 + 0.1 * z) * 0.98}) scaleY(${flat})`,
+    filter: `blur(${(1 + 7 * z) * unit}px)`,
+    opacity: (dark - 0.2 * z) * alpha * smooth(0, 0.12, z),
+  }));
 
 /** The gold line of the latest discard comes on at landing. */
-export const goldFrames = (): Keyframe[] => frames((p) => ({ opacity: smooth(0.75, 1, p) }));
+export const GOLD: Keyframe[] = [{ opacity: 0 }, { opacity: 0, offset: 0.75, easing: 'ease-in-out' }, { opacity: 1 }];
 
 /** What an element itself does that comes to `to`. It adds to its own transform, so that a tile can be raised meanwhile. */
-export const comeFrames = (at: (p: number) => Aloft, to: Place): Keyframe[] =>
-  frames((p) => {
-    const here = at(p), [x, y] = seenBy(to.down, here.x - to.x, here.y - to.y);
+export const comeFrames = (path: Path, to: Place): Keyframe[] =>
+  path.map((here) => {
+    const [x, y] = seenBy(to.down, here.x - to.x, here.y - to.y);
     return { transform: `translate(${x}px, ${y}px) scale(${1 + 0.1 * here.z})` };
   });
-export const fadeFrames = (at: (p: number) => Aloft): Keyframe[] => frames((p) => ({ opacity: at(p).alpha }));
+export const FADE: Keyframe[] = [{ opacity: 0, easing: 'ease-in-out' }, { opacity: 1, offset: 0.35 }, { opacity: 1 }];
 
 /** Closing up: from where it was to where it is. `over` is the height at which it passes over the others. */
 export const closeFrames = (from: Place, to: Place, over: number): Keyframe[] => {
   const [x, y] = seenBy(to.down, from.x - to.x, from.y - to.y);
+  if (over === 0) return [{ transform: `translate(${x}px, ${y}px) scale(${from.w / to.w})`, easing: `cubic-bezier(${CLOSE.join()})` }, { transform: 'translate(0px, 0px) scale(1)' }];
   return frames((p) => {
     const q = close(p);
     return { transform: `translate(${x * (1 - q)}px, ${y * (1 - q) - over * Math.sin(Math.PI * q)}px) scale(${lerp(from.w / to.w, 1, q)})` };
