@@ -138,7 +138,14 @@ export class Moves extends Component<Props> {
   /** A click needs a tile that stays under the pointer. So the hand stands still for as long as it is pressed, but never for long. */
   private readonly press = (event: PointerEvent) => {
     if (!(event.target as Element).closest?.('.own-hand')) return;
-    for (const { own, animations } of this.movers.values()) if (own) for (const animation of animations) animation.pause();
+    for (const { own, animations } of this.movers.values()) {
+      for (const animation of own ? animations : []) {
+        const { currentTime } = animation;
+        animation.pause();
+        // Now, and not with the next frame
+        animation.currentTime = currentTime;
+      }
+    }
     clearTimeout(this.release);
     this.release = setTimeout(this.letGo, 400);
   };

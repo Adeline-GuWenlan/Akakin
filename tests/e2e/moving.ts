@@ -45,19 +45,84 @@ export const start = ({ deal, before }: Play): Game => {
   return game;
 };
 
-export class Table {
-  private shown!: Shown;
-  constructor(private readonly page: Page, public game: Game, public you: Seat) {}
+/**
+ * Moves that stand still, so that a test can look at any moment of them. From `hold` on, every animation that a move starts
+ * waits at its first frame. `seek` shows another moment, and ends what would have ended by then.
+ */
+async function prepare(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const animate = Element.prototype.animate;
+    const state = { on: false, held: new Set<Animation>(), rooms: 0 };
+    Object.assign(window, { holding: state });
+    Element.prototype.animate = function (...how) {
+      const animation = animate.apply(this, how);
+      if (state.on) {
+        animation.pause();
+        state.held.add(animation);
+      }
+      return animation;
+    };
+    // The page shows a message in the same moment in which it reads it.
+    const parse = JSON.parse;
+    JSON.parse = (...text) => {
+      const message = parse(...text);
+      if (message?.type === 'room') state.rooms += 1;
+      return message;
+    };
+  });
+}
+type Holding = { holding: { on: boolean; held: Set<Animation>; rooms: number } };
 
-  room(change: Partial<RoomView> = {}): RoomView {
-    const room = paintedRoom({});
-    return { ...room, you: this.you, table: { ...viewFor(this.game.state, this.you), clock: null }, ...change };
+export class Table {
+  shown!: Shown;
+  constructor(readonly page: Page, public game: Game, public you: Seat) {}
+
+  room(): RoomView {
+    return { ...paintedRoom({}), you: this.you, table: { ...viewFor(this.game.state, this.you), clock: null } };
   }
   async open(origin: string): Promise<this> {
+    await prepare(this.page);
     this.shown = await show(this.page, origin, this.room());
     return this;
   }
-  send(change?: Partial<RoomView>): void {
-    this.shown.next(this.room(change));
+  /** Another position, or the same one from another seat. That is no move. */
+  async set(game: Game, you: Seat): Promise<void> {
+    Object.assign(this, { game, you });
+    await this.show({ ...this.room(), table: { ...this.room().table!, shuffleId: 'another' } });
+    await this.show(this.room());
   }
+  send = (): Promise<void> => this.show(this.room());
+  /** Returns when the page has painted it. */
+  async show(room: RoomView): Promise<void> {
+    const before = await this.page.evaluate(() => (window as unknown as Holding).holding.rooms);
+    this.shown.next(room);
+    await this.page.waitForFunction((before) => (window as unknown as Holding).holding.rooms > before, before);
+    await this.page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done))));
+  }
+  hold = (on = true): Promise<void> => this.page.evaluate((on) => void ((window as unknown as Holding).holding.on = on), on);
+  /** All moves at this moment after their start. With `more`, they go on by so much, each from where it is. */
+  seek = (time: number, more = false): Promise<void> =>
+    this.page.evaluate(
+      async ({ time, more }) => {
+        const { held } = (window as unknown as Holding).holding;
+        for (const animation of held) {
+          const next = more ? Number(animation.currentTime) + time : time;
+          if (animation.playState !== 'idle' && next < Number(animation.effect!.getComputedTiming().endTime)) animation.currentTime = next;
+          else {
+            held.delete(animation);
+            if (animation.playState !== 'idle') animation.finish();
+          }
+        }
+        await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+      },
+      { time, more },
+    );
+  /** Let them run from here. */
+  play = (): Promise<void> => this.page.evaluate(() => (window as unknown as Holding).holding.held.forEach((one) => one.playState === 'paused' && one.play()));
+  /** Every move at its own last moment, just before it ends */
+  last = (): Promise<void> =>
+    this.page.evaluate(async () => {
+      for (const animation of (window as unknown as Holding).holding.held) animation.currentTime = Number(animation.effect!.getComputedTiming().endTime) - 0.01;
+      await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+    });
 }

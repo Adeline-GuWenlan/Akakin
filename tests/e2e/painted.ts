@@ -138,6 +138,8 @@ export interface Shown {
   /** What the server says next */
   say(message: ServerMessage): void;
   next(room: RoomView): void;
+  /** Cut the connection. The window comes back by itself, and then the server shows this room. */
+  drop(room: RoomView): void;
   /** The answers that the window has given */
   answers: Action[];
 }
@@ -149,10 +151,12 @@ export async function show(page: Page, origin: string, room: RoomView): Promise<
   const messages = [...seated, roomMessage(room)];
   const answers: Action[] = [];
   let say: Shown['say'] = () => {};
+  let cut = () => {};
   await page.unrouteAll();
   await page.routeWebSocket(/\/ws$/, (socket) => {
     let sent = false;
     say = (message) => socket.send(JSON.stringify(message));
+    cut = () => void socket.close();
     socket.onMessage((text) => {
       const message = JSON.parse(String(text)) as ClientMessage;
       if (message.type === 'play') answers.push(message.action);
@@ -164,7 +168,7 @@ export async function show(page: Page, origin: string, room: RoomView): Promise<
   await page.getByTestId(room.phase).waitFor();
   await page.evaluate(() => document.fonts.ready);
   await page.evaluate(() => Promise.all([...document.images].map((image) => image.decode().catch(() => {}))));
-  return { say: (message) => say(message), next: (room) => say(roomMessage(room)), answers };
+  return { say: (message) => say(message), next: (room) => say(roomMessage(room)), drop: (room) => (messages.splice(-1, 1, roomMessage(room)), cut()), answers };
 }
 
 export const LONG = ['Maximilian of Orange', 'Wilhelmina Longworth', 'Christopher Marlowe2', 'WWWWWWWWWWWWWWWWWWWW'];
