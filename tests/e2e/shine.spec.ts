@@ -61,7 +61,7 @@ test('the light takes between one and a half and two seconds, comes back after 3
   }
 });
 
-test('the light can be seen on every kind and on every special tile, about equally well', async ({ page, origin }) => {
+test('the light passes over every kind and every special tile', async ({ page, origin }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await paint(page, origin, {});
   await choose(page, 'On');
@@ -111,8 +111,9 @@ test('the light can be seen on every kind and on every special tile, about equal
   expect(new Set(Object.keys(change).map((tile) => kindOf(tile as TileId))).size).toBe(34);
   const all = Object.values(change);
   test.info().annotations.push({ type: 'change', description: JSON.stringify(change) });
-  expect(Math.min(...all), JSON.stringify(change)).toBeGreaterThan(13);
-  expect(Math.max(...all) / Math.min(...all), JSON.stringify(change)).toBeLessThan(2);
+  // White light shows least on the empty face of an ordinary Haku. The owner prefers that to a stronger color.
+  expect(Math.min(...all), JSON.stringify(change)).toBeGreaterThan(4);
+  expect(Math.min(...Object.entries(change).filter(([tile]) => isSpecial(tile as TileId)).map(([, much]) => much)), JSON.stringify(change)).toBeGreaterThan(8);
 });
 
 test('nothing moves for a player whose system asks for less motion', async ({ page, origin }) => {

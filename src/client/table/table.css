@@ -28,10 +28,10 @@
 .tile.alike { box-shadow: 0 0 0 3px #2fb4ff, 0 0 12px 5px #2fb4ffb3; z-index: 1; }
 .tile.alike::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #2fb4ff1f; }
 /* A dora catches the light, if the player wants that: a wide streak and a thin one behind it pass in 1.6 seconds, and come back 2.1 seconds
-   later. White does not show on ivory, and some faces are almost empty, so the edges are of a deep gold. What the tile shows stays visible below them. */
+   later. The light is white with pale edges. It shows less on an almost empty face, but the owner found edges of a deep gold ugly. */
 .shine { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
 .shine::before { content: ''; position: absolute; inset: -12% -75%; transform: translateX(-38%); animation: shine 3.7s linear infinite;
-  background: linear-gradient(108deg, #d4870000 42%, #d48700c0 42.8%, #fff6d8d0 43.7%, #d4870000 44.8%, #d4870000 45.4%, #d48700d0 47.2%, #ffd55cc0 48.6%, #fffbe8d8 50%, #fffbe8d8 51.6%, #ffd55cc0 53%, #d48700d0 54.6%, #d4870000 56.4%); }
+  background: linear-gradient(108deg, #fff0 42%, #ffd968a0 42.6%, #fffc 43.6%, #fffc 44.2%, #fff0 45%, #fff0 46.4%, #ffd968c0 47.2%, #ffffffd9 48.6%, #ffffffd9 53%, #ffe08ab0 54.4%, #fff0 55.6%); }
 @keyframes shine { 43.2%, 100% { transform: translateX(40%); } }
 .tiles { display: inline-flex; gap: 1px; }
 /* In a meld and in a river, a tile that lies sideways has its middle on the middle line of the row. */
