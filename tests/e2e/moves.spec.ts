@@ -311,9 +311,14 @@ test('a tile that is taken in the air goes on from there', async ({ page, origin
   expect(await left(page)).toEqual(NOTHING);
 });
 
-test('a result, a new deal, a missed view, another size and a hidden window end every move at once', async ({ page, origin }) => {
+test('a result, a new deal, a rematch, a missed view, another size and a hidden window end every move at once', async ({ page, origin }) => {
   const ends: Record<string, (table: Table) => Promise<unknown>> = {
     'a new deal': (table) => table.show({ ...table.room(), table: { ...table.room().table!, shuffleId: 'another' } }),
+    // Its first view may have the very next number.
+    'a rematch': (table) => {
+      const room = table.room(), t = room.table!;
+      return table.show({ ...room, epoch: 2, table: { ...t, shuffleId: 'another', events: { no: t.events.no + 1, list: [{ type: 'deal' }, { type: 'draw', seat: 0 }] } } });
+    },
     'a missed view': (table) => table.show({ ...table.room(), table: { ...table.room().table!, events: { no: 99, list: [{ type: 'draw', seat: 1 }] } } }),
     'another size': async () => {
       await page.setViewportSize(WINDOWS.phone);
@@ -413,7 +418,7 @@ test('the place that a tile of another player leaves from says nothing about whe
   expect([...from].sort()).toEqual(['false: 6', 'true: 13']);
 });
 
-test('in a real match the tiles move in all four windows, and not after a rematch or a reload', async ({ context, origin }) => {
+test('in a real match the tiles move in all four windows, and not with the first deal or after a reload', async ({ context, origin }) => {
   const pages = await seatFour(context, origin);
   await startMatch(pages);
   // The first deal: nothing has moved.
