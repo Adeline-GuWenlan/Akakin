@@ -53,6 +53,8 @@ interface Mover {
   shade: HTMLElement | null;
   /** It closes up in your own hand, where you may be pressing it. */
   own: boolean;
+  /** It passes over the others. */
+  far: boolean;
 }
 
 const POSITIONS: readonly Position[] = ['bottom', 'right', 'top', 'left'];
@@ -86,6 +88,7 @@ export class Moves extends Component<Props> {
     addEventListener('resize', this.finish);
     document.addEventListener('visibilitychange', this.finish);
     calm.addEventListener('change', this.finish);
+    this.stage.addEventListener('pointerover', this.pass, true);
     addEventListener('pointerdown', this.press, true);
     addEventListener('pointerup', this.letGo, true);
     addEventListener('pointercancel', this.letGo, true);
@@ -96,6 +99,7 @@ export class Moves extends Component<Props> {
     removeEventListener('resize', this.finish);
     document.removeEventListener('visibilitychange', this.finish);
     calm.removeEventListener('change', this.finish);
+    this.stage.removeEventListener('pointerover', this.pass, true);
     removeEventListener('pointerdown', this.press, true);
     removeEventListener('pointerup', this.letGo, true);
     removeEventListener('pointercancel', this.letGo, true);
@@ -136,7 +140,15 @@ export class Moves extends Component<Props> {
     this.movers.delete(el);
     for (const animation of mover?.animations ?? []) animation.cancel();
     mover?.shade?.remove();
+    // It has come to rest under the pointer, and nothing else would say so.
+    if (mover?.far && el.matches(':hover')) el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
   }
+
+  /** After a discard the pointer still lies on the hand. The drawn tile that passes below it does not light up all of its kind. */
+  private readonly pass = (event: PointerEvent) => {
+    const tile = (event.target as Element).closest('.own-tile');
+    if (tile && this.movers.get(tile)?.far) event.stopPropagation();
+  };
 
   /** A click needs a tile that stays under the pointer. So the hand stands still for as long as it is pressed, but never for long. */
   private readonly press = (event: PointerEvent) => {
@@ -403,7 +415,7 @@ export class Moves extends Component<Props> {
     shade.style.setProperty('--w', `${place.w}px`);
     this.under.current!.append(shade);
     shade.animate(shadeFrames(path, place.w, unit), { ...timing, fill: 'both' });
-    this.run(el, [el.animate(comeFrames(path, place), { ...timing, composite: 'add' }), el.animate(FADE, timing)], false, shade);
+    this.run(el, [el.animate(comeFrames(path, place), { ...timing, composite: 'add' }), el.animate(FADE, timing)], { shade });
   }
 
   private close(el: Element, from: Place, to: Place, far: boolean, delay: number, duration: number): void {
@@ -411,11 +423,11 @@ export class Moves extends Component<Props> {
     const timing = { delay, duration, fill: 'backwards' } as const;
     const animations = [el.animate(closeFrames(from, to, far ? to.w * 0.58 : 0), { ...timing, composite: 'add' })];
     if (far) animations.push(el.animate({ zIndex: [2, 2] }, { duration: delay + duration }));
-    this.run(el, animations, el.classList.contains('own-tile'));
+    this.run(el, animations, { own: el.classList.contains('own-tile'), far });
   }
 
-  private run(el: Element, animations: Animation[], own: boolean, shade: HTMLElement | null = null): void {
-    this.movers.set(el, { animations, own, shade });
+  private run(el: Element, animations: Animation[], more: Partial<Mover>): void {
+    this.movers.set(el, { shade: null, own: false, far: false, ...more, animations });
     animations[0]!.onfinish = () => this.stop(el);
   }
 }

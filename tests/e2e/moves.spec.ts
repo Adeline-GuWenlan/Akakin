@@ -199,6 +199,32 @@ test('a tile stays under the pointer for as long as it is pressed, and closes up
   expect((await at()).x).toBeLessThan(down - 1);
 });
 
+test('the drawn tile that passes below the pointer lights up nothing, until it lies there', async ({ page, origin }) => {
+  const lit = () => page.locator('.tile.alike').evaluateAll((all) => [...new Set(all.map((tile) => (tile as HTMLElement).dataset.face))]);
+  const face = (tile: string) => page.locator(`.own-hand [data-tile="${tile}"]`).getAttribute('data-face');
+  // It comes to the place of the 7m. In the second round the pointer lies there, and in the first one further to the right.
+  for (const under of ['3p', '7m']) {
+    const table = await open(page, origin, 'the drawn tile');
+    const tile = table.game.held(0).find((tile) => tile.startsWith(under))!;
+    const drawn = table.game.state.seats[0]!.drawn!;
+    const { x, y, width, height } = (await own(page, tile).boundingBox())!;
+    await page.mouse.move(x + width * 0.4, y + height / 2);
+    table.game.do(0, 'discard', '4m').pass();
+    await table.hold();
+    await table.send();
+    const lights = new Set<string | undefined>();
+    for (let time = 0; time <= 580; time += 20) {
+      await table.seek(time);
+      for (const one of await lit()) lights.add(one);
+    }
+    expect([...lights], under).not.toContain(await face(drawn));
+    await table.seek(5_000);
+    const below = await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)!.closest('.own-tile')!.querySelector<HTMLElement>('.tile')!.dataset, [x + width * 0.4, y + height / 2]);
+    if (under === '7m') expect(below.tile).toBe(drawn);
+    await expect.poll(lit, { message: under }).toEqual([below.face]);
+  }
+});
+
 test('events in quick succession overlap, never wait for each other and leave nothing behind', async ({ page, origin }) => {
   const table = await open(page, origin, 'an added kan');
   const { game } = table;
