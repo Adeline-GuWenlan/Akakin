@@ -24,8 +24,10 @@ export const sourceOf = async (page: Page): Promise<string> => (await page.conte
 export async function showAll(page: Page, press: 'click' | 'tap' = 'click'): Promise<void> {
   const result = page.getByTestId('result');
   await result.waitFor();
-  if ((await result.locator('.later').count()) > 0) await result.getByRole('heading', { level: 2 })[press]();
-  await expect(result.locator('.later')).toHaveCount(0);
+  // On a slow computer the last step may have come by itself, with its points still counting.
+  const unfinished = result.locator('.later, .jumping');
+  if ((await unfinished.count()) > 0) await result.getByRole('heading', { level: 2 })[press]();
+  await expect(unfinished).toHaveCount(0);
 }
 
 async function seatAndStart(context: BrowserContext, port: number): Promise<Page[]> {

@@ -4,6 +4,7 @@ import type { RoomView } from '../../src/shared/protocol';
 import { SEATS } from '../../src/shared/seats';
 import { expect, test } from './fixtures';
 import { POSITIONS, paint, paintedRoom, show } from './painted';
+import { RESULTS, roomOf } from './screens';
 
 const WINDOWS = [[1280, 720], [844, 390], [667, 331]] as const;
 
@@ -50,6 +51,32 @@ for (const [width, height] of WINDOWS)
       }
     }
     for (const type of ['chi', 'pon', 'ankan', 'daiminkan', 'kakan']) for (const side of ['bottom', 'left', 'top', 'right']) if (type !== 'daiminkan' || side !== 'bottom') expect(seen).toContain(`${type} ${side}`);
+  });
+
+for (const [width, height] of [[1920, 1080], ...WINDOWS])
+  test(`the kans of a winning hand are as large as its other tiles, in full view and in one line: ${width}×${height}`, async ({ page, origin }) => {
+    await page.setViewportSize({ width, height });
+    const seen = new Set<string>();
+    for (const name of ['a win with two kans', 'a win with four kans', 'a win with an added, an open and a closed kan']) {
+      await show(page, origin, roomOf(RESULTS[name]!()));
+      const [concealed] = await rowsOf(page, '.win-hand > [aria-label="Concealed tiles"]');
+      const melds = await rowsOf(page, '.win-hand .meld');
+      for (const { type, tiles, hidden, off, overlap } of melds) {
+        const what = `${name}: ${type}`;
+        seen.add(type!);
+        expect(tiles.map(({ back }) => back), what).toEqual([0, 1, 2, 3].map((i) => type === 'ankan' && (i === 0 || i === 3)));
+        expect(tiles.filter(({ sideways }) => sideways), what).toHaveLength(type === 'ankan' ? 0 : 1);
+        for (const { sideways, long, across } of tiles) expect(sideways ? across : long, what).toBeCloseTo(concealed!.tiles[0]!.long, 0);
+        expect(hidden, what).toBe(0);
+        expect(off, what).toBeLessThan(0.1);
+        expect(overlap, what).toBeLessThan(0.1);
+      }
+      const { left, right } = await page.locator('.win-hand').evaluate((hand) => hand.getBoundingClientRect());
+      const ends = melds.flatMap(({ tiles }) => tiles.flatMap(({ ends }) => ends));
+      expect(Math.min(...ends), name).toBeGreaterThanOrEqual(left);
+      expect(Math.max(...ends), name).toBeLessThanOrEqual(right);
+    }
+    expect([...seen].sort()).toEqual(['ankan', 'daiminkan', 'kakan']);
   });
 
 /** The riichi tile of everybody was called, so the next one that stays lies sideways. */

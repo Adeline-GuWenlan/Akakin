@@ -80,7 +80,9 @@ export const RESULTS: Record<string, () => MatchState> = {
     Game.deal({ hands: ['111z999s234m78p55m', '28m147p36s234567z', '369m28p147s22367z', '147m369p28s23567z'], draws: '9s 1z', replacements: '4s 6p', dora: '8m8m8m' }, piled)
       .do(0, 'ankan').discard(0, '4s').discard(1, '1z', true).do(0, 'kan').do(0, 'tsumo').state,
   'a Ron without a riichi': () => south({ hand: '234678m234p56s88s', tile: '4s', from: 0 }),
-  'a win with four kans': () => south({ hand: '9m', melds: ['ankan 2222m', 'daiminkan 4444p @3', 'daiminkan 6666s @0', 'ankan 8888s'], tile: '9m' }),
+  'a win with four kans': () => south({ hand: '9m', melds: ['ankan 2222m', 'daiminkan 4444p @3', 'kakan 6666s @0', 'ankan 8888s'], tile: '9m' }),
+  // Three called tiles lie sideways, so this is the longest hand of all.
+  'a win with an added, an open and a closed kan': () => south({ hand: '9m', melds: ['kakan 2222m @2', 'daiminkan 4444p @3', 'ankan 6666s', 'kakan 8888s @0'], tile: '9m' }),
   'a yakuman': () => south({ hand: '19m19p19s1234567z', tile: '9p', from: 0 }),
   'a liable player pays a Tsumo alone': () => south(DRAGONS),
   'a liable player shares a Ron': () => south({ ...DRAGONS, from: 0 }),

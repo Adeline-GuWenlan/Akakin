@@ -1,8 +1,9 @@
 import type { Page, WebSocketRoute } from '@playwright/test';
 import { JUNK, type Deal } from '../support/deal';
 import { seatFour, startMatch } from './fixtures';
-import { POSITIONS, paintedRoom, show } from './painted';
+import { LONG, POSITIONS, paintedRoom, show } from './painted';
 import { expect, test, tilesIn } from './rigged';
+import { RON, watch } from './settlement';
 
 const QUIET: Deal = { hands: [...JUNK] as Deal['hands'], draws: '9pa 9p 9s 9s' };
 
@@ -122,6 +123,48 @@ test('whoever creates the room types the time, and everybody sees it before they
     },
   });
   await expect(clockOf(page!)).toHaveText(/^60 \+ 100$/);
+});
+
+test('a room with 60 + 100 seconds: the same buffers, and a result with the usual steps and 75 seconds', async ({ table }) => {
+  const pages = await table.open([RON], {
+    seating: async (context, port) => {
+      const pages = await seatFour(context, `http://localhost:${port}`, undefined, async (host) => {
+        await first(host).fill('60');
+        await second(host).fill('100');
+      });
+      await startMatch(pages);
+      return pages;
+    },
+  });
+  const [east, south] = pages as [Page, Page];
+  // One second before the clock starts, 60 free ones, and 10 of the reserve
+  table.time.advance(71_000);
+  await east.reload();
+  await expect(clockOf(east)).toHaveText(/^0 \+ (90|8[89])$/);
+  await table.discard(0, '4sa');
+  await expect(clockOf(south)).toHaveText('60 + 100');
+  table.time.advance(161_000);
+  await south.reload();
+  await expect(clockOf(south)).toHaveText('0 + 0');
+  await expect(south.locator('.time-up')).toHaveText('Time is up: about to pass');
+  table.time.advance(1_999);
+
+  const watching = pages.map(watch);
+  await table.press(1, 'Ron');
+  for (const page of pages) await expect(page.getByTestId('result').getByRole('timer')).toHaveAttribute('data-deadline', `${table.time.now() + 75_000}`);
+  for (const { order, at } of await Promise.all(watching)) {
+    expect(order).toEqual(['hand', 'value', 'changes', 'button']);
+    expect(at.value).toBeGreaterThan(1_200);
+    expect(at.changes).toBeGreaterThan(3_200);
+    expect(at.button).toBeLessThan(6_000);
+  }
+  table.time.advance(74_999);
+  await south.reload();
+  await expect(south.getByTestId('result')).toBeVisible();
+  table.time.advance(1);
+  for (const page of pages) await expect(page.getByTestId('result')).toHaveCount(0);
+  // The next hand begins with all of the reserve again.
+  await expect(clockOf(south)).toHaveText('60 + 100');
 });
 
 test('a room has 5 + 20 seconds if nothing is typed', async ({ page, origin }) => {
@@ -246,4 +289,42 @@ test('the notice covers nothing that can be pressed, on a computer and on a phon
       });
       expect(covered, `${name}, ${width}×${height}`).toEqual([]);
     }
+});
+
+test('the notice touches neither the own name at its longest, nor the buttons, nor the choice of tiles', async ({ page, origin }) => {
+  for (const [width, height] of [[1280, 720], [844, 390], [667, 331]] as const)
+    for (const asked of ['a turn', 'a claim'] as const)
+      for (const renewed of [[], [0]] as const) {
+        const what = `${asked}, ${width}×${height}`;
+        await page.setViewportSize({ width, height });
+        const room = paintedRoom({ ...POSITIONS['your own long name']!, riichi: [null, 'riichi', 'riichi', 'riichi'], names: [LONG[3]!, LONG[2]!, LONG[1]!, LONG[0]!], renewed: [...renewed] });
+        const { hand, decision } = room.table!;
+        const three = [0, 1, 2].map((i) => hand.slice(i, i + 2));
+        decision!.actions = asked === 'a turn'
+          ? [...decision!.actions, ...[0, 4, 8].map((i) => ({ type: 'ankan' as const, tiles: hand.slice(i, i + 4) }))]
+          : [{ type: 'ron' }, ...three.map((tiles) => ({ type: 'chi' as const, tiles })), ...three.map((tiles) => ({ type: 'pon' as const, tiles })), { type: 'kan', tiles: hand.slice(0, 3) }, { type: 'pass' }];
+        if (asked === 'a claim') room.table!.drawn = null;
+        room.table!.clock = { freeUntil: Date.now() - 1, deadline: Date.now() - 1, reserve: 0 };
+        await show(page, origin, room);
+        const touching = () =>
+          page.evaluate((everything) => {
+            const at = document.querySelector('.time-up')!.getBoundingClientRect();
+            return [...document.querySelectorAll(`.bottom .words > *:not(.spoken), .actions button, .chooser, .switches button, .own-tile, .clock${everything ? ', .river .tile, .middle' : ''}`)]
+              .filter((other) => {
+                const box = other.getBoundingClientRect();
+                return at.left < box.right && box.left < at.right && at.top < box.bottom && box.top < at.bottom;
+              })
+              .map((other) => other.className || other.textContent);
+            // On a small phone the notice may lie over the tiles on the left for its two seconds.
+          }, width === 1280);
+        const actions = page.getByRole('group', { name: 'Actions' }).getByRole('button');
+        await expect(page.locator('.time-up')).toHaveText(asked === 'a turn' ? /^Time is up: about to discard/ : 'Time is up: about to pass');
+        // The most that a real hand can have
+        await expect(actions).toHaveCount(asked === 'a turn' ? 4 : 5);
+        expect(await touching(), what).toEqual([]);
+        await actions.filter({ has: page.getByAltText(asked === 'a turn' ? 'Kan' : 'Chi', { exact: true }) }).click();
+        await expect(page.locator('.chooser button')).toHaveCount(3);
+        await expect(page.locator('.time-up')).toBeVisible();
+        expect(await touching(), `${what}, with a choice of tiles`).toEqual([]);
+      }
 });

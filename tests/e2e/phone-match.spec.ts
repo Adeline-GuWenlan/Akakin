@@ -1,7 +1,7 @@
 /** A friend on a phone among three windows on a desk: a whole match by touch, and a phone that was in the background. */
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import type { ClientMessage } from '../../src/shared/protocol';
-import type { Seat } from '../../src/shared/seats';
+import { SEATS, type Seat } from '../../src/shared/seats';
 import { caller } from '../support/players';
 import { checkTraffic } from '../support/traffic';
 import { startWire, type Wire } from '../support/wire';
@@ -26,73 +26,106 @@ const withPhone = (phone: Page, throughWire?: (port: number) => Promise<number>)
   await phone.keyboard.type('Player 1');
   await phone.getByRole('button', { name: 'Sit 南' }).tap();
   await expect(seatCard(phone, FRIEND)).toContainText('You');
-  const others = await Promise.all([2, 3].map(async (seat) => {
+  const pages = [host, phone, ...(await sitDown(context, host.url(), [2, 3]))];
+  await begin(pages, phone);
+  return pages;
+};
+
+const sitDown = (context: BrowserContext, room: string, seats: number[]): Promise<Page[]> =>
+  Promise.all(seats.map(async (seat) => {
     const page = await context.newPage();
-    await page.goto(host.url());
+    await page.goto(room);
     await page.getByLabel('Your name').fill(`Player ${seat}`);
     await page.getByRole('button', { name: `Sit ${'东南西北'[seat]}` }).click();
     return page;
   }));
-  const pages = [host, phone, ...others];
-  for (const page of pages) await page.getByRole('button', { name: 'Ready', exact: true })[page === phone ? 'tap' : 'click']();
-  await host.getByRole('button', { name: 'Start match' }).click();
+
+async function begin(pages: Page[], phone: Page): Promise<void> {
+  const press = (page: Page) => (page === phone ? 'tap' : 'click');
+  for (const page of pages) await page.getByRole('button', { name: 'Ready', exact: true })[press(page)]();
+  await pages[0]!.getByRole('button', { name: 'Start match' })[press(pages[0]!)]();
   for (const page of pages) await expect(page.getByTestId('table')).toBeVisible();
+}
+
+/** The phone itself creates the room, and types 60 + 100 seconds. The three others sit at a desk. */
+const byPhone = (phone: Page) => async (context: BrowserContext, port: number) => {
+  await phone.goto(`http://localhost:${port}`);
+  for (const [label, text] of [['Your name', 'Player 0'], ['Seconds for each action', '60'], ['Seconds in reserve for a whole hand', '100']] as const) {
+    await phone.getByLabel(label).tap();
+    await phone.keyboard.type(text);
+  }
+  await phone.getByRole('button', { name: 'Create room' }).tap();
+  await expect(phone.getByText('Time: 60 + 100 seconds')).toBeVisible();
+  const pages = [phone, ...(await sitDown(context, phone.url(), [1, 2, 3]))];
+  await begin(pages, phone);
   return pages;
 };
 
 const phoneOf = async (browser: Browser) => (await browser.newContext(PHONE)).newPage();
 
-/** In this short match the friend calls two pon and a kan, wins by Tsumo, declares a riichi and wins by Ron. Other rules may need another number. */
-const MATCH = 1077;
+/**
+ * In these short matches the player on the phone calls pon, wins and declares a riichi. The friend also makes a kan and wins in
+ * both ways, and whoever creates the room wins with an added kan and with ura. Other rules may need other numbers.
+ */
+for (const { who, seat: PLAYER, match: MATCH, seating, did: wanted } of [
+  { who: 'a friend plays a whole match on a phone, from the link to the rematch', seat: FRIEND, match: 1077, seating: withPhone, did: ['tsumo'] },
+  { who: 'a phone creates the room with 60 + 100 seconds and plays a whole match, to the rematch', seat: 0, match: 1553, seating: byPhone, did: ['kakan', 'a win with an added kan', 'ura'] },
+] as const)
+  test(`${who}, and sees only what the seat may see`, async ({ table, context, browser }) => {
+    test.setTimeout(120_000);
+    const received = new Map<Page, string[]>();
+    const listen = (page: Page) => {
+      const texts: string[] = [];
+      received.set(page, texts);
+      page.on('websocket', (socket) => socket.on('framereceived', ({ payload }) => void texts.push(payload.toString())));
+    };
+    context.on('page', listen);
+    const phone = await phoneOf(browser);
+    listen(phone);
+    // Nothing on the phone may need a mouse.
+    await phone.addInitScript(() => addEventListener('pointerdown', (event) => event.pointerType === 'touch' || Object.assign(window, { mouse: true }), true));
 
-test('a friend plays a whole match on a phone, from the link to the rematch, and sees only what the seat may see', async ({ table, context, browser }) => {
-  test.setTimeout(120_000);
-  const received = new Map<Page, string[]>();
-  const listen = (page: Page) => {
-    const texts: string[] = [];
-    received.set(page, texts);
-    page.on('websocket', (socket) => socket.on('framereceived', ({ payload }) => void texts.push(payload.toString())));
-  };
-  context.on('page', listen);
-  const phone = await phoneOf(browser);
-  listen(phone);
-  // Nothing on the phone may need a mouse.
-  await phone.addInitScript(() => addEventListener('pointerdown', (event) => event.pointerType === 'touch' || Object.assign(window, { mouse: true }), true));
-
-  const seed = `phone-${MATCH}`;
-  const pages = await table.open([{ seed }, { seed: 'rematch' }], { seating: withPhone(phone) });
-  const match = new ClickedMatch(pages, seed, table.time, FRIEND);
-  const did = new Set<string>();
-  await match.play(caller, MATCH, undefined, async (_, action) => {
-    if (action !== 40) return;
-    // Upright and back, with a look at the table each time
-    for (const size of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
-      await phone.setViewportSize(size);
-      await match.check();
+    const seed = `phone-${MATCH}`;
+    const pages = await table.open([{ seed }, { seed: 'rematch' }], { seating: seating(phone) });
+    const clock = phone.getByRole('timer', { name: 'Time left' });
+    if (PLAYER === 0) await expect(clock).toHaveText('60 + 100');
+    const match = new ClickedMatch(pages, seed, table.time, PLAYER);
+    const did = new Set<string>();
+    await match.play(caller, MATCH, undefined, async (_, action) => {
+      if (action !== 40) return;
+      // Upright and back, with a look at the table each time
+      for (const size of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
+        await phone.setViewportSize(size);
+        await match.check();
+      }
+    });
+    for (const [i, state] of match.states.entries()) {
+      const before = match.states[i - 1];
+      if (state.result && !before!.result) for (const win of state.result.wins) if (win.seat === PLAYER) {
+        did.add(win.from === null ? 'tsumo' : 'ron');
+        if (win.uraIndicators.length > 0) did.add('ura');
+        if (win.melds.some(({ type }) => type === 'kakan')) did.add('a win with an added kan');
+      }
+      for (const meld of state.seats[PLAYER]!.melds) did.add(meld.type);
+      if (state.seats[PLAYER]!.riichi) did.add('riichi');
     }
+    expect([...did]).toEqual(expect.arrayContaining(['pon', 'riichi', 'ron', ...wanted]));
+
+    await expect(phone.getByTestId('final')).toBeVisible();
+    await phone.getByRole('button', { name: 'Rematch', exact: true }).tap();
+    for (const page of pages.filter((page) => page !== phone)) await page.getByRole('button', { name: 'Rematch', exact: true }).click();
+    await pages[0]!.getByRole('button', { name: 'Start rematch' })[PLAYER === 0 ? 'tap' : 'click']();
+    await expect(phone.getByTestId('final')).toHaveCount(0);
+    const rematch = new ClickedMatch(pages, 'rematch', table.time, PLAYER);
+    if (PLAYER === 0) await expect(clock).toHaveText('60 + 100');
+    await rematch.check();
+
+    checkTraffic(pages.map((page) => received.get(page)!), [...match.states, ...rematch.states]);
+    // Not in the page either: the tiles that the others hold now.
+    const source = await sourceOf(phone);
+    for (const seat of SEATS.filter((seat) => seat !== PLAYER)) for (const tile of rematch.truth.seats[seat]!.concealed) expect(source).not.toContain(tile);
+    expect(await phone.evaluate(() => 'mouse' in window)).toBe(false);
   });
-  for (const [i, state] of match.states.entries()) {
-    const before = match.states[i - 1];
-    if (state.result && !before!.result) for (const win of state.result.wins) if (win.seat === FRIEND) did.add(win.from === null ? 'tsumo' : 'ron');
-    for (const meld of state.seats[FRIEND]!.melds) did.add(meld.type);
-    if (state.seats[FRIEND]!.riichi) did.add('riichi');
-  }
-  expect([...did]).toEqual(expect.arrayContaining(['pon', 'tsumo', 'riichi', 'ron']));
-
-  await expect(phone.getByTestId('final')).toBeVisible();
-  await phone.getByRole('button', { name: 'Rematch', exact: true }).tap();
-  for (const page of pages.filter((page) => page !== phone)) await page.getByRole('button', { name: 'Rematch', exact: true }).click();
-  await pages[0]!.getByRole('button', { name: 'Start rematch' }).click();
-  await expect(phone.getByTestId('final')).toHaveCount(0);
-  const rematch = new ClickedMatch(pages, 'rematch', table.time, FRIEND);
-  await rematch.check();
-
-  checkTraffic(pages.map((page) => received.get(page)!), [...match.states, ...rematch.states]);
-  // Not in the page either: the tiles that the others hold now.
-  const source = await sourceOf(phone);
-  for (const seat of [0, 2, 3]) for (const tile of rematch.truth.seats[seat]!.concealed) expect(source).not.toContain(tile);
-  expect(await phone.evaluate(() => 'mouse' in window)).toBe(false);
-});
 
 // --- In the background ---
 
