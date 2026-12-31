@@ -2,6 +2,7 @@
 import { request } from 'node:http';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { visitorOf } from '../../src/server/http';
+import { DEFAULT_TIME } from '../../src/shared/protocol';
 import { cloudflareHeaders, startEdge } from '../support/edge';
 import { PUBLIC_HOST, Server, type Window } from './harness';
 
@@ -77,7 +78,7 @@ test('whoever comes through the tunnel is never taken for local, whatever Host t
 test('a visitor joins a room but cannot create one, and only local windows hear of the public address', async () => {
   await server.goPublic();
   const stranger = await server.open({ tunnel: true });
-  stranger.send({ v: 1, type: 'create_room', name: 'Eve', seat: 0, extraRound: true });
+  stranger.send({ v: 1, type: 'create_room', name: 'Eve', seat: 0, extraRound: true, timeLimit: DEFAULT_TIME });
   expect((await stranger.next('rejected')).code).toBe('not_local');
   expect(server.app.openRooms()).toEqual([]);
 

@@ -3,7 +3,7 @@
 A four-player Akakin Mahjong client. One player's computer runs the game. Everybody plays in an ordinary browser window, on
 that computer or anywhere else.
 
-It plays complete matches: every call, Riichi and Open Riichi, the 20+5 clock, full scoring with chips, final placements
+It plays complete matches: every call, Riichi and Open Riichi, a clock with the time you choose, full scoring with chips, final placements
 and a rematch.
 
 ![The table during a hand](docs/table.png)
@@ -211,8 +211,9 @@ copy made with `git clone`, not in a downloaded ZIP. A copy from before this fea
 - **The match ends early** after a hand in which somebody has run out of points or of chips, at zero or below.
 - **The last hand** is South 4. A dealer who wins it, or is tenpai in a draw, plays on. If nobody has 30,000 points when it is
   over, an extra round follows, West 1 to West 4, until somebody has them. Whoever creates the room can switch that round off.
-- **Clock:** "5 + 20" means 5 free seconds for this decision and 20 more for the whole hand. When both are used up, the
-  server passes, or discards the tile you drew.
+- **Clock:** "5 + 20" means 5 free seconds for this decision and 20 more for the whole hand. It starts one second after you are
+  asked. When both are used up, the window says so, and you have two more seconds. Then the server passes, or discards the tile
+  you drew. Whoever creates the room can type another time, for example 60 + 100, and it holds for rematches too.
 - **Special tiles:** they look like the ordinary ones in other colors. Red tiles are red, the Aka Chun is orange, gold tiles
   are gold and black, and each coin of the Prismatic 5p has its own color. A dot marks the two red tiles that can be wild:
   Shiro Pocchi and the Aka Chun ([all of them](docs/ASSETS.md)).
@@ -277,7 +278,7 @@ A match takes about 50 kB, and its export about 1.7 MB. [docs/MATCH_LOG.md](docs
 src/shared/   seats, names of tiles, message types (protocol.ts), runtime validation (schema.ts, server only)
 src/engine/   pure game rules: no sockets or timers, and all randomness comes from a seed
               match.ts (state + action -> state), legal.ts, shape.ts, view.ts, scoring/, connector.ts
-src/server/   room.ts: room rules without sockets; table.ts and clock.ts: a match and its 20+5 clock
+src/server/   room.ts: room rules without sockets; table.ts and clock.ts: a match and its clock
               hub.ts: connections, seat control, limits and timers; http.ts: who may connect; main.ts
               tunnel.ts runs cloudflared for `npm run host`
               shuffle-log.ts writes the log of all deals; shuffles.ts and shuffle-report.ts read it

@@ -114,6 +114,8 @@ html:has(.viewport.small) { overflow: hidden; overscroll-behavior: none; }
   width: calc(var(--centre-x) - var(--side) - var(--side-row) - var(--left-depth) - 14px); }
 .phone .clock { padding: 1px 8px; font-size: 15px; border-radius: 6px; }
 .phone .prompt { line-height: 1.2; }
+/* It is wider than the room beside the melds on the left, and lies over them for two seconds. */
+.phone .time-up { padding: 1px 8px; border-radius: 6px; }
 .phone .actions { left: auto; right: 3px; bottom: calc(var(--stage-height) - var(--row-top) - 40px); width: var(--lowest-row);
   flex-wrap: wrap; gap: 6px 2px; }
 .phone .actions::after { content: none; }

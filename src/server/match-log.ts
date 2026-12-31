@@ -13,6 +13,7 @@ import { finalResult } from '../engine/match';
 import { RULES, RULES_VERSION, YAKU_HAN } from '../engine/scoring/config';
 import type { TileId } from '../engine/tiles';
 import type { Action, FinalResult, HandResult, MatchState } from '../engine/types';
+import type { TimeLimit } from '../shared/protocol';
 import type { Seat } from '../shared/seats';
 
 export const LOG_FORMAT = 2;
@@ -52,6 +53,8 @@ export interface HeaderLine {
   names: string[];
   /** As in `MatchState`. Missing in matches of version 1 of the rules, which had no extra round. */
   extraRound: boolean;
+  /** In seconds. Missing in matches before 2026-12-31, which all had 5 + 20 and nothing before or after it. */
+  timeLimit: TimeLimit;
 }
 
 export interface HandLine {
@@ -81,7 +84,7 @@ export type LogLine = HeaderLine | HandLine | FinalLine;
 /** Gets each hand of one match when it is over, or when the table closes before that. */
 export type RecordHand = (state: MatchState, notes: HandNotes) => void;
 /** Starts the record of a match. */
-export type RecordMatch = (start: Pick<HeaderLine, 'room' | 'match' | 'names' | 'extraRound'> & { startedAt: number }) => RecordHand;
+export type RecordMatch = (start: Pick<HeaderLine, 'room' | 'match' | 'names' | 'extraRound' | 'timeLimit'> & { startedAt: number }) => RecordHand;
 
 export const currentRules = (): HeaderLine['rules'] => ({ RULES, YAKU_HAN });
 
@@ -99,7 +102,7 @@ export const matchFolder = (program: string): string =>
 
 /** Writes each match to a file of its own. The game goes on if that fails; the first failure of a match is reported. */
 export function matchLog(folder: string): RecordMatch {
-  return ({ startedAt, room, match, names, extraRound }) => {
+  return ({ startedAt, room, match, names, extraRound, timeLimit }) => {
     const time = new Date(startedAt).toISOString();
     const path = join(folder, `${time.slice(0, 19).replaceAll(':', '-')}-${room}-${match}.jsonl`);
     const lines: string[] = [];
@@ -120,7 +123,7 @@ export function matchLog(folder: string): RecordMatch {
         broken = reported = true;
       }
     };
-    write({ type: 'match', format: LOG_FORMAT, rulesVersion: RULES_VERSION, rules: currentRules(), time, room, match, names, extraRound });
+    write({ type: 'match', format: LOG_FORMAT, rulesVersion: RULES_VERSION, rules: currentRules(), time, room, match, names, extraRound, timeLimit });
     return (state, { bets, actions }) => {
       const { deal, round, dealer, honba, wall, result } = state;
       write({ type: 'hand', deal: deal + 1, round, dealer, honba, bets, wall, actions, result });

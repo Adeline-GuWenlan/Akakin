@@ -42,9 +42,18 @@ export function RoomScreen({ session, state, room }: Props) {
             )}
             <LobbyStatus session={session} state={state} room={room} />
             <ShareLink origin={state.publicOrigin} />
-            <p className="recorded">
-              Extra round if nobody has {points(RULES.returnPoints)} points at the end: <strong>{room.extraRound ? 'on' : 'off'}</strong>
-            </p>
+            <div className="recorded chosen">
+              <p>
+                Time:{' '}
+                <strong>
+                  {room.timeLimit.action} + {room.timeLimit.reserve}
+                </strong>{' '}
+                seconds
+              </p>
+              <p>
+                Extra round if nobody has {points(RULES.returnPoints)} points at the end: <strong>{room.extraRound ? 'on' : 'off'}</strong>
+              </p>
+            </div>
             {room.recorded && <p className="recorded">The host's computer records every match: names, tiles, actions, times and results.</p>}
           </>
         )}

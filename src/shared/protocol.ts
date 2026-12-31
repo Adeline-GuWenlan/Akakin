@@ -40,14 +40,22 @@ export type RejectCode =
   | 'not_host'
   | 'not_ready'
   | 'seat_connected'
-  /** The answer is not for the decision that is open now: it came too late, or twice. */
+  /** The time was up, and the server has answered for this player. The message says what it did. */
+  | 'too_late'
+  /** The answer is not for the decision that is open now: it came twice, or somebody else's claim was first. */
   | 'stale_decision'
   | 'illegal_action';
 
-/** Free time for each decision. */
-export const FREE_MS = 5_000;
-/** Extra time per seat for a whole hand. */
-export const RESERVE_MS = 20_000;
+/** The time of a room, in whole seconds. */
+export interface TimeLimit {
+  /** Free for each decision. */
+  action: number;
+  /** For everything beyond that, for each seat in a whole hand. */
+  reserve: number;
+}
+export const DEFAULT_TIME: TimeLimit = { action: 5, reserve: 20 };
+/** The least and the most that can be chosen. */
+export const TIME_RANGE = { action: [1, 600], reserve: [0, 3_600] } as const;
 /** After a riichi the server discards the drawn tile. This is how long everybody can see that it was drawn. */
 export const RIICHI_DISCARD_MS = 1_000;
 /** A result screen closes by itself after this long, so an absent player cannot stop the match. */
@@ -58,8 +66,9 @@ export const SEAT_LINK_MS = 10 * 60_000;
 
 /** The clock of one open decision. Times are the server's, in milliseconds since the epoch. */
 export interface ClockView {
-  /** Until then the decision is free. After it, the reserve runs. */
+  /** Until then the decision is free. After it, the reserve runs. Before it runs, it stands still for a moment. */
   freeUntil: number;
+  /** When both are used up. The server waits a little longer for the answer. */
   deadline: number;
   /** The reserve when the decision was opened. */
   reserve: number;
@@ -102,6 +111,8 @@ export interface RoomView {
   recorded: boolean;
   /** Chosen by whoever created the room: a match goes on for an extra round if nobody has 30,000 points at its end. */
   extraRound: boolean;
+  /** Chosen by whoever created the room, for all of its matches. */
+  timeLimit: TimeLimit;
   /** This recipient's view of the table. Null in the lobby, for visitors, and for players who joined after the match. */
   table: TableView | null;
 }

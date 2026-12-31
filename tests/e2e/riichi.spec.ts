@@ -200,7 +200,7 @@ test('a timeout while choosing the riichi discard discards the drawn tile withou
   const pages = await table.open([DEAL]);
   await table.press(0, 'Riichi');
   await table.own(0, '6ma').click();
-  table.time.advance(25_000);
+  table.time.advance(28_000);
   for (const page of pages) {
     await expect(page.getByTestId('area-0').locator('.river [data-tile="9ma"]')).toBeVisible();
     await expect(page.getByTestId('area-0').locator('.river .sideways')).toHaveCount(0);

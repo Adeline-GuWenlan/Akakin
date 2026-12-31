@@ -25,6 +25,12 @@ export class FakeTime implements TimeSource {
     this.time = end;
   }
 
+  /** Let time pass until the next timer has run, and not longer. */
+  advanceToNext(): void {
+    const next = Math.min(...this.timers.map((t) => t.at));
+    if (Number.isFinite(next)) this.advance(next - this.time);
+  }
+
   /** Let time pass without running timers, like a machine that was busy. */
   stall(ms: number): void {
     this.time += ms;

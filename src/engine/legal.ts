@@ -4,6 +4,7 @@ import { RULES } from './scoring/config';
 import { scoreWin } from './scoring/score';
 import type { WinContext, WinResult } from './scoring/types';
 import { countKinds, isClosed, isThirteenOrphans, kanKeepsRiichiHand, waits, waitsFor } from './shape';
+import { defaultAction } from './timeout';
 import {
   EAST,
   isTerminalOrHonor,
@@ -257,24 +258,8 @@ export function forcedDiscard({ step, seats }: MatchState, seat: Seat): Action |
 
 // --- Timeouts ---
 
-/**
- * What happens when a seat runs out of time: pass, discard the drawn tile, or discard after a call. After a call it is
- * the last legal ordinary tile in hand order, or the last legal special tile if there is no ordinary one.
- */
-export function timeoutAction(state: MatchState, seat: Seat): Action | null {
-  const options = state.step.options[seat]!;
-  const optional = options.find((action) => action.type === 'pass' || action.type === 'continue');
-  if (optional) return optional;
-  const { drawn } = state.seats[seat]!;
-  const discards = options.filter((action) => action.type === 'discard');
-  const isOrdinary = (tile: TileId) => 'abcd'.includes(tile[2]!);
-  return (
-    discards.find(({ tile }) => tile === drawn) ??
-    discards.findLast(({ tile }) => isOrdinary(tile)) ??
-    discards.at(-1) ??
-    null
-  );
-}
+/** What happens when a seat runs out of time. */
+export const timeoutAction = (state: MatchState, seat: Seat): Action | null => defaultAction(state.step.options[seat]!, state.seats[seat]!.drawn);
 
 /** Seats that are asked for something and have not answered. */
 export const pendingSeats = ({ step }: MatchState): Seat[] => SEATS.filter((seat) => isPending(step, seat));
