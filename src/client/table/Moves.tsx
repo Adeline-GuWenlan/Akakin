@@ -329,7 +329,12 @@ export class Moves extends Component<Props> {
     for (const [position, row] of now.rows) {
       const old = seen.rows.get(position)!;
       const stayed = row.filter(({ el }) => !arrived.has(el));
-      if (old.length === stayed.length) stayed.forEach(({ el, place }, i) => settle(el, position, old[i]!.place, place));
+      if (old.length !== stayed.length) continue;
+      stayed.forEach(({ el, place, back }, i) => {
+        const from = old[i]!;
+        // What an Open Riichi shows can be read at once, in its full size.
+        settle(el, position, from.back === back ? from.place : { ...from.place, w: place.w }, place);
+      });
     }
     for (const position of POSITIONS) for (const el of this.meldsOf(position).querySelectorAll('.meld .tile')) settle(el, position, seen.melds.get(el), now.melds.get(el)!);
 

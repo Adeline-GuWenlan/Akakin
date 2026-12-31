@@ -103,6 +103,8 @@ test('the shown tiles lie in the middle of the row for each of the others, also 
   const hands: Deal['hands'] = ['111m234p678p99p68s', '258m147p369s235z', '369m28p147s2367z', '69m369p28s123567z'];
   const pages = await table.open([{ hands, draws: '9ma 8p 8p 9s 1m', dora: '7z', replacements: '1p' }]);
   const [east, ...others] = pages as [Page, ...Page[]];
+  // Where the row lies at rest. In the first half second after the riichi it still closes up.
+  for (const page of others) await page.emulateMedia({ reducedMotion: 'reduce' });
   await east.getByRole('switch', { name: 'Auto sort' }).click();
   await table.press(0, 'Open Riichi');
   await table.discard(0, '9ma');
