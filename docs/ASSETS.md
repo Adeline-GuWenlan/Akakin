@@ -9,7 +9,7 @@ Everything is bundled. The page loads nothing from other servers.
 | `public/icon.svg`, table, sticks and chips | Drawn for this project | Part of this project |
 | The nine grounds in the middle of the table, `src/client/table/looks/*.webp` | Drawn for this project in `scripts/looks.mjs`: pine boughs, dragonflies as on lacquered deerskin (inden) and woven wood (kumiko), each in three blues. Only the traditional motifs are old; no picture or pattern file was used | Part of this project |
 | The ten buttons, `src/client/buttons/*.svg` | Drawn for this project in `scripts/make-buttons.py`. The words are outlines of Noto Sans SC Black, from `@fontsource/noto-sans-sc` 6.0.0 | Part of this project; the font is under the [SIL Open Font License 1.1](https://openfontlicense.org) |
-| The four winds in the corners of the middle, `src/client/table/fonts/winds.woff2` | Made in `scripts/make-fonts.py` from Xuanhe Shoujin Bold 28.2, [gradetwo/shoujin](https://github.com/gradetwo/shoujin), commit `e45e7db697791dfa6bec240eea33d0193905580a`, fetched 2026-12-29. Its characters are drawn over the strokes of Make Me a Hanzi, which come from fonts of Arphic Technology | Arphic Public License, `winds-ARPHICPL.TXT` in the same folder |
+| The four winds in the corners of the middle, `src/client/table/fonts/winds.woff2` | Made in `scripts/make-fonts.py` from Xuanhe Shoujin Bold 28.2, [gradetwo/shoujin](https://github.com/gradetwo/shoujin), commit `e45e7db697791dfa6bec240eea33d0193905580a`, fetched 2026-12-29. Only 東, 南, 西 and 北 are kept, and they are larger; the font itself says what was changed, and when. Its characters are drawn over the strokes of Make Me a Hanzi, which come from fonts of Arphic Technology | Arphic Public License, `winds-ARPHICPL.TXT` in the same folder |
 | Digits and Latin letters on the table, `src/client/table/fonts/text.woff2` | Made in `scripts/make-fonts.py` from ZCOOL XiaoWei, [google/fonts](https://github.com/google/fonts), folder `ofl/zcoolxiaowei`, fetched 2026-12-29 | SIL Open Font License 1.1, `text-OFL.txt` in the same folder |
 
 `scripts/make-tiles.mjs` turns the original files into the bundled ones. It removes everything but the shapes, adjusts some
@@ -36,7 +36,7 @@ The gold is a muted one with a single soft light, and it has no outline of its o
 between and inside the coins and sticks, and then small tiles blur.
 
 Every tile also has its name as a tooltip and for screen readers, for example "Gold 5 pin". The winds are
-called 东, 南, 西 and 北. On the table they have their own font. In a tooltip the system's font shows them: every current
+called 東, 南, 西 and 北. On the table they have their own font. In a tooltip the system's font shows them: every current
 desktop system has one.
 
 ## Software

@@ -36,7 +36,7 @@ const sitDown = (context: BrowserContext, room: string, seats: number[]): Promis
     const page = await context.newPage();
     await page.goto(room);
     await page.getByLabel('Your name').fill(`Player ${seat}`);
-    await page.getByRole('button', { name: `Sit ${'东南西北'[seat]}` }).click();
+    await page.getByRole('button', { name: `Sit ${'東南西北'[seat]}` }).click();
     return page;
   }));
 

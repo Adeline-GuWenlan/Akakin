@@ -107,10 +107,10 @@ describe('the report', () => {
   test('prints a deal with every special tile in its place', () => {
     // In hand order the first 13 tiles are 1m to 4m, and the last 14 are the dragons and two 北.
     const text = dealText(record([...TILES]));
-    expect(text).toContain('东西 round, hand 3, 1 honba');
+    expect(text).toContain('東西 round, hand 3, 1 honba');
     expect(text).toContain('The order matches its id.');
-    expect(text).toMatch(/东 hand {3}1m {2}1m {2}1m {2}1m {2}2m {2}2m {2}2m {2}2m {2}3mR 3m {2}3m {2}3m {2}4m/);
-    expect(text).toMatch(/Red 3 man +东 hand\n/);
+    expect(text).toMatch(/東 hand {3}1m {2}1m {2}1m {2}1m {2}2m {2}2m {2}2m {2}2m {2}3mR 3m {2}3m {2}3m {2}4m/);
+    expect(text).toMatch(/Red 3 man +東 hand\n/);
     expect(text).toMatch(/Golden Pei +draw 69\n/);
     expect(text).toMatch(/Shiro Pocchi +replacement 3\n/);
     expect(text).toMatch(/Golden Hatsu +dora indicator 2\n/);

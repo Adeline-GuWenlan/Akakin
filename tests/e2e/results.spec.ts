@@ -61,7 +61,7 @@ test('Tsumo with a wild tile, dora, ura dora and chips; all four must continue',
     // The hand is large and in one line, and the value is the largest text.
     const tiles = await page.locator('.win-hand .tile').evaluateAll((all) => all.map((tile) => tile.getBoundingClientRect()).map(({ width, bottom }) => ({ width, bottom })));
     expect(Math.min(...tiles.map(({ width }) => width))).toBeGreaterThanOrEqual(64);
-    expect(Math.max(...tiles.map(({ bottom }) => bottom)) - Math.min(...tiles.map(({ bottom }) => bottom))).toBeLessThan(6);
+    expect(Math.max(...tiles.map(({ bottom }) => bottom)) - Math.min(...tiles.map(({ bottom }) => bottom))).toBeLessThan(0.1);
     for (const list of ['yaku', 'dora', 'win-chips']) expect(await size(page.getByTestId(list))).toBeGreaterThanOrEqual(18);
     const sizes = await page.getByTestId('result').locator('h2, h3 *, p, dt, dd, .value, .points').evaluateAll((all) => all.map((text) => [parseFloat(getComputedStyle(text).fontSize), text.className]));
     expect(sizes.sort((a, b) => Number(b[0]) - Number(a[0]))[0]![1]).toMatch(/value|points/);
@@ -106,7 +106,7 @@ test('closed and open kans are told apart, with their fu', async ({ table }) => 
   // 3 han 70 fu is a mangan: 4,000 from each.
   await expectResult(table, 'win', ['1>0 4000 0', '2>0 4000 0', '3>0 4000 0'], { 0: '37,000 20', 1: '21,000 20', 2: '21,000 20', 3: '21,000 20' }, async (page) => {
     await expect(page.getByTestId('value')).toHaveText('Mangan: 3 han, 70 fu');
-    await expect(page.getByTestId('kans').locator('span')).toHaveText(['Open Kan 东: 16 fu', 'Closed Kan 9 sou: 32 fu']);
+    await expect(page.getByTestId('kans').locator('span')).toHaveText(['Open Kan 東: 16 fu', 'Closed Kan 9 sou: 32 fu']);
   });
 });
 
