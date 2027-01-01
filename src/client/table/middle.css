@@ -7,7 +7,7 @@
 .parts { pointer-events: none; }
 :is(.lit, .corner, .slot, .numbers, .wind-tag).left { --turn: 90deg; }
 :is(.lit, .corner, .slot, .numbers, .wind-tag).right { --turn: -90deg; }
-:is(.lit, .corner, .slot).top { --turn: 180deg; }
+:is(.lit, .corner, .slot, .wind-tag).top { --turn: 180deg; }
 .round { position: absolute; inset: 52px; text-align: center; line-height: 1; }
 .hand-name { position: absolute; inset: 21px 0 auto; font-size: 22px; }
 .remaining { position: absolute; inset: 51px 0 auto; font-size: 50px; font-variant-numeric: tabular-nums; }
@@ -24,9 +24,8 @@
 .numbers.long .points { font-size: 18px; }
 /* The outline keeps the thin strokes clear on ordinary screens. */
 .wind-tag { font-family: 'Akakin Winds', serif; font-size: 22px; line-height: 1; -webkit-text-stroke: 0.5px; }
-/* On the table, the wind of a player is in the corner at their left hand. The result has it in a row. */
+/* On the table, the wind of a player is in the corner at their left hand and faces them. The result has it upright in a row. */
 .player .wind-tag { position: absolute; left: 640px; top: var(--centre); transform: translate(-50%, -50%) rotate(var(--turn, 0deg)) translate(-93px, 93px); }
-.player .wind-tag.top { transform: translate(-50%, -50%) translate(93px, -93px); }
 .chip { align-self: center; width: 13px; height: 13px; border-radius: 50%; background: #e3b04b; border: 3px dotted #6e4a0b; }
 .spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 

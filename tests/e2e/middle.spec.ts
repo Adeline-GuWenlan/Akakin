@@ -1,6 +1,9 @@
 /** The middle of the table in positions that leave the least room. */
-import { expect, test } from './fixtures';
-import { POSITIONS, paint } from './painted';
+import type { Page } from '@playwright/test';
+import { SEATS, positionOf, type Seat } from '../../src/shared/seats';
+import { WINDS, expect, test } from './fixtures';
+import { POSITIONS, paint, paintedRoom, show } from './painted';
+import { RESULTS, roomOf } from './screens';
 
 /** The layers of the middle, in pixels from its edge: the frame ends at 21, the ring at 52. A corner of the frame has 46 on each side. */
 const FRAME = 21, RING = 52, CORNER = 46;
@@ -77,6 +80,54 @@ test('the panel names the hand, and the corner of its dealer is red', async ({ p
     await expect(page.locator('.wind-tag.dealer')).toHaveText('东');
   }
 });
+
+/** Where the upper side of each text points on the screen, `0 -1` for one that stands upright, and where its middle is */
+const turnsOf = (page: Page, selector: string) =>
+  page.locator(selector).evaluateAll((all) =>
+    all.map((element) => {
+      const [head, foot] = ['0', '100%'].map((top) => {
+        const mark = document.createElement('i');
+        Object.assign(mark.style, { position: 'absolute', left: '0', top });
+        return mark;
+      }) as [HTMLElement, HTMLElement];
+      const { position } = (element as HTMLElement).style;
+      if (getComputedStyle(element).position === 'static') (element as HTMLElement).style.position = 'relative';
+      element.append(head, foot);
+      const [a, b] = [head.getBoundingClientRect(), foot.getBoundingClientRect()];
+      head.remove();
+      foot.remove();
+      (element as HTMLElement).style.position = position;
+      const { x, y, width, height } = element.getBoundingClientRect();
+      const long = Math.hypot(a.x - b.x, a.y - b.y);
+      return { text: element.textContent!, up: [(a.x - b.x) / long, (a.y - b.y) / long].map((n) => Math.round(n) + 0).join(' '), x: x + width / 2, y: y + height / 2 };
+    }),
+  );
+
+for (const [width, height] of [[1280, 720], [844, 390], [667, 331]] as const)
+  test(`every wind faces its player, in the corner at their left hand, and the numbers at the top stay upright: ${width}×${height}`, async ({ page, origin }) => {
+    await page.setViewportSize({ width, height });
+    // The foot of a wind points to its player.
+    const UP = { bottom: '0 -1', right: '-1 0', top: '0 1', left: '1 0' }, CORNER = { bottom: [-1, 1], right: [1, 1], top: [1, -1], left: [-1, -1] };
+    for (const you of SEATS) {
+      const dealer = ((you + 1) % 4) as Seat;
+      const room = paintedRoom({ rivers: [6, 6, 6, 6], dealer });
+      await show(page, origin, { ...room, you, table: { ...room.table!, you } });
+      const middle = (await page.locator('.middle').boundingBox())!;
+      for (const seat of SEATS) {
+        const side = positionOf(you, seat), what = `seat ${seat} from seat ${you}`;
+        const [wind] = await turnsOf(page, `[data-testid="wind-${seat}"]`);
+        expect(wind!.text, what).toBe(WINDS[(seat - dealer + 4) % 4]);
+        expect(wind!.up, what).toBe(UP[side]);
+        expect([Math.sign(wind!.x - middle.x - middle.width / 2), Math.sign(wind!.y - middle.y - middle.height / 2)], what).toEqual(CORNER[side]);
+        const [points] = await turnsOf(page, `[data-testid="plate-${seat}"] .points`);
+        expect(points!.up, what).toBe(side === 'top' ? '0 -1' : UP[side]);
+      }
+    }
+    await show(page, origin, roomOf(RESULTS['a win with everything']!()));
+    const winds = await turnsOf(page, '.purse .wind-tag');
+    expect(winds.map(({ text }) => text).sort()).toEqual([...WINDS].sort());
+    for (const { text, up } of winds) expect(up, text).toBe('0 -1');
+  });
 
 test('the corner shows the dora and the honba without other words, and a name stands alone, but all of it is read out', async ({ page, origin }) => {
   await paint(page, origin, { round: 1, honba: 2, riichi: ['riichi', 'open', null, null] });
