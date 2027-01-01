@@ -6,6 +6,7 @@ import { createContext, useLayoutEffect, useRef, useState, type CSSProperties, t
 import type { Meld } from '../../engine/scoring/types';
 import type { PlayerView } from '../../engine/view';
 import type { Position } from '../../shared/seats';
+import { isZoomed, onZoom } from './zoom';
 
 /** A phone is known by the short side of its window. Tablets and browsers on a desk have more. */
 const SHORT = 500;
@@ -259,7 +260,10 @@ export function fit(window: Size, safe: Size): Fit {
   return { phone, scale: Math.min(1, safe.width / phone.width, safe.height / phone.height) };
 }
 
-/** Follows the window, also when the browser hides or shows its bars. */
+/**
+ * Follows the window, also when the browser hides or shows its bars. While the browser itself has zoomed in, some tell the size of
+ * what is in sight as that of the window, and the table would be laid out for a smaller one. Its own box keeps its size.
+ */
 export function useFit(): { fit: Fit; safe: RefObject<HTMLDivElement | null> } {
   const safe = useRef<HTMLDivElement>(null);
   const all = { width: innerWidth, height: innerHeight };
@@ -267,16 +271,20 @@ export function useFit(): { fit: Fit; safe: RefObject<HTMLDivElement | null> } {
   useLayoutEffect(() => {
     const element = safe.current!;
     const measure = () => {
-      const next = fit({ width: innerWidth, height: innerHeight }, { width: element.clientWidth, height: element.clientHeight });
+      const { clientWidth, clientHeight } = element.parentElement!;
+      const window = isZoomed() ? { width: clientWidth, height: clientHeight } : { width: innerWidth, height: innerHeight };
+      const next = fit(window, { width: element.clientWidth, height: element.clientHeight });
       setState((before) => (JSON.stringify(before) === JSON.stringify(next) ? before : next));
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     addEventListener('resize', measure);
+    const leave = onZoom(measure);
     return () => {
       observer.disconnect();
       removeEventListener('resize', measure);
+      leave();
     };
   }, []);
   return { fit: state, safe };

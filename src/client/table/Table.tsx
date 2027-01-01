@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Meld } from '../../engine/scoring/types';
 import { doraFrom, isSpecial, sortTiles, type Kind, type TileId } from '../../engine/tiles';
 import type { PlayerView } from '../../engine/view';
@@ -17,6 +17,7 @@ import { Moves } from './Moves';
 import { CALLS, count } from './labels';
 import { PhoneContext, arrange, meldLength, phoneStyle, riverTile, useFit, type Fit, type Laid, type Phone } from './phone';
 import { lying, type RiverTile } from './river';
+import { useBrowserZoom, useZoom } from './zoom';
 
 export interface TableProps {
   session: Session;
@@ -31,7 +32,10 @@ export interface TableProps {
  */
 export function Table(props: TableProps) {
   const { session, state, room, table } = props;
+  const zoomed = useBrowserZoom();
   const { fit, safe } = useFit();
+  const viewport = useRef<HTMLDivElement>(null);
+  useZoom(viewport, fit.phone !== null && !zoomed);
   const phone = fit.phone && phoneOf(fit.phone, table);
   useTitle(room, table);
   const [pointed, setPointed] = useState<Kind | null>(null);
@@ -40,9 +44,11 @@ export function Table(props: TableProps) {
   const dora = shiny === 'on' ? table.doraIndicators.map(doraFrom) : [];
   return (
     <div
-      className={`viewport${fit.phone ? ' small' : ''}`}
+      ref={viewport}
+      className={`viewport${fit.phone ? ' small' : ''}${zoomed ? ' zoomed' : ''}`}
       onContextMenu={noMenu}
-      onPointerOver={(event) => setPointed(kindAt(event.target))}
+      // A second finger comes to look closer (zoom.ts), and lights nothing.
+      onPointerOver={(event) => (event.pointerType !== 'touch' || event.isPrimary) && setPointed(kindAt(event.target))}
       // A finger leaves with every tap. The light stays until the next one.
       onPointerLeave={(event) => event.pointerType !== 'touch' && setPointed(null)}
     >
@@ -68,7 +74,7 @@ export function Table(props: TableProps) {
                 {!table.result && <Hand key={table.shuffleId} session={session} state={state} room={room} table={table} />}
               </ShinyKinds>
               <Banners table={table} />
-              <Moves table={table} online={state.online} scale={fit.scale} phone={phone !== null} />
+              <Moves table={table} online={state.online} phone={phone !== null} />
               {table.result && !table.final && <ResultScreen key={table.shuffleId} {...props} result={table.result} />}
               {table.final && <FinalScreen {...props} final={table.final} />}
               <SeatLinkPanel session={session} state={state} room={room} />

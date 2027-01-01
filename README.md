@@ -114,6 +114,7 @@ A friend can play on a phone. The Host still needs a computer.
    with the phone, switch off its rotation lock.
 2. Enter your name, press **Sit** on a free seat, then **Ready**.
 3. The first tap on a tile lifts it, and a second tap on the same tile discards it. A tap on the felt puts it down again.
+   To look closer, spread two fingers on the table: it gets larger for as long as both are down. Two quick taps do not discard.
 4. The faint gear at the top right changes the look of your table.
 5. After a hand, the part with the hands scrolls if it has more to show. The payments and the button to go on are always in sight.
 

@@ -13,8 +13,6 @@ import { FADE, GOLD, TIMES, TURN, arrival, closeFrames, comeFrames, copyFrames, 
 interface Props {
   table: TableView;
   online: boolean;
-  /** Pixels of the screen for one of the table */
-  scale: number;
   phone: boolean;
 }
 
@@ -177,9 +175,15 @@ export class Moves extends Component<Props> {
   private area = (position: Position): Element => this.stage.querySelector(`.seat-area.${position}`)!;
   private meldsOf = (position: Position): Element => (position === 'bottom' ? this.stage.querySelector('.own-melds')! : this.area(position));
 
+  /** Where the table is on the screen now, and how many pixels one of its own takes there. Two fingers may be enlarging it. */
+  private seen() {
+    const { left, top, width } = this.stage.getBoundingClientRect();
+    return { left, top, scale: width / parseFloat(getComputedStyle(this.stage).width) };
+  }
+
   /** In pixels of the table, as the player at `position` sees it */
-  private place(el: Element, position: Position, stage = this.stage.getBoundingClientRect()): Place {
-    const { scale } = this.props;
+  private place(el: Element, position: Position, stage = this.seen()): Place {
+    const { scale } = stage;
     const box = el.getBoundingClientRect();
     const across = position === 'left' || position === 'right', sideways = el.classList.contains('sideways');
     const [w, h] = across === sideways ? [box.width, box.height] : [box.height, box.width];
@@ -194,7 +198,7 @@ export class Moves extends Component<Props> {
   }
 
   private look({ events, players, you }: TableView): Seen {
-    const stage = this.stage.getBoundingClientRect();
+    const stage = this.seen();
     const standing = (el: Element, position: Position): Standing => ({
       el,
       place: this.place(el, position, stage),

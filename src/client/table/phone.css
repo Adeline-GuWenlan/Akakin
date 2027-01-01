@@ -2,11 +2,13 @@
    everything that is not said here, is as in table.css, middle.css and look.css. */
 .safe { position: absolute; inset: 0; }
 
-/* A small window, held upright or not: nothing scrolls, zooms or gets selected on the table, and the felt goes on behind notch and bars. */
+/* A small window, held upright or not: the browser scrolls, zooms and selects nothing on the table, and the felt goes on behind notch and bars. */
 .viewport.small { bottom: auto; height: 100dvh; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent; }
 .small .safe { inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 .small .chooser { touch-action: pan-y; }
+/* The browser had zoomed in before the table came. Fingers can move the picture and get it back to its size (zoom.ts). */
+.viewport.small.zoomed, .viewport.small.zoomed * { touch-action: manipulation; }
 html:has(.viewport.small) { overflow: hidden; overscroll-behavior: none; }
 
 .stage.phone { width: var(--stage-width); height: var(--stage-height); overflow: visible; font-size: 12.5px; line-height: 1.3; }
