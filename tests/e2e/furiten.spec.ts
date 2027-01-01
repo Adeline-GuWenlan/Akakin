@@ -135,7 +135,7 @@ const timeUp = (room: RoomView): RoomView => {
 const FULL: Painted = { ...POSITIONS['your own long name']!, renewed: [0, 3], offline: [3], melds: [[], ['kakan', 'kakan'], ['ankan', 'pon'], ['chi', 'pon', 'kakan']], rivers: [18, 18, 18, 18] };
 
 for (const [width, height] of WINDOWS)
-  made(`it stands beside the first tile, as high as that, and touches nothing in the fullest positions: ${width}×${height}`, async ({ page, origin }) => {
+  made(`it stands beside the first tile, a little higher than that, and touches nothing in the fullest positions: ${width}×${height}`, async ({ page, origin }) => {
     made.setTimeout(60_000);
     await page.setViewportSize({ width, height });
     const rooms: [string, () => RoomView][] = [
@@ -159,11 +159,16 @@ for (const [width, height] of WINDOWS)
       const scale = Math.min(1, height / 720) * (height < 500 ? 720 / height : 1);
       expect(tile!.x - label!.x - label!.width, name).toBeGreaterThan(2.5 * scale);
       expect(tile!.x - label!.x - label!.width, name).toBeLessThan(5.5 * scale);
-      expect(Math.abs(label!.y - tile!.y), name).toBeLessThan(0.2);
-      expect(Math.abs(label!.height - tile!.height), name).toBeLessThan(0.2);
+      // As far above the tile as below it
+      expect(Math.abs(label!.y + label!.height / 2 - tile!.y - tile!.height / 2), name).toBeLessThan(0.2);
+      expect(label!.height / tile!.height, name).toBeGreaterThan(1.08);
+      expect(label!.height / tile!.height, name).toBeLessThan(1.2);
       const [first, second] = await Promise.all([0, 1].map(async (i) => (await sign(page).locator('span').nth(i).boundingBox())!));
       expect(first!.y + first!.height).toBeLessThanOrEqual(second!.y + 0.1);
       expect(first!.x).toBeCloseTo(second!.x, 1);
+      // The red leaves room on all sides.
+      expect(first!.width / label!.width, name).toBeLessThan(0.82);
+      expect((first!.height + second!.height) / label!.height, name).toBeLessThan(0.91);
       expect(first!.height * 0.94, 'characters that can be read').toBeGreaterThanOrEqual(21);
       expect(await touched(page), name).toEqual([]);
       // The tiles to choose from, and a lifted first tile, unless a riichi has locked the hand
@@ -299,7 +304,9 @@ made('nothing moves when it comes and goes, to the last pixel', async ({ page, o
       const { x, y, width: w, height: h } = (await sign(page).boundingBox())!;
       // Its own edges may lie between two pixels.
       const [above, left, right, below] = [Math.floor(y) - 1, Math.floor(x) - 1, Math.ceil(x + w) + 1, Math.ceil(y + h) + 1];
-      const clips = [{ x: 0, y: 0, width, height: above }, { x: 0, y: 0, width: left, height }, { x: right, y: 0, width: width - right, height }, { x: 0, y: below, width, height: height - below }];
+      const clips = [{ x: 0, y: 0, width, height: above }, { x: 0, y: 0, width: left, height }, { x: right, y: 0, width: width - right, height }, { x: 0, y: below, width, height: height - below }]
+        // On a phone it ends at the lower edge of the screen.
+        .filter((clip) => clip.width > 0 && clip.height > 0);
       const around = async () => {
         await still(page);
         const parts: Buffer[] = [];
@@ -309,7 +316,7 @@ made('nothing moves when it comes and goes, to the last pixel', async ({ page, o
       const shown = await around();
       next(paintedRoom(POSITIONS[name]!));
       await expect(sign(page)).toHaveCount(0);
-      expect((await around()).map((part, i) => part.equals(shown[i]!)), `${name}, ${width}×${height}`).toEqual([true, true, true, true]);
+      expect((await around()).map((part, i) => part.equals(shown[i]!)), `${name}, ${width}×${height}`).toEqual(clips.map(() => true));
       expect((await page.screenshot()).equals(clear)).toBe(true);
     }
   }

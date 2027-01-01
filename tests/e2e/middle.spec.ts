@@ -235,3 +235,27 @@ test('東, 南, 西 and 北 are drawn with the font of the table and not with on
   }, [...WINDS, '中']);
   expect(new Set(shapes).size).toBe(5);
 });
+
+test('東 looks as large as the other winds: its ink reaches as far, not only its longest strokes', async ({ page, origin }) => {
+  await paint(page, origin, {});
+  const reach = await page.evaluate(async (texts) => {
+    await document.fonts.load('200px "Akakin Winds"', texts.join(''));
+    const pen = Object.assign(document.createElement('canvas'), { width: 300, height: 300 }).getContext('2d', { willReadFrequently: true })!;
+    return texts.map((text) => {
+      pen.clearRect(0, 0, 300, 300);
+      pen.font = '200px "Akakin Winds"';
+      pen.fillText(text, 20, 230);
+      const { data } = pen.getImageData(0, 0, 300, 300);
+      // How far the ink is from its own centre on average, across and down
+      let n = 0, x = 0, y = 0, xx = 0, yy = 0;
+      for (let i = 0; i < 90_000; i++) {
+        const ink = data[i * 4 + 3]! / 255, [a, b] = [i % 300, Math.floor(i / 300)];
+        n += ink; x += ink * a; y += ink * b; xx += ink * a * a; yy += ink * b * b;
+      }
+      return Math.sqrt(Math.sqrt(xx / n - (x / n) ** 2) * Math.sqrt(yy / n - (y / n) ** 2));
+    });
+  }, [...WINDS]);
+  const [east, ...others] = reach as [number, ...number[]];
+  expect(east / Math.min(...others)).toBeGreaterThan(0.97);
+  expect(east / Math.max(...others)).toBeLessThan(1.03);
+});

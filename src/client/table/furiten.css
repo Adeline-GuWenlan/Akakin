@@ -1,8 +1,8 @@
-/* The sign for your own furiten (Furiten.tsx), on the left of your first tile and as high as that. scripts/make-fonts.py makes the font. */
+/* The sign for your own furiten (Furiten.tsx), on the left of your first tile, a little higher than that on both sides. scripts/make-fonts.py makes the font. */
 @font-face { font-family: 'Akakin Furiten'; src: url('./fonts/furiten.woff2') format('woff2'); font-display: block; }
-.furiten { --size: calc(var(--w) * 0.6); position: absolute; right: calc(1280px - 266px + 5px); bottom: 10px; width: calc(var(--size) + 2px); height: calc(var(--w) * 4 / 3);
+.furiten { --size: calc(var(--w) * 0.64); position: absolute; right: calc(1280px - 266px + 5px); bottom: calc(10px - var(--w) * 0.12); width: calc(var(--w) * 0.9); height: calc(var(--w) * 1.573);
   display: grid; align-content: center; justify-content: center; border-radius: calc(var(--w) * 0.11); background: linear-gradient(90deg, #c0161080, #c01610);
-  color: #fff; font: var(--size) / 1.06 'Akakin Furiten'; -webkit-text-stroke: 0.3px; pointer-events: none; animation: furiten 120ms ease-out;
+  color: #fff; font: var(--size) / 1.08 'Akakin Furiten'; -webkit-text-stroke: 0.5px; pointer-events: none; animation: furiten 120ms ease-out;
   /* Painted first, so that it changes not even the smoothing of an edge in the hand. */
   z-index: -1; }
 .furiten span { display: block; }
@@ -11,8 +11,8 @@
 
 /* On a phone your name stands beside the sign, in a narrow column, whether the sign is there or not. It may have two lines there. The note
    about a new link needs up to three, and then everything is a little closer. */
-.phone .furiten { right: calc(var(--stage-width) - var(--hand-left) + 3px); bottom: 4px; }
-.phone .bottom .words { width: calc(var(--hand-left) - var(--own) * 0.6 - 15px); }
+.phone .furiten { --size: calc(var(--w) * 0.6); right: calc(var(--stage-width) - var(--hand-left) + 3px); bottom: 1px; width: calc(var(--w) * 0.74); height: calc(var(--w) * 4 / 3 + 6px); }
+.phone .bottom .words { width: calc(var(--hand-left) - var(--own) * 0.74 - 12.5px); }
 .phone .bottom .words:not(:has(.link-tag)) .player-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
 .phone .bottom .words:has(.link-tag) { top: calc(var(--hand-top) + 1px); gap: 1px; line-height: 1.1; }
-.phone .bottom .link-tag { line-height: 1.05; }
+.phone .bottom .link-tag { font-size: 11px; line-height: 1.05; }

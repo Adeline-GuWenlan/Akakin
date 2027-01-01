@@ -2,22 +2,25 @@
 
     python3 scripts/make-fonts.py XuanheShoujin-Bold.ttf ARPHICPL.TXT ZCOOLXiaoWei-Regular.ttf OFL.txt src/client/table/fonts
 
-Needs fontTools and brotli. docs/ASSETS.md says where the four files come from. The winds and the sign for furiten are in the slender
-gold style (瘦金体).
+Needs fontTools and brotli. docs/ASSETS.md says where the four files come from. The winds are in the slender
+gold style (瘦金体), and so is the sign for furiten, which is drawn in furiten.svg beside this file.
 Each font holds only the characters that the table needs, and its whole licence.
 """
+import re
 import sys
 from pathlib import Path
 
+from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.transformPen import TransformPen
-from fontTools.pens.ttGlyphPen import TTGlyphPen, TTGlyphPointPen
+from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.subset import Options, Subsetter
 from fontTools.ttLib import TTFont
 
 WINDS = '東南西北'
 # The characters are small in their squares.
-SIZE, SIDE = 1.2, 0.05
-FURITEN, LARGER = '振聴', 1.1
+# 東 has most of its ink in a narrow middle, so at the same size it looks smaller than the others.
+SIZE, LARGER, SIDE = 1.2, {'東': 1.18}, 0.05
+FURITEN, FILLED = '振聴', 0.94
 TEXT = [*range(0x20, 0x7f), *range(0xa0, 0x100), 0x2013, 0x2014, 0x2026, 0x2212]
 
 
@@ -42,11 +45,11 @@ def winds(path, licence):
     middles = []
     for character in WINDS:
         glyph = glyphs[names[ord(character)]]
-        side = round(SIDE * em)
+        size, side, middle = SIZE * LARGER.get(character, 1), round(SIDE * em), (glyph.yMin + glyph.yMax) / 2
         pen = TTGlyphPen(None)
-        glyph.draw(TransformPen(pen, (SIZE, 0, 0, SIZE, side - glyph.xMin * SIZE, 0)), glyphs)
-        width = round((glyph.xMax - glyph.xMin) * SIZE) + 2 * side
-        middles.append((glyph.yMin + glyph.yMax) / 2 * SIZE)
+        glyph.draw(TransformPen(pen, (size, 0, 0, size, side - glyph.xMin * size, middle * (SIZE - size))), glyphs)
+        width = round((glyph.xMax - glyph.xMin) * size) + 2 * side
+        middles.append(middle * SIZE)
         glyphs[names[ord(character)]] = pen.glyph()
         font['hmtx'][names[ord(character)]] = (width, side)
     # One em high, with the characters in the middle of the line
@@ -55,64 +58,41 @@ def winds(path, licence):
     os2 = font['OS/2']
     os2.sTypoAscender, os2.sTypoDescender, os2.sTypoLineGap = top, top - em, 0
     os2.usWinAscent, os2.usWinDescent = top, max(0, em - top)
-    name(font, 'Akakin Winds', f'Changed on 2027-01-01 from Xuanhe Shoujin Bold 28.2: only {WINDS} kept, made larger, '
+    name(font, 'Akakin Winds', f'Changed on 2027-01-01 from Xuanhe Shoujin Bold 28.2: only {WINDS} kept, made larger, 東 most of all, '
          'spacing and line height changed. Free to copy and change under the Arphic Public License.', licence)
     return font
 
 
-def draw(pen, contours, up=0, right=0):
-    for contour in contours:
-        pen.beginPath()
-        for x, y, on in contour:
-            pen.addPoint((x + right, y + up), 'line' if on else None)
-        pen.endPath()
-
-
-def furiten(path, licence):
-    """The font has 振, but not 聴, the Japanese form of 聽. So it is put together from strokes of the same font."""
-    font = TTFont(path)
-    em, glyphs, names = font['head'].unitsPerEm, font['glyf'], font.getBestCmap()
-
-    def strokes(character):
-        points, ends, flags = glyphs[names[ord(character)]].getCoordinates(glyphs)
-        starts = [0, *(end + 1 for end in ends)]
-        return [[(x, y, on & 1) for (x, y), on in zip(points[start:end + 1], flags[start:end + 1])] for start, end in zip(starts, ends)]
-
-    # The left side of 聪 is as heavy as 振. The tip of its rising stroke would run into the right side, so it ends at the upright one.
-    ear = [[(x, y, on) for x, y, on in strokes('聪')[0] if x < 395 or y > 500]]
-    # The right side of 聽 without the lower one of its two level strokes. What is above and below closes up.
-    right = strokes('聽')
-    above, heart = [right[i] for i in (0, 5, 9)], [right[i] for i in (3, 6, 8, 10)]
-    pen = TTGlyphPointPen(None)
-    draw(pen, ear)
-    draw(pen, above, -25, 10)
-    draw(pen, heart, 20, 10)
-    made = names[ord('聽')]
-    glyphs[made] = pen.glyph()
-    for table in font['cmap'].tables:
-        if table.isUnicode():
-            table.cmap[ord('聴')] = made
-    subsetter = Subsetter(Options(layout_features=[], hinting=False, notdef_outline=True, name_IDs=[0]))
-    subsetter.populate(unicodes=map(ord, FURITEN))
-    subsetter.subset(font)
-    # Each in the middle of a square of one em
-    glyphs, names, top = font['glyf'], font.getBestCmap(), round(0.88 * em)
+def furiten(licence):
+    """振 and 聴 from the outlines in furiten.svg, each in the middle of a square of one em."""
+    em, top, drawn = 1000, 880, Path(__file__).with_name('furiten.svg').read_text()
+    glyphs, widths = {'.notdef': TTGlyphPen(None).glyph()}, {'.notdef': (em, 0)}
     for character in FURITEN:
-        glyph, pen = glyphs[names[ord(character)]], TTGlyphPen(None)
-        glyph.recalcBounds(glyphs)
-        x, y = em / 2 - (glyph.xMin + glyph.xMax) / 2 * LARGER, top - em / 2 - (glyph.yMin + glyph.yMax) / 2 * LARGER
-        glyph.draw(TransformPen(pen, (LARGER, 0, 0, LARGER, x, y)), glyphs)
-        glyphs[names[ord(character)]] = glyph = pen.glyph()
-        glyph.recalcBounds(glyphs)
-        font['hmtx'][names[ord(character)]] = (em, glyph.xMin)
-    for table, ascent, descent in (('hhea', 'ascent', 'descent'), ('OS/2', 'sTypoAscender', 'sTypoDescender')):
-        setattr(font[table], ascent, top)
-        setattr(font[table], descent, top - em)
-    font['hhea'].lineGap = font['OS/2'].sTypoLineGap = 0
-    font['OS/2'].usWinAscent, font['OS/2'].usWinDescent = top, em - top
-    name(font, 'Akakin Furiten', 'Changed on 2027-01-01 from Xuanhe Shoujin Bold 28.2: only 振 kept, and 聴 added, which is put together from '
-         'strokes of its 聪 and 聽; both made larger, spacing and line height changed. Free to copy and change under the Arphic Public License.', licence)
-    return font
+        shape = re.search(f'id="{character}".*? d="([^"]+)"', drawn)[1]
+        contours = [[tuple(map(float, point.split())) for point in part.strip('M').split('L')] for part in shape.split('Z') if part]
+        xs, ys = zip(*(point for contour in contours for point in contour))
+        x, y, size = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, FILLED * em / (max(xs) - min(xs))
+        pen = TTGlyphPen(None)
+        for contour in contours:
+            points = [(round(em / 2 + (a - x) * size), round(top - em / 2 - (b - y) * size)) for a, b in contour]
+            pen.moveTo(points[0])
+            for point in points[1:]:
+                pen.lineTo(point)
+            pen.closePath()
+        glyphs[f'uni{ord(character):04X}'] = glyph = pen.glyph()
+        glyph.recalcBounds(None)
+        widths[f'uni{ord(character):04X}'] = (em, glyph.xMin)
+    font = FontBuilder(em, isTTF=True)
+    font.setupGlyphOrder(list(glyphs))
+    font.setupCharacterMap({ord(character): f'uni{ord(character):04X}' for character in FURITEN})
+    font.setupGlyf(glyphs)
+    font.setupHorizontalMetrics(widths)
+    font.setupHorizontalHeader(ascent=top, descent=top - em)
+    font.setupOS2(sTypoAscender=top, sTypoDescender=top - em, sTypoLineGap=0, usWinAscent=top, usWinDescent=em - top)
+    font.setupNameTable({})
+    font.setupPost()
+    name(font.font, 'Akakin Furiten', 'The sign for furiten, from scripts/furiten.svg.', licence)
+    return font.font
 
 
 def text(path, licence):
@@ -123,7 +103,7 @@ def text(path, licence):
 
 shoujin, arphic, xiaowei, ofl, out = map(Path, sys.argv[1:])
 out.mkdir(parents=True, exist_ok=True)
-for file, font in (('winds', winds(shoujin, arphic.read_text())), ('furiten', furiten(shoujin, arphic.read_text())), ('text', text(xiaowei, ofl.read_text()))):
+for file, font in (('winds', winds(shoujin, arphic.read_text())), ('furiten', furiten('Part of this project.')), ('text', text(xiaowei, ofl.read_text()))):
     font.flavor = 'woff2'
     font.save(out / f'{file}.woff2')
 (out / 'winds-ARPHICPL.TXT').write_bytes(arphic.read_bytes())
