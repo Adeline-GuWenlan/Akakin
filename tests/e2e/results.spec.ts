@@ -106,7 +106,7 @@ test('closed and open kans are told apart, with their fu', async ({ table }) => 
   // 3 han 70 fu is a mangan: 4,000 from each.
   await expectResult(table, 'win', ['1>0 4000 0', '2>0 4000 0', '3>0 4000 0'], { 0: '37,000 20', 1: '21,000 20', 2: '21,000 20', 3: '21,000 20' }, async (page) => {
     await expect(page.getByTestId('value')).toHaveText('Mangan: 3 han, 70 fu');
-    await expect(page.getByTestId('kans').locator('span')).toHaveText(['Open Kan 东: 16 fu', 'Closed Kan 9 sou: 32 fu']);
+    await expect(page.getByTestId('kans').locator('span')).toHaveText(['Open Kan 東: 16 fu', 'Closed Kan 9 sou: 32 fu']);
   });
 });
 

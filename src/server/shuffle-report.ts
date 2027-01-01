@@ -5,7 +5,7 @@ import { roundLabel, tileLabel } from '../shared/names';
 import { STARTING_WINDS } from '../shared/seats';
 import type { DealRecord } from './shuffle-log';
 
-/** The places of a shuffle by what they are used for. The winds are those of the hand, so 东 is the dealer. */
+/** The places of a shuffle by what they are used for. The winds are those of the hand, so 東 is the dealer. */
 export const ZONES = [
   ...STARTING_WINDS.map((wind, i) => ({ name: `${wind} hand`, from: i * HAND_SIZE, to: (i + 1) * HAND_SIZE })),
   { name: 'Live wall', from: FIRST_DRAW, to: DEAD_WALL },

@@ -11,7 +11,7 @@ const SPECIAL_HONORS: Record<string, string> = {
   '7zr': 'Aka Chun',
 };
 const COLORS: Record<string, string> = { r: 'Red ', g: 'Gold ', x: 'Prismatic ' };
-const ROUNDS = ['东西', '南北', 'Extra 东西'];
+const ROUNDS = ['東西', '南北', 'Extra 東西'];
 
 export function kindLabel(kind: Kind): string {
   const [rank, suit] = kindName(kind) as unknown as [string, string];

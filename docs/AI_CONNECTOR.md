@@ -28,7 +28,7 @@ interface SeatAgent {
 ## Tiles
 
 An id is rank, suit and copy: `5pg` is the gold five of pins. The suits are `m`, `p`, `s` and `z` (`1z` to `7z` are East,
-South, West, North, Haku, Hatsu and Chun; the screens call the winds 东, 南, 西 and 北). The copies are `r` red, `g` gold, `x` prismatic, and `a` to `d` ordinary. A
+South, West, North, Haku, Hatsu and Chun; the screens call the winds 東, 南, 西 and 北). The copies are `r` red, `g` gold, `x` prismatic, and `a` to `d` ordinary. A
 `Kind` is a number from 0 to 33 for the face only, and is used for winds and for what a wild tile stands for.
 
 An Open Riichi shows some concealed tiles in `players[].shown`, sorted, and null for everybody else. The view never names the

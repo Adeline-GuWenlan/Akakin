@@ -42,7 +42,7 @@ Everything happens on the Host's computer.
 2. **Host:** open <http://localhost:5170>, enter a name, choose a seat and press **Create room**. You should see a table with
    four seats, and a **Join link** in the middle.
 3. **Host:** press **Copy link**, and open that link in three more windows.
-4. **In each of the three windows:** enter a name and press **Sit** on a free seat. "East (东)" is the first dealer, then come
+4. **In each of the three windows:** enter a name and press **Sit** on a free seat. "East (東)" is the first dealer, then come
    "South (南)", "West (西)" and "North (北)". The seat should now say "You".
 5. **In all four windows:** press **Ready**.
 6. **Host, in the first window:** press **Start match**. All four windows should show the table with tiles.

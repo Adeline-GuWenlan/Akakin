@@ -13,9 +13,9 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.subset import Options, Subsetter
 from fontTools.ttLib import TTFont
 
-WINDS = '东南西北'
-# The characters are small in their squares. 东 is also much narrower than the others.
-SIZE, WIDER, SIDE = 1.2, {'东': 1.3}, 0.05
+WINDS = '東南西北'
+# The characters are small in their squares.
+SIZE, SIDE = 1.2, 0.05
 TEXT = [*range(0x20, 0x7f), *range(0xa0, 0x100), 0x2013, 0x2014, 0x2026, 0x2212]
 
 
@@ -40,10 +40,10 @@ def winds(path, licence):
     middles = []
     for character in WINDS:
         glyph = glyphs[names[ord(character)]]
-        across, side = SIZE * WIDER.get(character, 1), round(SIDE * em)
+        side = round(SIDE * em)
         pen = TTGlyphPen(None)
-        glyph.draw(TransformPen(pen, (across, 0, 0, SIZE, side - glyph.xMin * across, 0)), glyphs)
-        width = round((glyph.xMax - glyph.xMin) * across) + 2 * side
+        glyph.draw(TransformPen(pen, (SIZE, 0, 0, SIZE, side - glyph.xMin * SIZE, 0)), glyphs)
+        width = round((glyph.xMax - glyph.xMin) * SIZE) + 2 * side
         middles.append((glyph.yMin + glyph.yMax) / 2 * SIZE)
         glyphs[names[ord(character)]] = pen.glyph()
         font['hmtx'][names[ord(character)]] = (width, side)
@@ -53,7 +53,7 @@ def winds(path, licence):
     os2 = font['OS/2']
     os2.sTypoAscender, os2.sTypoDescender, os2.sTypoLineGap = top, top - em, 0
     os2.usWinAscent, os2.usWinDescent = top, max(0, em - top)
-    name(font, 'Akakin Winds', f'Changed on 2026-12-29 from Xuanhe Shoujin Bold 28.2: only {WINDS} kept, made larger, 东 made wider, '
+    name(font, 'Akakin Winds', f'Changed on 2027-01-01 from Xuanhe Shoujin Bold 28.2: only {WINDS} kept, made larger, '
          'spacing and line height changed. Free to copy and change under the Arphic Public License.', licence)
     return font
 

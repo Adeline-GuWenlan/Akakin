@@ -77,7 +77,7 @@ test('the panel names the hand, and the corner of its dealer is red', async ({ p
     await expect(page.getByTestId('hand-name')).toHaveText(words);
     await expect(page.locator('.corner.dealer')).toHaveCount(1);
     await expect(page.locator('.corner.dealer')).toHaveClass(new RegExp(`\\b${sides[dealer]}\\b`));
-    await expect(page.locator('.wind-tag.dealer')).toHaveText('东');
+    await expect(page.locator('.wind-tag.dealer')).toHaveText('東');
   }
 });
 
@@ -204,4 +204,34 @@ test('the table brings its own fonts for the winds and for the numbers', async (
   expect(loaded.sort()).toEqual(['Akakin Text', 'Akakin Winds']);
   await expect(page.locator('.wind-tag').first()).toHaveCSS('font-family', /^"?Akakin Winds/);
   await expect(page.locator('.points').first()).toHaveCSS('font-family', /^"?Akakin Text/);
+});
+
+test('東, 南, 西 and 北 are drawn with the font of the table and not with one of the system, on the table and in a result', async ({ page, origin }) => {
+  const browser = await page.context().newCDPSession(page);
+  /** The fonts that the browser has really used for each of these texts */
+  const fontsOf = async (selector: string) => {
+    await browser.send('DOM.enable');
+    await browser.send('CSS.enable');
+    const { root } = await browser.send('DOM.getDocument');
+    const { nodeIds } = await browser.send('DOM.querySelectorAll', { nodeId: root.nodeId, selector });
+    const texts = await page.locator(selector).allTextContents();
+    const used = await Promise.all(nodeIds.map((nodeId) => browser.send('CSS.getPlatformFontsForNode', { nodeId })));
+    return Object.fromEntries(texts.map((text, i) => [text, used[i]!.fonts.map(({ familyName, isCustomFont, glyphCount }) => `${familyName} ${isCustomFont} ${glyphCount}`)]));
+  };
+  const own = Object.fromEntries(WINDS.map((wind) => [wind, ['Akakin Winds true 1']]));
+  await paint(page, origin, {});
+  expect(await fontsOf('.player .wind-tag')).toEqual(own);
+  await show(page, origin, roomOf(RESULTS['a win with everything']!()));
+  expect(await fontsOf('.purse .wind-tag')).toEqual(own);
+  // Without any font for a character, a browser draws the empty box of the first one. So no wind may look like a character that the font lacks.
+  const shapes = await page.evaluate((texts) => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 100, height: 100 }), pen = canvas.getContext('2d')!;
+    return texts.map((text) => {
+      pen.clearRect(0, 0, 100, 100);
+      pen.font = '80px "Akakin Winds"';
+      pen.fillText(text, 5, 80);
+      return canvas.toDataURL();
+    });
+  }, [...WINDS, '中']);
+  expect(new Set(shapes).size).toBe(5);
 });

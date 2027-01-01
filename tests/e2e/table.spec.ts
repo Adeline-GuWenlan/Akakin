@@ -18,7 +18,7 @@ test('each window shows the table from its own side, and only what its player ma
       await expect(page.getByTestId(`plate-${other}`)).toContainText(`Player ${other}`);
       await expect(page.getByTestId(`plate-${other}`)).toContainText('25,000');
       await expect(page.getByTestId(`plate-${other}`)).toContainText('20 chips');
-      await expect(page.getByTestId(`wind-${other}`)).toHaveText(['东', '南', '西', '北'][other]!);
+      await expect(page.getByTestId(`wind-${other}`)).toHaveText(['東', '南', '西', '北'][other]!);
       if (other === seat) continue;
       // The hands of the others are really on their sides, and nothing tells what is in them.
       const box = (await page.getByTestId(`concealed-${other}`).boundingBox())!;

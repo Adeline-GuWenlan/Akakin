@@ -22,8 +22,8 @@
 /* Long numbers are a little smaller, so that they stay between the slanted ends of their side. */
 .numbers.long { gap: 5px; }
 .numbers.long .points { font-size: 18px; }
-/* The outline keeps the thin strokes clear on ordinary screens. */
-.wind-tag { font-family: 'Akakin Winds', serif; font-size: 22px; line-height: 1; -webkit-text-stroke: 0.5px; }
+/* The outline keeps the thin strokes clear on ordinary screens, and the size the inside of 東. */
+.wind-tag { font-family: 'Akakin Winds', serif; font-size: 24px; line-height: 1; -webkit-text-stroke: 0.5px; }
 /* On the table, the wind of a player is in the corner at their left hand and faces them. The result has it upright in a row. */
 .player .wind-tag { position: absolute; left: 640px; top: var(--centre); transform: translate(-50%, -50%) rotate(var(--turn, 0deg)) translate(-93px, 93px); }
 .chip { align-self: center; width: 13px; height: 13px; border-radius: 50%; background: #e3b04b; border: 3px dotted #6e4a0b; }
