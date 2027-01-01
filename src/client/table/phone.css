@@ -110,9 +110,10 @@ html:has(.viewport.small) { overflow: hidden; overscroll-behavior: none; }
 /* What can be pressed stands in one line above your hand, on both sides of your river. */
 .phone .switches { left: 8px; top: var(--row-top); bottom: auto; display: flex; width: var(--switches); gap: 4px; }
 .phone .switches button { flex: 1 1 0; max-width: 80px; height: 40px; padding: 0 1px; font-size: min(12px, var(--switches) / 20); line-height: 1.15; }
-.phone .turn-status { left: 8px; top: auto; bottom: calc(var(--stage-height) - var(--row-top) + 6px); gap: 4px;
+.phone .turn-status { left: 8px; top: auto; bottom: calc(var(--stage-height) - var(--row-top) + 6px); gap: 3px;
   width: calc(var(--centre-x) - var(--side) - var(--side-row) - var(--left-depth) - 14px); }
-.phone .clock { padding: 1px 8px; font-size: 15px; border-radius: 6px; }
+.phone .clock { --most: calc(var(--stage-height) * 0.1); --room: calc(var(--centre-x) - var(--side) - var(--side-row) - var(--left-depth) - 11px); --clock-side: 4px;
+  --line: calc(var(--most) * 0.85 - 2px); height: calc(var(--most) * 0.85); border-radius: 6px; }
 .phone .prompt { line-height: 1.2; }
 /* It is wider than the room beside the melds on the left, and lies over them for two seconds. */
 .phone .time-up { padding: 1px 8px; border-radius: 6px; }

@@ -198,10 +198,10 @@ test('your own name stands opposite the one at the top, beside your river, and t
   }
 });
 
-test('the table brings its own fonts for the winds and for the numbers', async ({ page, origin }) => {
+test('the table brings its own fonts for the winds, for the numbers and for the sign for furiten', async ({ page, origin }) => {
   await paint(page, origin, {});
   const loaded = await page.evaluate(() => [...document.fonts].filter((font) => font.status === 'loaded').map((font) => font.family.replaceAll('"', '')));
-  expect(loaded.sort()).toEqual(['Akakin Text', 'Akakin Winds']);
+  expect(loaded.sort()).toEqual(['Akakin Furiten', 'Akakin Text', 'Akakin Winds']);
   await expect(page.locator('.wind-tag').first()).toHaveCSS('font-family', /^"?Akakin Winds/);
   await expect(page.locator('.points').first()).toHaveCSS('font-family', /^"?Akakin Text/);
 });

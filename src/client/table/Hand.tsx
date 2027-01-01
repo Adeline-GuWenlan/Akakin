@@ -1,4 +1,4 @@
-import { Fragment, useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Action } from '../../engine/types';
 import { sortTiles, type TileId } from '../../engine/tiles';
 import { defaultAction } from '../../engine/timeout';
@@ -281,9 +281,13 @@ const ActionButton = ({ look, text, width, onClick }: Button & { width: number |
   </button>
 );
 
+/** A number whose digits are all equally wide, so that nothing beside them moves as they count. */
+const Digits = ({ of }: { of: number }) => [...String(of)].map((digit, i) => <i key={i}>{digit}</i>);
+
 /**
- * Free seconds and the reserve, as the server counts them. It decides; this only shows. At first both stand still for a
- * moment. When both are used up, `timeUp` says what is about to happen, while the server still takes an answer.
+ * Free seconds and the reserve, as the server counts them. It decides; this only shows, and the seconds that run are the large ones.
+ * At first both stand still for a moment. When both are used up, `timeUp` says what is about to happen, while the server still takes
+ * an answer.
  */
 function Clock({ clock, limit, offset, timeUp }: { clock: ClockView; limit: TimeLimit; offset: number; timeUp: string | null }) {
   const [, tick] = useState(0);
@@ -295,10 +299,19 @@ function Clock({ clock, limit, offset, timeUp }: { clock: ClockView; limit: Time
   const seconds = (until: number, most: number) => Math.ceil(Math.min(most, Math.max(0, until - now)) / 1000);
   const free = seconds(clock.freeUntil, limit.action * 1000);
   const reserve = seconds(clock.deadline, clock.reserve);
+  // How many large digits the clock is wide at most, with the small ones as halves. One size holds for the whole decision.
+  const [a, b] = [limit.action, Math.ceil(clock.reserve / 1000)].map((number) => String(number).length) as [number, number];
+  const style = { '--digits-wide': Math.max(a + b / 2, b + 0.5) } as CSSProperties;
   return (
     <>
-      <p className={`clock${free + reserve <= 5 ? ' low' : ''}`} role="timer" aria-label="Time left" data-deadline={clock.deadline}>
-        <strong>{free}</strong> + {reserve}
+      <p className={`clock ${free > 0 ? 'free' : 'reserve'}${free + reserve <= 5 ? ' low' : ''}`} style={style} role="timer" aria-label="Time left" data-deadline={clock.deadline}>
+        <span>
+          <Digits of={free} />
+        </span>{' '}
+        +{' '}
+        <span>
+          <Digits of={reserve} />
+        </span>
       </p>
       {timeUp && free + reserve === 0 && (
         <p className="time-up" role="alert">

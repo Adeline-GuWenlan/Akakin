@@ -1,7 +1,8 @@
 import type { Page, WebSocketRoute } from '@playwright/test';
 import { JUNK, type Deal } from '../support/deal';
 import { seatFour, startMatch } from './fixtures';
-import { LONG, POSITIONS, paintedRoom, show } from './painted';
+import type { RoomView } from '../../src/shared/protocol';
+import { LONG, POSITIONS, paintedRoom, show, type Painted } from './painted';
 import { expect, test, tilesIn } from './rigged';
 import { RON, watch } from './settlement';
 
@@ -327,4 +328,122 @@ test('the notice touches neither the own name at its longest, nor the buttons, n
         await expect(page.locator('.time-up')).toBeVisible();
         expect(await touching(), `${what}, with a choice of tiles`).toEqual([]);
       }
+});
+
+/** What is on the screen beside the clock. A lifted tile, a chooser, the notice and the sign for furiten come in some of the positions. */
+const BESIDE = '.own-tile .tile, .actions button, .chooser, .switches button, .prompt, .time-up, .words > *:not(.spoken), .river .tile, .strip .tile, .furiten, .middle, .hand-info > *:not(.spoken), .gear';
+const touching = (page: Page) =>
+  page.evaluate(async (others) => {
+    await Promise.allSettled(document.getAnimations().filter((one) => one.effect!.getComputedTiming().endTime !== Infinity).map((one) => one.finished));
+    const clock = document.querySelector('.clock')!, at = clock.getBoundingClientRect();
+    // The digits must not stand out of their box either.
+    const out = [...clock.querySelectorAll('i')].filter((digit) => digit.getBoundingClientRect().left < at.left + 2 || digit.getBoundingClientRect().right > at.right - 2).map(() => 'a digit');
+    return [...out, ...(at.left < 0 || at.top < 0 ? ['the edge'] : []), ...[...document.querySelectorAll(others)]
+      .filter((other) => {
+        const box = other.getBoundingClientRect();
+        return box.width > 0 && at.left < box.right && box.left < at.right && at.top < box.bottom && box.top < at.bottom;
+      })
+      .map((other) => `${other.className} ${other.textContent}`)];
+  }, BESIDE);
+
+/** A table whose clock shows these two numbers */
+const counting = (room: RoomView, free: number, reserve: number, most: [number, number] = [5, 20]): RoomView => {
+  const now = Date.now();
+  // Half a second more or less than a whole one, so that the numbers stand still while the test looks.
+  room.timeLimit = { action: most[0], reserve: most[1] };
+  room.table!.clock = { freeUntil: now + free * 1000 - (free ? 1 : 500), deadline: now + (free + reserve) * 1000 - (free + reserve ? 1 : 500), reserve: most[1] * 1000 };
+  return room;
+};
+
+for (const [width, height] of [[1280, 720], [844, 390], [667, 331]] as const)
+  test(`the seconds that run are large, and the longest numbers touch nothing in the fullest positions: ${width}×${height}`, async ({ page, origin }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width, height });
+    const full = { ...POSITIONS['your own long name']!, renewed: [0, 3], offline: [3], melds: [[], ['kakan', 'kakan'], ['ankan', 'pon'], ['chi', 'pon', 'kakan']], rivers: [18, 18, 18, 18], riichi: [null, null, null, null], furiten: true } satisfies Painted;
+    const positions: [string, Painted][] = [['full', full], ...Object.entries(POSITIONS).filter(([, { asked }]) => asked).map(([name, position]): [string, Painted] => [name, { ...position, furiten: true }])];
+    const { next } = await show(page, origin, paintedRoom(full));
+    const clock = clockOf(page);
+    let id = 1;
+    for (const [name, position] of positions)
+      for (const [free, reserve, most] of [[600, 3600, [600, 3600]], [0, 3600, [600, 3600]], [60, 100, [60, 100]], [5, 20, [5, 20]], [0, 20, [5, 20]], [0, 0, [5, 20]]] as const) {
+        const what = `${name}, ${free} + ${reserve}`;
+        const room = counting(paintedRoom({ ...position, asked: true }), free, reserve, [...most]);
+        const table = room.table!;
+        table.decision!.id = id += 1;
+        // The widest turn that the rules allow. A riichi locks the hand.
+        if (!table.players[0]!.riichi) table.decision!.actions.push({ type: 'nine-terminals' });
+        next(room);
+        await expect(clock, what).toHaveText(`${free} + ${reserve}`);
+        await expect(page.locator('.time-up')).toHaveCount(free + reserve ? 0 : 1);
+        expect(await touching(page), what).toEqual([]);
+        const sizes = await clock.locator('span').evaluateAll((all) => all.map((one) => parseFloat(getComputedStyle(one).fontSize)));
+        const [runs, waits] = free ? sizes : sizes.toReversed();
+        expect(runs, what).toBeCloseTo(2 * waits!, 1);
+        // It was 18 pixels on a computer and 15 on a phone. Only the longest numbers on a small phone are less than about twice as large.
+        expect(runs, what).toBeGreaterThanOrEqual(most[1] === 3600 ? (width === 1280 ? 32 : 21) : width === 1280 ? 42 : 28);
+        const free14 = page.locator('.own-tile[aria-disabled="false"]').first();
+        if (!(await free14.count())) continue;
+        await free14.click();
+        expect(await touching(page), `${what}, with a lifted tile`).toEqual([]);
+        await page.keyboard.press('Escape');
+        await page.mouse.move(width / 2, 2);
+      }
+    // A claim with every button, and the tiles to choose from
+    const room = counting(paintedRoom({ ...full, asked: true }), 600, 3600, [600, 3600]);
+    const { hand, decision } = room.table!;
+    decision!.id = id += 1;
+    decision!.actions = [{ type: 'ron' }, ...[0, 1, 2].map((i) => ({ type: 'chi' as const, tiles: hand.slice(i, i + 2) })), { type: 'pon', tiles: hand.slice(0, 2) }, { type: 'kan', tiles: hand.slice(0, 3) }, { type: 'pass' }];
+    room.table!.drawn = null;
+    next(room);
+    await expect(page.getByRole('group', { name: 'Actions' }).getByRole('button')).toHaveCount(5);
+    expect(await touching(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Chi', exact: true }).click();
+    await expect(page.locator('.chooser button')).toHaveCount(3);
+    expect(await touching(page)).toEqual([]);
+  });
+
+test('the free seconds, the reserve and the last five seconds look different, and nothing flashes', async ({ page, origin }) => {
+  const { next } = await show(page, origin, counting(paintedRoom(POSITIONS['your turn']!), 5, 20));
+  const clock = clockOf(page);
+  const look = () =>
+    clock.evaluate((element) => {
+      const [free, reserve] = [...element.querySelectorAll('span')].map((one) => ({ color: getComputedStyle(one).color, size: parseFloat(getComputedStyle(one).fontSize) }));
+      return { ground: getComputedStyle(element).backgroundColor, free: free!, reserve: reserve!, moving: element.getAnimations({ subtree: true }).length };
+    });
+  const light = (color: string) => {
+    const [r, g, b] = color.match(/\d+/g)!.map((part) => (Number(part) / 255 <= 0.04045 ? Number(part) / 255 / 12.92 : ((Number(part) / 255 + 0.055) / 1.055) ** 2.4)) as [number, number, number];
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a: string, b: string) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
+  const seen = [];
+  for (const [free, reserve] of [[5, 20], [0, 17], [0, 5], [0, 6]] as const) {
+    next(counting(paintedRoom(POSITIONS['your turn']!), free, reserve));
+    await expect(clock).toHaveText(`${free} + ${reserve}`);
+    const now = await look();
+    expect(now.moving).toBe(0);
+    const [runs, waits] = free ? [now.free, now.reserve] : [now.reserve, now.free];
+    expect(runs.size).toBeCloseTo(2 * waits.size, 1);
+    expect(contrast(runs.color, now.ground), `${free} + ${reserve}`).toBeGreaterThan(reserve === 5 ? 6 : 10);
+    expect(contrast(waits.color, now.ground), `${free} + ${reserve}`).toBeGreaterThan(4.5);
+    seen.push({ ground: now.ground, color: runs.color });
+  }
+  const [first, reserve, last, before] = seen as [typeof seen[0], typeof seen[0], typeof seen[0], typeof seen[0]];
+  expect(reserve!.ground).toBe(first!.ground);
+  expect(reserve!.color).not.toBe(first!.color);
+  // Red from five on, and not at six
+  expect(before).toEqual(reserve);
+  const [red, green, blue] = last!.ground.match(/\d+/g)!.map(Number);
+  expect(red!).toBeGreaterThan(4 * Math.max(green!, blue!));
+});
+
+test('all digits are equally wide, so nothing moves as they count', async ({ page, origin }) => {
+  const { next } = await show(page, origin, counting(paintedRoom(POSITIONS['your turn']!), 60, 100, [60, 100]));
+  const clock = clockOf(page);
+  const places = new Set<string>();
+  for (const [free, reserve] of [[58, 100], [41, 100], [11, 100], [10, 100]] as const) {
+    next(counting(paintedRoom(POSITIONS['your turn']!), free, reserve, [60, 100]));
+    await expect(clock).toHaveText(`${free} + ${reserve}`);
+    places.add(await clock.evaluate((element) => JSON.stringify([element, ...element.querySelectorAll('span, i')].map((one) => { const { x, y, width, height } = one.getBoundingClientRect(); return [x, y, width, height]; }))));
+  }
+  expect(places.size).toBe(1);
 });
