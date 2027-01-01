@@ -13,7 +13,7 @@ interface SeatAgent {
 
 | Part | Meaning |
 | --- | --- |
-| `seatView` | Exactly what a human in that seat sees (`src/engine/view.ts`). It never holds other hands, the wall, the seed or a hint about furiten. `seatView.you` is the seat. |
+| `seatView` | Exactly what a human in that seat sees (`src/engine/view.ts`). It never holds other hands, the wall or the seed. `seatView.you` is the seat. `seatView.furiten` has the kinds that the seat waits for while it is furiten, and is null otherwise. It tells nothing about the furiten of anybody else. |
 | `legalActions` | Every action the seat may take now, never empty. They name exact physical tiles, for example `{ type: 'discard', tile: '5pg' }`. The type is `Action` in `src/engine/types.ts`. |
 | `deadline` | When the decision runs out, in milliseconds since the epoch. |
 | Result | One of `legalActions`, directly or as a promise. |
@@ -31,8 +31,8 @@ An id is rank, suit and copy: `5pg` is the gold five of pins. The suits are `m`,
 South, West, North, Haku, Hatsu and Chun; the screens call the winds 东, 南, 西 and 北). The copies are `r` red, `g` gold, `x` prismatic, and `a` to `d` ordinary. A
 `Kind` is a number from 0 to 33 for the face only, and is used for winds and for what a wild tile stands for.
 
-An Open Riichi shows some concealed tiles in `players[].shown`, sorted, and null for everybody else. The view never names the
-wait: an agent has to work it out from these tiles, as a human does. The order says nothing about their place in the hand.
+An Open Riichi shows some concealed tiles in `players[].shown`, sorted, and null for everybody else. The view never names
+that wait: an agent has to work it out from these tiles, as a human does. The order says nothing about their place in the hand.
 
 ## Connecting it later
 

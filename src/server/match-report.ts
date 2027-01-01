@@ -171,7 +171,8 @@ export interface DecisionExport {
   seat: Seat;
   /** How many events of the hand had happened. */
   events: number;
-  view: SeatView;
+  /** Without what follows from the rest: the hand, the discards and the events. So old and new exports are the same. */
+  view: Omit<SeatView, 'furiten'>;
   /** The index of the chosen action in `view.decision.actions`. */
   choice: number;
   by: Extract<Maker, 'player' | 'clock'>;
@@ -207,7 +208,7 @@ export function exportMatch(record: MatchRecord): (MatchExport | HandExport | De
       if (!current) return;
       const { hand, events, result, points, chips } = current;
       if (by === 'player' || by === 'clock') {
-        const view = viewFor(before, seat);
+        const { furiten: _, ...view } = viewFor(before, seat);
         const own = standings?.find((line) => line.seat === seat);
         lines.push({
           ...{ type: 'decision', hand, seat, events: events.length, view },

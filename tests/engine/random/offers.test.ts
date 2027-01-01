@@ -1,9 +1,11 @@
 /**
  * Are Ron, Riichi and Open Riichi offered exactly when they should be? The waits are found again by brute force on text,
- * and furiten is tracked from the public events alone. Nothing here uses `shape.ts` or the furiten flags of the state.
+ * and furiten is tracked from the public events alone. Nothing here uses `shape.ts` or the furiten flags of the state. What the
+ * players are told about their own furiten has to agree with both.
  */
 import { expect, test } from 'vitest';
 import type { MatchState } from '../../../src/engine/types';
+import { viewFor } from '../../../src/engine/view';
 import { SEATS } from '../../../src/shared/seats';
 import { caller, sensible, type Style } from '../../support/players';
 import { face, waitsOf } from '../../support/plain-waits';
@@ -15,15 +17,21 @@ test.each<[string, Style]>([
   ['sensible', sensible],
   ['caller', caller],
 ])('%s players are offered Ron and Riichi exactly when the rules allow it', { timeout: 90_000 }, (_, style) => {
-  const seen = { ron: 0, furiten: 0, noYaku: 0, riichi: 0, openWaits: 0 };
+  const seen = { ron: 0, furiten: 0, noYaku: 0, riichi: 0, openWaits: 0, told: 0, untilDraw: 0, afterRiichi: 0, ownDiscard: 0 };
   for (let seed = 9_000; seed < 9_016; seed++) {
     let missed = [false, false, false, false];
+    /** As long as somebody thinks about a tile, nobody has missed it yet. */
+    let closed = missed;
+    /** What each player was told last, and the rest of their view */
+    let told: (string | null)[] = [null, null, null, null];
+    let rest = ['', '', '', ''];
     let list = -1;
     let kans = new Set<string>();
 
     /** A tile that others could win on. `from` is the player who gave it. */
     const offer = (state: MatchState, from: number, tile: string) => {
       const { step } = state;
+      closed = [...missed];
       for (const seat of SEATS) {
         if (seat === from) continue;
         const { concealed, melds, discards, riichi } = state.seats[seat]!;
@@ -34,6 +42,8 @@ test.each<[string, Style]>([
         if (offered && (!hit || furiten)) throw new Error(`Seat ${seat} may not win on ${tile}: ${concealed.join(' ')}`);
         // Riichi is a yaku, so such a hand can always win.
         if (!offered && hit && !furiten && riichi) throw new Error(`Seat ${seat} is not offered ${tile}: ${concealed.join(' ')}`);
+        // A Ron that is missing because of furiten, and what the player knew when the tile came, say the same.
+        if (hit && (told[seat] !== null) !== furiten) throw new Error(`Seat ${seat} was told ${told[seat]} before ${tile}: ${concealed.join(' ')}`);
         if (offered) seen.ron += 1;
         else if (hit) seen[furiten ? 'furiten' : 'noYaku'] += 1;
         if (hit) missed[seat] = true;
@@ -66,6 +76,25 @@ test.each<[string, Style]>([
         }
       }
       const { step } = state;
+      const known = step.type === 'claim' ? closed : missed;
+      const views = SEATS.map((seat) => viewFor(state, seat));
+      const now = views.map(({ furiten }) => furiten && furiten.map(nameOf).sort().join());
+      for (const seat of SEATS) {
+        const { concealed, melds, discards, riichi } = state.seats[seat]!;
+        const waits = waitsOf(concealed, melds);
+        const own = discards.some((discard) => waits.has(face(discard.tile)));
+        const furiten = !state.result && waits.size > 0 && (known[seat]! || own);
+        expect(now[seat], `seat ${seat}`).toBe(furiten ? [...waits].sort().join() : null);
+        if (furiten) seen[own ? 'ownDiscard' : riichi ? 'afterRiichi' : 'untilDraw'] += 1;
+      }
+      // The news of it never comes alone, so nobody gets a message that they would not get without it.
+      const others = views.map(({ furiten: _, ...view }) => JSON.stringify(view));
+      for (const seat of SEATS) {
+        if (now[seat] === told[seat]) continue;
+        expect(others[seat]).not.toBe(rest[seat]);
+        seen.told += 1;
+      }
+      [told, rest] = [now, others];
       if (step.type !== 'turn') return;
       const { concealed, drawn, melds, riichi } = state.seats[step.seat]!;
       const offered = step.options[step.seat]!.flatMap((a) => (a.type === 'riichi' ? [`${a.tile} ${a.open ? 'open' : 'closed'}`] : []));

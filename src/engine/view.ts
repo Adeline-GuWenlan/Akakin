@@ -1,6 +1,6 @@
 /** What one seat may see. Built field by field: nothing is copied from the state as a whole and then trimmed. */
 import { SEATS, type Seat } from '../shared/seats';
-import { forcedDiscard, isPending, remaining, seatWind } from './legal';
+import { forcedDiscard, furitenWaits, isPending, remaining, seatWind } from './legal';
 import { RULES } from './scoring/config';
 import type { Meld } from './scoring/types';
 import type { Kind, TileId } from './tiles';
@@ -26,6 +26,11 @@ export interface SeatView {
   /** Your own tiles, in hand order, without the drawn one. */
   hand: TileId[];
   drawn: TileId | null;
+  /**
+   * The kinds you wait for while you are furiten, otherwise null. Nobody else learns of it. A missed win counts only once the
+   * claim is closed, so this never tells that somebody else may still call the tile.
+   */
+  furiten: Kind[] | null;
   /**
    * What you are asked for, or null. The number is your own count of decisions, and an answer must repeat it. You are not
    * asked for the only possible discard after a riichi: the server makes it.
@@ -87,6 +92,7 @@ export function viewFor(state: MatchState, you: Seat): SeatView {
     }),
     hand: own.concealed,
     drawn: own.drawn,
+    furiten: state.result ? null : furitenWaits(own),
     decision: isPending(step, you) && !forcedDiscard(state, you) ? { id: state.decisions[you]!, actions: step.options[you]! } : null,
     events: state.events,
     result: state.result,
