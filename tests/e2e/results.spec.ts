@@ -61,7 +61,7 @@ test('Tsumo with a wild tile, dora, ura dora and chips; all four must continue',
     // The hand is large and in one line, and the value is the largest text.
     const tiles = await page.locator('.win-hand .tile').evaluateAll((all) => all.map((tile) => tile.getBoundingClientRect()).map(({ width, bottom }) => ({ width, bottom })));
     expect(Math.min(...tiles.map(({ width }) => width))).toBeGreaterThanOrEqual(64);
-    expect(Math.max(...tiles.map(({ bottom }) => bottom)) - Math.min(...tiles.map(({ bottom }) => bottom))).toBeLessThan(6);
+    expect(Math.max(...tiles.map(({ bottom }) => bottom)) - Math.min(...tiles.map(({ bottom }) => bottom))).toBeLessThan(0.1);
     for (const list of ['yaku', 'dora', 'win-chips']) expect(await size(page.getByTestId(list))).toBeGreaterThanOrEqual(18);
     const sizes = await page.getByTestId('result').locator('h2, h3 *, p, dt, dd, .value, .points').evaluateAll((all) => all.map((text) => [parseFloat(getComputedStyle(text).fontSize), text.className]));
     expect(sizes.sort((a, b) => Number(b[0]) - Number(a[0]))[0]![1]).toMatch(/value|points/);

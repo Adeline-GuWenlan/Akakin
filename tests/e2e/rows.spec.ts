@@ -1,7 +1,9 @@
 /**
- * Tiles side by side: each is in full view. All tiles of a meld stand on its lower edge, the called one too. The sideways tile of a riichi has its middle on the middle line of its river.
+ * Tiles side by side: each is in full view. All tiles of a meld stand on its lower edge, the called one too, and so does a winning tile beside
+ * its hand. The sideways tile of a riichi has its middle on the middle line of its river.
  */
 import type { Page } from '@playwright/test';
+import type { MatchState } from '../../src/engine/types';
 import type { RoomView } from '../../src/shared/protocol';
 import { SEATS } from '../../src/shared/seats';
 import { expect, test } from './fixtures';
@@ -100,6 +102,49 @@ test('your own melds stay at the same height, whichever of them was called last'
     expect(feet.size, `${width}×${height}`).toBe(1);
   }
 });
+
+/** The same result, in which every hand has an added, an open and a closed kan. Only the picture counts, not the rules. */
+const withMelds = (state: MatchState): RoomView => {
+  const room = roomOf(state);
+  const { melds } = roomOf(RESULTS['a win with an added, an open and a closed kan']!()).table!.result!.wins[0]!;
+  const { players, result } = room.table!;
+  for (const win of result!.wins) Object.assign(win, { concealed: win.concealed.slice(0, 4), melds: melds.slice(0, 3) });
+  for (const hand of result!.shown) {
+    hand.tiles = hand.tiles.slice(0, 4);
+    Object.assign(players[hand.seat]!, { melds: melds.slice(0, 3) });
+  }
+  return room;
+};
+
+for (const [width, height] of WINDOWS)
+  test(`the winning tile stands on one line with its hand, and so do the hands of a draw: ${width}×${height}`, async ({ page, origin }) => {
+    await page.setViewportSize({ width, height });
+    const cases = { 'a win with everything': 1, 'a Ron without a riichi': 1, 'a win with two kans': 1, 'a liable player shares a Ron': 1, 'two winners': 2, 'three winners': 3, 'one hand in tenpai': 1, 'four hands in tenpai': 4 };
+    for (const [name, hands] of Object.entries(cases))
+      for (const room of [roomOf(RESULTS[name]!()), withMelds(RESULTS[name]!())]) {
+        await show(page, origin, room);
+        const shown = await page.locator('.win-hand').evaluateAll((all) =>
+          all.map((hand) =>
+            [...hand.querySelectorAll('.tile')].map((tile) => {
+              const { left, right, top, bottom } = tile.getBoundingClientRect();
+              const { outlineStyle, outlineWidth } = getComputedStyle(tile);
+              return { left, right, top, bottom, sideways: bottom - top < right - left, outline: outlineStyle === 'none' ? 0 : parseFloat(outlineWidth) };
+            }),
+          ),
+        );
+        expect(shown, name).toHaveLength(hands);
+        for (const tiles of shown) {
+          const [first] = tiles, last = tiles.at(-1)!;
+          for (const { top, bottom, sideways } of tiles) {
+            expect(bottom, name).toBeCloseTo(first!.bottom, 1);
+            if (!sideways) expect(top, name).toBeCloseTo(first!.top, 1);
+          }
+          if (room.table!.result!.wins.length === 0) continue;
+          expect(last.outline, name).toBeGreaterThan(0);
+          expect(last.left - tiles.at(-2)!.right, name).toBeGreaterThanOrEqual(width < 1000 ? 7 : 13);
+        }
+      }
+  });
 
 /** The riichi tile of everybody was called, so the next one that stays lies sideways. */
 const called = (room: RoomView): RoomView => {

@@ -174,6 +174,8 @@
 .method { flex-shrink: 6; color: var(--muted); font-weight: 400; font-size: 19px; }
 .value { color: var(--kin); font-size: 32px; line-height: 1; white-space: nowrap; }
 .win-hand { display: flex; align-items: flex-end; gap: 14px; padding-bottom: 5px; }
+/* A tile in a line of text would have the room for the letters below it. */
+.winning { display: flex; }
 .winning .tile { outline: 2px solid var(--kin); outline-offset: 1px; }
 .worth { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 28px; width: 100%; font-size: 16px; }
 .wilds, .wilds span { display: flex; align-items: center; gap: 8px; }
