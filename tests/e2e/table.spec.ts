@@ -164,7 +164,7 @@ test('chi and pon stand in one line right of the middle, just above the hand: ch
   expect(pon.height).toBeCloseTo(42, 1);
 });
 
-test('a furiten player sees nothing at all: no Ron and no word about it', async ({ table }) => {
+test('a furiten player gets no Ron, and nobody else sees a word about it', async ({ table }) => {
   // East is ready for 4s 7s with 7s in its own river. South then discards 4s.
   const pages = await table.open([
     { hands: ['234678m234p567s8s', '4s258m147p39s1235z', '369m28p14s123677z', JUNK[3]], draws: '8s 9p' },
@@ -173,10 +173,8 @@ test('a furiten player sees nothing at all: no Ron and no word about it', async 
   await table.discard(1, '4sa');
   await expect(pages[0]!.getByTestId('wind-2')).toHaveAttribute('data-active', 'true');
   await expect(pages[0]!.getByRole('group', { name: 'Actions' }).getByRole('button')).toHaveCount(0);
-  for (const page of pages) expect(await page.content()).not.toMatch(/furiten|missed/i);
-  const scripts = await pages[0]!.evaluate(async () =>
-    Promise.all([...document.scripts].filter((s) => s.src).map(async (s) => (await fetch(s.src)).text())),
-  );
-  expect(scripts.length).toBeGreaterThan(0);
-  expect(scripts.join()).not.toMatch(/furiten/i);
+  // The grey tiles say only what East's own 7s does. Not a word says that this 4s would have won.
+  await expect(pages[0]!.getByTestId('furiten')).toHaveAccessibleName('Furiten: 4 sou, 7 sou');
+  await expect(pages[0]!.getByRole('alert')).toHaveCount(0);
+  for (const page of pages.slice(1)) expect(await page.content()).not.toMatch(/furiten|missed/i);
 });

@@ -76,7 +76,7 @@ Constants and provisional rules are in `src/engine/scoring/config.ts`. Interpret
 - `tests/engine/random/settlements.test.ts` settles every win of 200 random matches again. It takes the winds, ippatsu, the
   last tile and the riichi of the discarder from the public course of the match, and adds honba and riichi bets itself.
 - `tests/engine/random/offers.test.ts` finds all waits by brute force and tracks furiten from public events. Ron, Riichi and
-  Open Riichi must be offered exactly when these say so.
+  Open Riichi must be offered exactly when these say so, and each player must be told of exactly their own furiten.
 - `tests/engine/shown.test.ts` searches all parts of random ready hands in the same way. What an Open Riichi shows must explain
   the whole wait, and no smaller part may do so.
 - On 2026-12-27, 50,000 random hands without special tiles were also compared with the Python package `mahjong` 2.3.0

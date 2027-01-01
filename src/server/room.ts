@@ -185,7 +185,7 @@ export class Room {
         if (made) throw new Rejection('too_late', tooLate(made));
         throw new Rejection('stale_decision', 'That decision is already closed.');
       }
-      // Never say why: a reason could tell a player that they are furiten.
+      // Never say why. The view tells a player about their own furiten, and a refusal tells nobody anything.
       if (outcome === 'illegal') throw new Rejection('illegal_action', 'That action is not available.');
       this.noticeEnd();
       return null;

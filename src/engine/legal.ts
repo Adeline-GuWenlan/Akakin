@@ -119,6 +119,15 @@ export function completesHand(state: MatchState, seat: Seat, { tile, source }: C
   return waitsFor(concealed, melds, kindOf(tile));
 }
 
+/**
+ * What a furiten hand waits for, or null. A tile that was just drawn does not count: until the discard, the player waits with the
+ * others. Right after a chi or a pon there is no wait, because a tile has to go first.
+ */
+export function furitenWaits(hand: SeatHand): Kind[] | null {
+  const kinds = waits(hand.concealed, hand.melds);
+  return kinds.length > 0 && isFuriten(hand) ? kinds : null;
+}
+
 /** A discarded Aka Chun is a Chun, never a five, because `kindOf` gives a tile's own face. */
 function isFuriten({ concealed, melds, discards, missedWin }: SeatHand): boolean {
   if (missedWin) return true;

@@ -1,0 +1,12 @@
+/* What you wait for while you are furiten (Furiten.tsx). Dim and flat, so that nobody takes it for a part of the hand. */
+.furiten { position: absolute; left: 14px; bottom: 10px; display: grid; gap: 2px; justify-items: start; pointer-events: none;
+  /* Painted first, so that it changes not even the smoothing of an edge in the hand. */
+  z-index: -1; }
+.furiten .caption { line-height: 18px; }
+.waits { display: grid; justify-content: start; }
+.waits .tile { filter: grayscale(1) brightness(0.62); box-shadow: none; }
+
+/* On a phone it stands below your own name. If the host gave you this seat by a new link, it takes the place of that note for a while. */
+.phone .furiten { left: 8px; bottom: 3px; gap: 1px; }
+.phone .furiten .caption { line-height: 12px; }
+.phone:has(.furiten) .bottom .link-tag { opacity: 0; }

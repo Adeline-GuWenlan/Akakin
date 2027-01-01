@@ -16,7 +16,7 @@ const FIELDS = new Set(
     'roomId phase epoch seats players you mayRenew recorded extraRound timeLimit table'.replace(/\w+/g, 'room.$&'),
     'action reserve'.replace(/\w+/g, 'room.timeLimit.$&'),
     'seat name ready connected host newLinks'.replace(/\w+/g, 'room.seats[].$&'),
-    'you shuffleId round roundWinds dealer honba bets remaining doraIndicators active players hand drawn decision events result final clock'.replace(/\w+/g, 'room.table.$&'),
+    'you shuffleId round roundWinds dealer honba bets remaining doraIndicators active players hand drawn furiten decision events result final clock'.replace(/\w+/g, 'room.table.$&'),
     'seat wind points chips concealedCount hasDrawn melds discards riichi stick shown'.replace(/\w+/g, 'room.table.players[].$&'),
     'type tiles called from'.replace(/\w+/g, 'room.table.players[].melds[].$&'),
     'tile drawn riichi calledBy'.replace(/\w+/g, 'room.table.players[].discards[].$&'),

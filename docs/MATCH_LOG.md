@@ -129,7 +129,7 @@ seat that answered.
 | --- | --- |
 | `hand`, `seat` | |
 | `events` | How many of the hand's `events` had happened. `events.slice(0, n)` is the public past |
-| `view` | Exactly what the player's window got: `SeatView` of `src/engine/view.ts` |
+| `view` | What the player's window got: `SeatView` of `src/engine/view.ts`, but without `furiten`. That follows from the hand, the discards and the events |
 | `choice` | The index of the chosen action in `view.decision.actions`, which are all legal actions |
 | `by` | `player`, or `clock` if the time was up. Leave out `clock` to learn from people |
 | `outcome` | `points` and `chips`: the change over the whole hand for this seat, its own riichi bet included. `place` and `total` at the end of the match, or null if it was not finished. **Not known to the seat** |
