@@ -34,8 +34,9 @@
   background: linear-gradient(108deg, #fff0 42%, #ffd968a0 42.6%, #fffc 43.6%, #fffc 44.2%, #fff0 45%, #fff0 46.4%, #ffd968c0 47.2%, #ffffffd9 48.6%, #ffffffd9 53%, #ffe08ab0 54.4%, #fff0 55.6%); }
 @keyframes shine { 43.2%, 100% { transform: translateX(40%); } }
 .tiles { display: inline-flex; gap: 1px; }
-/* In a meld and in a river, a tile that lies sideways has its middle on the middle line of the row. */
-.meld { display: inline-flex; align-items: center; gap: 1px; }
+/* The called tile of a meld stands on the lower edge of its row, as the others do. In a river, the sideways tile of a riichi has its middle on
+   the middle line of the row. */
+.meld { display: inline-flex; align-items: flex-end; gap: 1px; }
 .melds { display: inline-flex; align-items: flex-end; gap: 5px; }
 
 /* The corner */
@@ -86,7 +87,7 @@
   background: radial-gradient(circle, #241a06 0 2.5px, var(--kin) 3.5px); transform: rotate(45deg); }
 .own-tile.barred .tile { filter: brightness(0.5); }
 .own-tile.drawn { margin-left: 16px; }
-.own-melds { position: absolute; right: 12px; bottom: 14px; }
+.own-melds { position: absolute; right: 12px; bottom: 14px; display: flex; }
 /* The prompt stands above the clock, because a turn with many buttons needs the width beside the clock. */
 .turn-status { position: absolute; left: 266px; bottom: 106px; display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 8px; }
 .clock { background: #0f2220; border: 1px solid #3c635d; border-radius: 8px; padding: 2px 10px; font-size: 18px; font-variant-numeric: tabular-nums; }

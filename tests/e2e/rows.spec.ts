@@ -1,4 +1,6 @@
-/** Tiles side by side in melds and rivers: each is in full view, and one that lies sideways has its middle on the middle line of its row. */
+/**
+ * Tiles side by side: each is in full view. All tiles of a meld stand on its lower edge, the called one too. The sideways tile of a riichi has its middle on the middle line of its river.
+ */
 import type { Page } from '@playwright/test';
 import type { RoomView } from '../../src/shared/protocol';
 import { SEATS } from '../../src/shared/seats';
@@ -8,7 +10,10 @@ import { RESULTS, roomOf } from './screens';
 
 const WINDOWS = [[1280, 720], [844, 390], [667, 331]] as const;
 
-/** Each row with its side, its tiles from the player's left to right, and how far their middles are from a common line. */
+/**
+ * Each row with its side, its tiles from the player's left to right, and how far their middles and their lower edges are from a common line.
+ * The lower edge is the one towards the player.
+ */
 const rowsOf = (page: Page, selector: string) =>
   page.locator(selector).evaluateAll((rows) =>
     rows.map((row) => {
@@ -20,25 +25,26 @@ const rowsOf = (page: Page, selector: string) =>
         const ends = [x! * left + y! * top, x! * right + y! * bottom].sort((a, b) => a - b) as [number, number];
         return {
           sideways: tile.classList.contains('sideways'), back: tile.classList.contains('back'), ends, long: ends[1] - ends[0], across: x ? height : width,
-          line: x ? (top + bottom) / 2 : (left + right) / 2,
+          line: x ? (top + bottom) / 2 : (left + right) / 2, foot: { bottom, left: -left, top: -top, right }[side]!,
           hidden: spots.filter(([a, b]) => document.elementFromPoint(a, b)?.closest('.tile') !== tile).length,
         };
       }).sort((a, b) => a.ends[0] - b.ends[0]);
       return {
         side, type: row.getAttribute('data-meld'), tiles, hidden: tiles.reduce((sum, { hidden }) => sum + hidden, 0),
         off: Math.max(...tiles.map(({ line }) => Math.abs(line - tiles[0]!.line))),
+        foot: tiles[0]!.foot, uneven: Math.max(...tiles.map(({ foot }) => Math.abs(foot - tiles[0]!.foot))),
         overlap: Math.max(0, ...tiles.slice(1).map((tile, i) => tiles[i]!.ends[1] - tile.ends[0])),
       };
     }),
   );
 
 for (const [width, height] of WINDOWS)
-  test(`every tile of every meld is in full view, in one line: ${width}×${height}`, async ({ page, origin }) => {
+  test(`every tile of every meld is in full view, and stands on one line: ${width}×${height}`, async ({ page, origin }) => {
     await page.setViewportSize({ width, height });
     const seen = new Set<string>();
     for (const [name, position] of Object.entries(POSITIONS).filter(([, { kans, melds }]) => kans || melds)) {
       await paint(page, origin, position);
-      for (const { side, type, tiles, hidden, off, overlap } of await rowsOf(page, '.meld')) {
+      for (const { side, type, tiles, hidden, uneven, overlap } of await rowsOf(page, '.meld')) {
         const what = `${name}: ${type} ${side}`;
         seen.add(`${type} ${side}`);
         expect(tiles, what).toHaveLength(type === 'pon' || type === 'chi' ? 3 : 4);
@@ -46,7 +52,7 @@ for (const [width, height] of WINDOWS)
         expect(tiles.map(({ back }) => back), what).toEqual(tiles.map((_, i) => type === 'ankan' && (i === 0 || i === 3)));
         for (const { sideways, long, across } of tiles) expect(long / across, what).toBeCloseTo(sideways ? 4 / 3 : 3 / 4, 1);
         expect(hidden, what).toBe(0);
-        expect(off, what).toBeLessThan(0.1);
+        expect(uneven, what).toBeLessThan(0.1);
         expect(overlap, what).toBeLessThan(0.1);
       }
     }
@@ -54,21 +60,22 @@ for (const [width, height] of WINDOWS)
   });
 
 for (const [width, height] of [[1920, 1080], ...WINDOWS])
-  test(`the kans of a winning hand are as large as its other tiles, in full view and in one line: ${width}×${height}`, async ({ page, origin }) => {
+  test(`the kans of a winning hand are as large as its other tiles, in full view and on one line: ${width}×${height}`, async ({ page, origin }) => {
     await page.setViewportSize({ width, height });
     const seen = new Set<string>();
     for (const name of ['a win with two kans', 'a win with four kans', 'a win with an added, an open and a closed kan']) {
       await show(page, origin, roomOf(RESULTS[name]!()));
       const [concealed] = await rowsOf(page, '.win-hand > [aria-label="Concealed tiles"]');
       const melds = await rowsOf(page, '.win-hand .meld');
-      for (const { type, tiles, hidden, off, overlap } of melds) {
+      for (const { type, tiles, hidden, foot, uneven, overlap } of melds) {
         const what = `${name}: ${type}`;
         seen.add(type!);
         expect(tiles.map(({ back }) => back), what).toEqual([0, 1, 2, 3].map((i) => type === 'ankan' && (i === 0 || i === 3)));
         expect(tiles.filter(({ sideways }) => sideways), what).toHaveLength(type === 'ankan' ? 0 : 1);
         for (const { sideways, long, across } of tiles) expect(sideways ? across : long, what).toBeCloseTo(concealed!.tiles[0]!.long, 0);
         expect(hidden, what).toBe(0);
-        expect(off, what).toBeLessThan(0.1);
+        expect(uneven, what).toBeLessThan(0.1);
+        expect(foot, what).toBeCloseTo(concealed!.foot, 1);
         expect(overlap, what).toBeLessThan(0.1);
       }
       const { left, right } = await page.locator('.win-hand').evaluate((hand) => hand.getBoundingClientRect());
@@ -78,6 +85,21 @@ for (const [width, height] of [[1920, 1080], ...WINDOWS])
     }
     expect([...seen].sort()).toEqual(['ankan', 'daiminkan', 'kakan']);
   });
+
+test('your own melds stay at the same height, whichever of them was called last', async ({ page, origin }) => {
+  for (const [width, height] of WINDOWS) {
+    await page.setViewportSize({ width, height });
+    const feet = new Set<number>();
+    for (const last of ['chi', 'pon', 'ankan', 'kakan'] as const) {
+      await paint(page, origin, { melds: [['pon', last]], asked: true });
+      for (const { foot, uneven } of await rowsOf(page, '.own-melds .meld')) {
+        expect(uneven, last).toBeLessThan(0.1);
+        feet.add(Math.round(foot * 10));
+      }
+    }
+    expect(feet.size, `${width}×${height}`).toBe(1);
+  }
+});
 
 /** The riichi tile of everybody was called, so the next one that stays lies sideways. */
 const called = (room: RoomView): RoomView => {
