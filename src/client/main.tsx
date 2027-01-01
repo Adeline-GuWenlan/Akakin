@@ -9,6 +9,7 @@ import './table/middle.css';
 import './table/look.css';
 import './table/payments.css';
 import './table/phone.css';
+import './table/furiten.css';
 
 const session = new Session();
 createRoot(document.getElementById('root')!).render(

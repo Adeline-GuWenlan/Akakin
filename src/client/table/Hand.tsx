@@ -5,6 +5,7 @@ import { defaultAction } from '../../engine/timeout';
 import { tileLabel } from '../../shared/names';
 import type { ClockView, TimeLimit } from '../../shared/protocol';
 import { decisionKey } from '../session';
+import { Furiten } from './Furiten';
 import { Melds, type TableProps } from './Table';
 import { SWITCHES, automatic, inPlace, loadAuto, offered, saveAuto, type Auto } from './auto';
 import { PhoneContext, buttonRows } from './phone';
@@ -155,6 +156,7 @@ export function Hand({ session, state, room, table }: TableProps) {
       <div className="own-melds">
         <Melds player={table.players[table.you]!} width={phone ? phone.sizes.own * 0.66 : 36} label="Your melds" />
       </div>
+      {table.furiten && <Furiten kinds={table.furiten} />}
       <div className="switches" role="group" aria-label="Automatic play">
         {SWITCHES.map(([name, text, title]) => (
           <button key={name} type="button" role="switch" aria-checked={auto[name]} title={title} onClick={() => toggle(name)}>
