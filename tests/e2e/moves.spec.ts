@@ -173,6 +173,8 @@ for (const press of ['mouse', 'touch'] as const)
         expect((await left(page)).copies, kind).toBeGreaterThan(0);
         const tile = table.game.held(you).find((tile) => tile.startsWith(name))!;
         for (let i = 0; i < 2; i++) {
+          // The second of two quick taps would do nothing. The moves stand still in the meantime.
+          if (press === 'touch' && i === 1) await page.waitForTimeout(300);
           // Where the tile is seen. The one that comes is touched where it will lie.
           const { x, y, width, height } = (await own(page, tile).boundingBox())!;
           if (press === 'mouse') await page.mouse.click(x + width / 2, y + height * 0.6);

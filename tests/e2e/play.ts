@@ -72,6 +72,9 @@ export class ClickedMatch {
   private async click(seat: Seat, action: Action): Promise<void> {
     const press = seat === this.finger ? 'tap' : 'click';
     const page = this.pages[seat]!;
+    // The second of two quick taps does nothing. This player has looked at what the first one did.
+    const look = () => (press === 'tap' ? page.waitForTimeout(310) : undefined);
+    await look();
     const button = (name: string) => page.getByRole('group', { name: 'Actions' }).getByRole('button', { name, exact: true });
     const own = (tile: string) => page.getByTestId('hand').locator(`button:has([data-tile="${tile}"])`);
     const key = 'open' in action && action.open ? 'open riichi' : action.type;
@@ -84,12 +87,14 @@ export class ClickedMatch {
     if (action.type === 'riichi') await button(action.open ? 'Open Riichi' : 'Riichi')[press]();
     if (action.type === 'riichi' || action.type === 'discard') {
       await own(action.tile)[press]();
+      await look();
       return own(action.tile)[press]();
     }
     const name = CALLS[action.type]!;
     await button(name)[press]();
     const variants = this.truth.step.options[seat]!.filter((option) => CALLS[option.type] === name);
     if (variants.length === 1) return;
+    await look();
     const wanted = 'tiles' in action ? sortTiles(action.tiles) : [(action as { tile: string }).tile];
     await page
       .getByRole('group', { name: `Tiles for ${name}` })

@@ -237,29 +237,56 @@ function useAnswer(action: Action | null, key: string | null, session: TableProp
 const CONTROLS = '.own-hand, .actions, .chooser, .switches';
 
 /**
- * Two rules for fingers. A tap that began before the decision changed does nothing: the player has not seen what is under the
- * finger now. And a tap on the felt puts a tile down again, because a phone has no Escape key.
+ * Two quick taps are how everybody zooms in on a phone, so they must not end a turn. After a tap that lifts a tile, the next one
+ * discards it only if it begins this many milliseconds later. After a tap on a button it is the same for what has appeared
+ * there: the tiles to choose from, or the buttons of the next decision.
+ */
+const APART = 300;
+
+/**
+ * Three rules for fingers. A tap that began before the decision changed does nothing: the player has not seen what is under the
+ * finger now. The second of two quick taps does not answer. And a tap on the felt puts a tile down again, because a phone has no
+ * Escape key, but not if a second finger comes: then somebody wants to look closer (zoom.ts).
  */
 function useTouch(key: string | null, putDown: () => void): void {
   const now = useRef(key);
   useLayoutEffect(() => void (now.current = key));
   const onFelt = useEffectEvent(putDown);
   useEffect(() => {
-    let began: { key: string | null } | null = null;
+    let began: { key: string | null; time: number; felt: boolean } | null = null;
+    let ended = 0;
+    /** The last tap that lifted a tile or pressed a button, and where a quick one after it does nothing */
+    let last = { ended: -Infinity, not: '' };
     const down = (event: PointerEvent) => {
-      began = event.pointerType === 'touch' ? { key: now.current } : null;
+      if (!event.isPrimary) {
+        if (began) began.felt = false;
+        return;
+      }
       const target = event.target as Element;
-      if (began && target.closest('.viewport') && !target.closest('button, .chooser, .tile[data-face], .seat-link')) onFelt();
+      const felt = target.closest('.viewport') !== null && !target.closest('button, .chooser, .tile[data-face], .seat-link');
+      began = event.pointerType === 'touch' ? { key: now.current, time: event.timeStamp, felt } : null;
+    };
+    const up = (event: PointerEvent) => {
+      if (!began || !event.isPrimary) return;
+      ended = event.timeStamp;
+      if (began.felt) onFelt();
     };
     const click = (event: MouseEvent) => {
-      if (began && began.key !== now.current && (event.target as Element).closest(CONTROLS)) event.stopPropagation();
+      if (!began) return;
+      const target = event.target as Element;
+      const quick = began.time - last.ended < APART && target.closest(last.not);
+      if (quick || (began.key !== now.current && target.closest(CONTROLS))) return event.stopPropagation();
+      if (target.closest('.own-tile:not(.selected)')) last = { ended, not: '.own-tile.selected' };
+      else if (target.closest('.actions button, .variant')) last = { ended, not: '.actions, .chooser' };
     };
     const type = () => void (began = null);
     addEventListener('pointerdown', down, true);
+    addEventListener('pointerup', up, true);
     addEventListener('click', click, true);
     addEventListener('keydown', type, true);
     return () => {
       removeEventListener('pointerdown', down, true);
+      removeEventListener('pointerup', up, true);
       removeEventListener('click', click, true);
       removeEventListener('keydown', type, true);
     };

@@ -248,6 +248,8 @@ test('the first tap lifts a tile, and the second one discards it', async ({ page
   await expect.poll(async () => (await place(page, '.own-tile .tile'))[5]!.y).toBeLessThan(low[5]!.y - 5);
   expect(lifted[4]!.y).toBeCloseTo(low[4]!.y, 0);
   expect(answers).toEqual([]);
+  // Two quick taps are another matter (zoom.spec.ts).
+  await page.waitForTimeout(300);
   await page.touchscreen.tap(x, y);
   await expect.poll(() => answers).toEqual([{ type: 'discard', tile: room.table!.hand[5] }]);
 });
