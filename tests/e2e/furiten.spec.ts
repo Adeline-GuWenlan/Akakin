@@ -1,10 +1,10 @@
 /** What a furiten player waits for lies in dim grey beside their own hand, in nobody else's window, and only as long as it lasts. */
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import type { Kind, TileId } from '../../src/engine/tiles';
 import type { RoomView } from '../../src/shared/protocol';
 import { JUNK, type Deal } from '../support/deal';
 import { POSITIONS, paintedRoom, show, type Painted } from './painted';
-import { expect, test } from './rigged';
+import { expect, showAll, test } from './rigged';
 import { test as made } from './fixtures';
 
 /** East waits for 1s 4s. South holds 1s. Nobody can call what is discarded. */
@@ -148,6 +148,79 @@ for (const [width, height] of WINDOWS)
         expect(await touched(page), `${what}, chosen`).toEqual([]);
         await page.keyboard.press('Escape');
       }
+  });
+
+made('beside the fullest melds of your own it touches nothing, and they stand on the same line with and without it', async ({ page, origin }) => {
+  for (const [width, height] of WINDOWS) {
+    await page.setViewportSize({ width, height });
+    for (const own of [['kakan', 'pon', 'daiminkan', 'chi'], ['kakan', 'kakan', 'daiminkan', 'kakan'], ['pon', 'chi', 'pon']] as Painted['melds'] & {}) {
+      const position: Painted = { ...FULL, melds: [own, ...FULL.melds!.slice(1, 3), ['chi', 'pon']], asked: true };
+      const { next } = await show(page, origin, paintedRoom(position));
+      await still(page);
+      const melds = page.locator('.own-melds');
+      await expect(melds.locator('.tile.sideways')).toHaveCount(own.length);
+      const standing = await feet(melds);
+      expect(standing).toHaveLength(1);
+      for (const furiten of WAITS) {
+        const what = `${own.join()}, ${furiten.length} kinds, ${width}×${height}`;
+        next(paintedRoom({ ...position, furiten }));
+        await expect(sign(page).locator('.tile'), what).toHaveCount(furiten.length);
+        await still(page);
+        expect(await feet(melds), what).toEqual(standing);
+        expect(await touched(page), what).toEqual([]);
+      }
+    }
+  }
+});
+
+/** The lower edges of all tiles in here. They stand on one line if these are the same. */
+const feet = (place: Locator) => place.locator('.tile').evaluateAll((all) => [...new Set(all.map((tile) => Math.round(tile.getBoundingClientRect().bottom * 10) / 10))]);
+
+/** East calls a pon and waits for 1s 4s. West discards 1s, and South, after a riichi, 4s. */
+const WHOLE: Deal = {
+  hands: ['234678m23s88s55z3za', '123456789p666z5za', '369m1sa59s247p2z3z4z7z', '147m57s147p2z3z4z7z9s'],
+  draws: '4za 1z 9ma 1mb 9pa 2za 4sa',
+};
+
+for (const [width, height] of [[1280, 720], [844, 390]] as const)
+  test(`a whole hand with a pon, a missed win, a riichi and the win after all: ${width}×${height}`, async ({ table }) => {
+    const pages = await table.open([WHOLE]);
+    const [east] = pages as [Page];
+    await east.setViewportSize({ width, height });
+    await table.discard(0, '4za');
+    await table.own(1, '5za').click();
+    await table.own(1, '5za').click();
+    await table.press(0, 'Pon');
+    await table.discard(0, '3za');
+    const melds = east.locator('.own-melds');
+    await expect(melds.locator('.tile.sideways')).toHaveCount(1);
+    await expect.poll(async () => (await feet(melds)).length).toBe(1);
+    const standing = await feet(melds);
+
+    await table.press(1, 'Riichi');
+    await table.discard(1, '9ma');
+    await expect(east.locator('.river .sideways[data-tile="9ma"]')).toBeVisible();
+    await table.discard(2, '1sa');
+    await table.press(0, 'Pass');
+    await expect(sign(east)).toHaveAccessibleName('Furiten: 1 sou, 4 sou');
+    await still(east);
+    expect(await feet(melds)).toEqual(standing);
+    expect(await touched(east)).toEqual([]);
+    for (const page of pages.slice(1)) expect(await page.content()).not.toMatch(/furiten/i);
+
+    await table.discard(3, '9pa');
+    await expect(table.own(0, '2za')).toBeVisible();
+    await expect(sign(east)).toHaveCount(0);
+    await table.discard(0, '2za');
+    await table.runOutUntil(table.action(0, 'Ron'));
+    await table.press(0, 'Ron');
+    await showAll(east);
+    await expect(east.getByTestId('win-0')).toContainText('Ron from Player 1');
+    await expect(sign(east)).toHaveCount(0);
+    const won = east.locator('.win-hand');
+    await expect(won.locator('.tile')).toHaveCount(14);
+    await expect(won.locator('.tile.sideways')).toHaveCount(1);
+    expect(await feet(won)).toHaveLength(1);
   });
 
 made('nothing moves when it comes and goes, to the last pixel', async ({ page, origin }) => {
