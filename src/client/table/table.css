@@ -27,7 +27,7 @@
 /* Every visible tile of the kind under the pointer. Blue, because gold already marks the latest and the selected tile. */
 .tile.alike { box-shadow: 0 0 0 3px #2fb4ff, 0 0 12px 5px #2fb4ffb3; z-index: 1; }
 .tile.alike::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #2fb4ff1f; }
-/* A dora catches the light, if the player wants that: a wide streak and a thin one behind it pass in 1.6 seconds, and come back 2.1 seconds
+/* A dora catches the light, unless the player has switched it off: a wide streak and a thin one behind it pass in 1.6 seconds, and come back 2.1 seconds
    later. The light is white with pale edges. It shows less on an almost empty face, but the owner found edges of a deep gold ugly. */
 .shine { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
 .shine::before { content: ''; position: absolute; inset: -12% -75%; transform: translateX(-38%); animation: shine 3.7s linear infinite;

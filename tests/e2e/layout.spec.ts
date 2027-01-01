@@ -31,7 +31,7 @@ const collisions = (page: Page, things: string, others: readonly string[]) =>
     [things, others] as const,
   );
 
-const still = (page: Page) => page.evaluate(() => Promise.allSettled(document.getAnimations().map((animation) => animation.finished)));
+const still = (page: Page) => page.evaluate(() => Promise.allSettled(document.getAnimations().filter((one) => one.effect!.getComputedTiming().iterations !== Infinity).map((animation) => animation.finished)));
 
 /** The buttons stand in this order, in one line, and cover nothing, whatever the size of the window. */
 async function expectOneLine(page: Page, names: string[]): Promise<void> {

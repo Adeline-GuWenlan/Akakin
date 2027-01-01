@@ -49,6 +49,12 @@ async function still(browser: Browser, origin: string, viewport: { width: number
   return new Table(await context.newPage(), game, 0).open(origin);
 }
 const picture = async (page: Page) => {
+  // Without the light on the dora, which passes at another moment in each window.
+  await page.evaluate(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync('.shine { display: none; }');
+    document.adoptedStyleSheets = [sheet];
+  });
   // The browser paints only what has changed. Painted from the start, a picture shows no trace of what was there before.
   await page.evaluate(async () => {
     const { style } = document.documentElement;
@@ -59,7 +65,9 @@ const picture = async (page: Page) => {
     }
     document.getAnimations().forEach((one) => one.finish());
   });
-  return page.screenshot();
+  const shot = await page.screenshot();
+  await page.evaluate(() => void (document.adoptedStyleSheets = []));
+  return shot;
 };
 
 for (const [size, viewport] of Object.entries(WINDOWS))
@@ -433,4 +441,42 @@ test('in a real match the tiles move in all four windows, and not with the first
   await pages[1]!.reload();
   await expect(pages[1]!.getByTestId('table')).toBeVisible();
   expect(await left(pages[1]!)).toEqual(NOTHING);
+});
+
+test('a dora that moves has one light at the most, and where it lands the light goes on with that of all others', async ({ page, origin }) => {
+  for (const viewport of Object.values(WINDOWS)) {
+    await page.setViewportSize(viewport);
+    for (const [kind, dora, face] of [['the drawn tile', '8m', 8], ['a tile of the hand', '3m', 3], ['chi', '9m', 0]] as const) {
+      const play = PLAYS[kind]!;
+      const table = await new Table(page, start({ ...play, deal: { ...play.deal, dora } }), 0).open(origin);
+      /** The lights that can be seen on tiles of this kind, and how far each has come */
+      const lights = () =>
+        page.evaluate((face) => {
+          const now = Number(document.timeline.currentTime) % 3700;
+          const shown = (element: Element | null): boolean => !element || (getComputedStyle(element).opacity !== '0' && shown(element.parentElement));
+          return [...document.querySelectorAll('.stage .shine')].filter((light) => light.closest<HTMLElement>('.tile')!.dataset.face === String(face) && shown(light)).map((light) => {
+            const [animation] = light.getAnimations({ subtree: true });
+            return Math.abs((Number(animation!.currentTime) % 3700) - now) < 1;
+          });
+        }, face);
+      const copies = () => page.evaluate(() => document.querySelectorAll('.moves .shine').length);
+      const before = (await lights()).length;
+      play.act(table.game);
+      await table.hold();
+      await table.send();
+      expect(await page.locator(`.river .tile[data-face="${face}"], .own-melds .tile[data-face="${face}"]`).count(), kind).toBe(1);
+      // A copy on its way has no light of its own, and its place has none yet.
+      for (const time of [0, 150, 300]) {
+        await table.seek(time);
+        expect(await copies(), kind).toBe(0);
+        expect((await lights()).length, kind).toBeLessThan(Math.max(before, 1));
+      }
+      await table.hold(false);
+      await table.last();
+      await table.play();
+      await ended(page);
+      await expect.poll(async () => (await lights()).filter(Boolean).length, { message: kind }).toBeGreaterThanOrEqual(1);
+      expect(await lights(), kind).not.toContain(false);
+    }
+  }
 });

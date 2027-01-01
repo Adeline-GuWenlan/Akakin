@@ -36,8 +36,8 @@ export function Table(props: TableProps) {
   useTitle(room, table);
   const [pointed, setPointed] = useState<Kind | null>(null);
   const latest = table.events.list.findLast((event) => event.type === 'discard');
-  const { shine } = useLook();
-  const dora = shine === 'on' ? table.doraIndicators.map(doraFrom) : [];
+  const { shiny } = useLook();
+  const dora = shiny === 'on' ? table.doraIndicators.map(doraFrom) : [];
   return (
     <div
       className={`viewport${fit.phone ? ' small' : ''}`}

@@ -137,6 +137,9 @@ export function paintedRoom(p: Painted): RoomView {
 /** Open the page, or show the next position in it. */
 export const paint = async (page: Page, origin: string, position: Painted): Promise<void> => void (await show(page, origin, paintedRoom(position)));
 
+/** Before the page opens: the light does not pass over the dora in this window. Only for pictures that are compared with each other. */
+export const withoutLight = (page: Page): Promise<unknown> => page.addInitScript(() => localStorage.setItem('akakin:look', '{"shiny":"off"}'));
+
 export interface Shown {
   /** What the server says next */
   say(message: ServerMessage): void;

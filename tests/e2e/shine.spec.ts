@@ -1,4 +1,4 @@
-/** The light that passes over the dora, for a player who wants it. */
+/** The light that passes over the dora, for every player who has not switched it off. */
 import type { Page } from '@playwright/test';
 import { TILES, doraFrom, isRed, isSpecial, isTileId, kindOf, type TileId } from '../../src/engine/tiles';
 import { expect, test } from './fixtures';
@@ -12,14 +12,10 @@ const choose = async (page: Page, name: 'On' | 'Off') => {
 const tilesOf = async (page: Page, selector: string) =>
   (await page.locator(selector).evaluateAll((all) => all.map((tile) => (tile as HTMLElement).dataset.tile!))).filter((tile): tile is TileId => isTileId(tile));
 
-test('nothing shines until a player asks for it, and then every dora does and nothing else', async ({ page, origin }) => {
+test('for a new player every dora shines and nothing else, until they switch it off', async ({ page, origin }) => {
   let dora = 0, plainRed = 0;
-  for (const [i, name] of ['large numbers', 'your turn', 'open hands', 'your own four kans'].entries()) {
+  for (const name of ['large numbers', 'your turn', 'open hands', 'your own four kans']) {
     await paint(page, origin, { ...POSITIONS[name]!, dora: 5 });
-    if (i === 0) {
-      await expect(page.locator('.stage .shine')).toHaveCount(0);
-      await choose(page, 'On');
-    }
     const kinds = (await tilesOf(page, '.hand-info .tile[data-tile]')).map(doraFrom);
     expect(kinds).toHaveLength(5);
     const all = await tilesOf(page, '.stage .tile[data-tile]:not(.hand-info *)');
@@ -31,10 +27,19 @@ test('nothing shines until a player asks for it, and then every dora does and no
   // The positions have both, so that the test means something.
   expect(dora).toBeGreaterThan(10);
   expect(plainRed).toBeGreaterThan(0);
-  await page.reload();
-  await expect(page.locator('.stage .shine')).not.toHaveCount(0);
   await choose(page, 'Off');
   await expect(page.locator('.stage .shine')).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId('table')).toBeVisible();
+  await expect(page.locator('.stage .shine')).toHaveCount(0);
+  await choose(page, 'On');
+  await expect(page.locator('.stage .shine')).not.toHaveCount(0);
+});
+
+test('it shines on a phone too', async ({ page, origin }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await paint(page, origin, { ...POSITIONS['large numbers']!, dora: 5 });
+  await expect(page.locator('.stage.phone .shine')).not.toHaveCount(0);
 });
 
 test('the light takes between one and a half and two seconds, comes back after 3.7, and passes over all dora at once', async ({ page, origin }) => {
@@ -64,7 +69,6 @@ test('the light takes between one and a half and two seconds, comes back after 3
 test('the light passes over every kind and every special tile', async ({ page, origin }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await paint(page, origin, {});
-  await choose(page, 'On');
   const change: Record<string, number> = {};
   for (let first = 0; first < 34; first += 5) {
     // Five kinds are dora at once: the special tiles of each, and one ordinary tile.
@@ -119,7 +123,7 @@ test('the light passes over every kind and every special tile', async ({ page, o
 test('nothing moves for a player whose system asks for less motion', async ({ page, origin }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await paint(page, origin, { ...POSITIONS['large numbers']!, dora: 5 });
-  await choose(page, 'On');
   await expect(page.locator('.stage .shine')).not.toHaveCount(0);
+  await expect(page.locator('.stage .shine').first()).toBeVisible();
   expect(await page.locator('.stage .shine').evaluateAll((all) => all.flatMap((light) => light.getAnimations({ subtree: true })).length)).toBe(0);
 });

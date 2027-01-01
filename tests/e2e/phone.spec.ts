@@ -540,7 +540,7 @@ for (const pattern of ['pine-bough', 'inden', 'kumiko'])
     for (const blue of ['kachi', 'sea', 'ink'])
       for (const centre of ['fade', 'open', 'plain']) {
         await page.goto(origin);
-        await page.evaluate((look) => localStorage.setItem('akakin:look', look), JSON.stringify({ pattern, blue, centre, shine: 'off' }));
+        await page.evaluate((look) => localStorage.setItem('akakin:look', look), JSON.stringify({ pattern, blue, centre, shiny: 'off' }));
         await paint(page, origin, { ...POSITIONS['large numbers']!, riichi: [null, null, null, null] });
         const words = await page.evaluate(() =>
           [...document.querySelectorAll('.points, .chips, .hand-name, .remaining strong, .player .wind-tag')].map((element) => {

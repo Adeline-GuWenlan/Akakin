@@ -22,7 +22,7 @@ const image = (name: string) => PICTURES.get(`../tiles/${name}.svg`)!.src;
 /** The kind under the pointer, or null. All visible tiles of that kind light up, whatever their color. */
 export const PointedKind = createContext<Kind | null>(null);
 
-/** The kinds that are dora, if the player wants them to shine. */
+/** The kinds that are dora, unless the player has switched their light off. */
 export const ShinyKinds = createContext<readonly Kind[]>([]);
 
 /** A tile's face. `kind` shows the ordinary face of a kind, for what a wild tile stands for. */

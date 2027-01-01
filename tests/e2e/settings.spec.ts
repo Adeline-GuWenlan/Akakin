@@ -1,5 +1,5 @@
 /** Each player's own look of the table. */
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { POSITIONS, paint } from './painted';
 import { showAll, test as rigged } from './rigged';
@@ -43,20 +43,52 @@ test('the look is there to change on every screen, and nobody is asked for it', 
   await expect(centre).toHaveClass('middle-ground open');
 });
 
+/** A hand, a river and a dora among their tiles */
+const TABLE = { ...POSITIONS['large numbers']!, dora: 5 };
+const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('akakin:look') ?? 'null') as unknown);
+
 test('a stored look that does not exist gives way to the first one', async ({ page, origin }) => {
-  await page.addInitScript(() => localStorage.setItem('akakin:look', '{"pattern":"toString","blue":"red","centre":"constructor","shine":"valueOf"}'));
-  await paint(page, origin, POSITIONS['start']!);
+  await page.addInitScript(() => localStorage.setItem('akakin:look', '{"pattern":"toString","blue":"red","centre":"constructor","shiny":"valueOf"}'));
+  await paint(page, origin, TABLE);
   await expect(page.locator('.look')).toHaveAttribute('src', picture);
   await expect(page.locator('.middle .middle-ground')).toHaveClass('middle-ground fade');
-  await expect(page.locator('.stage .shine')).toHaveCount(0);
+  await expect(page.locator('.stage .shine')).not.toHaveCount(0);
 });
 
 test('a look stored before there was a choice of centre and shine keeps its pattern', async ({ page, origin }) => {
   await page.addInitScript(() => localStorage.setItem('akakin:look', '{"pattern":"inden","blue":"ink"}'));
-  await paint(page, origin, POSITIONS['start']!);
+  await paint(page, origin, TABLE);
   await expect(page.locator('.look')).toHaveAttribute('src', /inden-ink/);
   await expect(page.locator('.middle .middle-ground')).toHaveClass('middle-ground fade');
+  await expect(page.locator('.stage .shine')).not.toHaveCount(0);
+});
+
+test('an "off" from the time when the light was off at first does not count, and the rest of that look does', async ({ page, origin }) => {
+  await page.goto(origin);
+  await page.evaluate(() => localStorage.setItem('akakin:look', '{"pattern":"kumiko","blue":"sea","centre":"open","shine":"off"}'));
+  await paint(page, origin, TABLE);
+  await expect(page.locator('.look')).toHaveAttribute('src', /kumiko-sea/);
+  await expect(page.locator('.middle .middle-ground')).toHaveClass('middle-ground open');
+  await expect(page.locator('.stage .shine')).not.toHaveCount(0);
+
+  // Another pattern switches nothing off, also after a reload.
+  const settings = page.getByRole('region', { name: 'Table settings' });
+  await page.getByRole('button', { name: 'Table settings' }).click();
+  await expect(settings.getByRole('radio', { name: 'On', exact: true })).toBeChecked();
+  await settings.getByText('Dragonflies').click();
+  await page.reload();
+  await expect(page.locator('.look')).toHaveAttribute('src', /inden-sea/);
+  await expect(page.locator('.stage .shine')).not.toHaveCount(0);
+
+  // An "off" that the player chooses now does count, and stays when they choose something else.
+  await page.getByRole('button', { name: 'Table settings' }).click();
+  await settings.getByText('Off', { exact: true }).click();
+  await settings.getByText('Pine bough').click();
   await expect(page.locator('.stage .shine')).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('.look')).toHaveAttribute('src', /pine-bough-sea/);
+  await expect(page.locator('.stage .shine')).toHaveCount(0);
+  expect(await stored(page)).toEqual({ pattern: 'pine-bough', blue: 'sea', centre: 'open', shiny: 'off' });
 });
 
 test('every choice can be reached in a low window and in a narrow one', async ({ page, origin }) => {

@@ -52,10 +52,10 @@ export function Settings() {
         </fieldset>
         <fieldset className="shines">
           <legend>Shiny dora</legend>
-          {keys(SHINES).map((shine) => (
-            <Choice key={shine} kind="shine" value={shine} look={look} label={SHINES[shine]}>
+          {keys(SHINES).map((shiny) => (
+            <Choice key={shiny} kind="shiny" value={shiny} look={look} label={SHINES[shiny]}>
               <span className="sample" style={tileSize(42)} aria-hidden>
-                <ShinyKinds value={shine === 'on' ? [SAMPLE] : []}>
+                <ShinyKinds value={shiny === 'on' ? [SAMPLE] : []}>
                   <Tile kind={SAMPLE} />
                 </ShinyKinds>
               </span>

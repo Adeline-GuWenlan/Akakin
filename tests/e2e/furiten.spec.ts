@@ -4,7 +4,7 @@ import type { RoomView } from '../../src/shared/protocol';
 import type { Seat } from '../../src/shared/seats';
 import { JUNK, type Deal } from '../support/deal';
 import { PLAYS, Table, start } from './moving';
-import { LONG, POSITIONS, paintedRoom, show, type Painted } from './painted';
+import { LONG, POSITIONS, paintedRoom, show, withoutLight, type Painted } from './painted';
 import { expect, showAll, test } from './rigged';
 import { test as made } from './fixtures';
 
@@ -117,7 +117,7 @@ const touched = (page: Page) =>
       .filter((element) => own.some((a) => { const b = element.getBoundingClientRect(); return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; }))
       .map((element) => `${element.className} ${element.textContent}`)];
   }, OTHERS.join());
-const still = (page: Page) => page.evaluate(() => Promise.allSettled(document.getAnimations().map((animation) => animation.finished)));
+const still = (page: Page) => page.evaluate(() => Promise.allSettled(document.getAnimations().filter((one) => one.effect!.getComputedTiming().iterations !== Infinity).map((animation) => animation.finished)));
 
 /** A claim with every button, and with three ways to call chi */
 const claimed = (room: RoomView): RoomView => {
@@ -286,6 +286,7 @@ for (const [width, height] of [[1280, 720], [844, 390]] as const)
   });
 
 made('nothing moves when it comes and goes, to the last pixel', async ({ page, origin }) => {
+  await withoutLight(page);
   for (const [width, height] of [[1280, 720], [844, 390], [667, 331]] as const) {
     await page.setViewportSize({ width, height });
     for (const name of ['your turn', 'open hands', 'your own four kans']) {

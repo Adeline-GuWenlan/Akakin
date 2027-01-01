@@ -147,7 +147,7 @@ test('chi and pon stand in one line right of the middle, just above the hand: ch
   const pages = await table.open([{ hands: ['4p147m39p147s1234z', '44p56p19m19s12345z', JUNK[2], JUNK[3]], draws: '9p' }]);
   await table.discard(0, '4pa');
   await expect(table.action(1, 'Pon')).toBeVisible();
-  await pages[1]!.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
+  await pages[1]!.evaluate(() => Promise.all(document.getAnimations().filter((one) => one.effect!.getComputedTiming().iterations !== Infinity).map((animation) => animation.finished)));
   const box = async (name: string) => (await table.action(1, name).boundingBox())!;
   const [chi, pon, pass] = [await box('Chi'), await box('Pon'), await box('Pass')];
   const last = (await pages[1]!.getByTestId('hand').getByRole('button').nth(12).boundingBox())!;

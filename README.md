@@ -206,16 +206,16 @@ copy made with `git clone`, not in a downloaded ZIP. A copy from before this fea
 - **Same tiles:** point at any open tile, and every tile of that kind on the table lights up, whatever its color. This works
   for your own hand, discards, melds, indicators and the tiles of an Open Riichi, also when it is not your turn.
 - **Your table:** the faint gear at the top right changes the pattern in the middle, its blue, and what is behind the words in the
-  centre. **Shiny dora** lets a light pass over every dora on the table; it is off at first. Only you see your choices, and
+  centre. **Shiny dora** lets a light pass over every dora on the table; it is on at first. Only you see your choices, and
   your browser keeps them for the next match.
 - **Rivers:** a discard that somebody calls goes to their meld, and the next discard takes its place.
 - **Chips:** everybody starts with 20. At the end, each chip above or below 20 is worth 2,000 points.
 - **The match ends early** after a hand in which somebody has run out of points or of chips, at zero or below.
 - **The last hand** is South 4. A dealer who wins it, or is tenpai in a draw, plays on. If nobody has 30,000 points when it is
   over, an extra round follows, West 1 to West 4, until somebody has them. Whoever creates the room can switch that round off.
-- **Clock:** "5 + 20" means 5 free seconds for this decision and 20 more for the whole hand. It starts one second after you are
-  asked. When both are used up, the window says so, and you have two more seconds. Then the server passes, or discards the tile
-  you drew. Whoever creates the room can type another time, for example 60 + 100, and it holds for rematches too.
+- **Clock:** "5 + 20" means 5 free seconds for this decision and 20 more for the whole hand. The large number is the one
+  that runs. It starts one second after you are asked. When both are used up, the window says so, and you have two more seconds.
+  Then the server passes, or discards the tile you drew. Whoever creates the room can type another time, for example 60 + 100, and it holds for rematches too.
 - **Special tiles:** they look like the ordinary ones in other colors. Red tiles are red, the Aka Chun is orange, gold tiles
   are gold and black, and each coin of the Prismatic 5p has its own color. A dot marks the two red tiles that can be wild:
   Shiro Pocchi and the Aka Chun ([all of them](docs/ASSETS.md)).

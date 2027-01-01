@@ -8,13 +8,13 @@ export const PATTERNS = { 'pine-bough': 'Pine bough', inden: 'Dragonflies', kumi
 export const BLUES = { kachi: 'Grey blue', sea: 'Night sea', ink: 'Ink' };
 /** What is behind the words in the centre: the pattern fades into a dark ground, runs on, or stops at a plain one. */
 export const CENTRES = { fade: 'Fading', open: 'Full pattern', plain: 'Plain' };
-/** Whether the light passes over the dora now and then. */
-export const SHINES = { off: 'Off', on: 'On' };
+/** Whether the light passes over the dora now and then. Under the name `shine`, "off" was once stored for players who had never chosen it. */
+export const SHINES = { on: 'On', off: 'Off' };
 export interface Look {
   pattern: keyof typeof PATTERNS;
   blue: keyof typeof BLUES;
   centre: keyof typeof CENTRES;
-  shine: keyof typeof SHINES;
+  shiny: keyof typeof SHINES;
 }
 
 const KEY = 'akakin:look';
@@ -23,15 +23,15 @@ let look = stored();
 
 /** Local storage, so that the choice is still there in the next match. It may be missing or hold anything. */
 function stored(): Look {
-  const start: Look = { pattern: 'pine-bough', blue: 'kachi', centre: 'fade', shine: 'off' };
+  const start: Look = { pattern: 'pine-bough', blue: 'kachi', centre: 'fade', shiny: 'on' };
   const known = <K extends string>(names: Record<K, string>, name: K | undefined, other: K) => (name && Object.hasOwn(names, name) ? name : other);
   try {
-    const { pattern, blue, centre, shine } = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Look>;
+    const { pattern, blue, centre, shiny } = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Look>;
     return {
       pattern: known(PATTERNS, pattern, start.pattern),
       blue: known(BLUES, blue, start.blue),
       centre: known(CENTRES, centre, start.centre),
-      shine: known(SHINES, shine, start.shine),
+      shiny: known(SHINES, shiny, start.shiny),
     };
   } catch {
     return start;
