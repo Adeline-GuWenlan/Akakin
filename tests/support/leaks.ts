@@ -1,6 +1,6 @@
 /** Which secrets a seat must not see, and a search for them in anything that is sent to it. */
 import { heldTiles } from '../../src/engine/legal';
-import { kindName, type TileId } from '../../src/engine/tiles';
+import type { TileId } from '../../src/engine/tiles';
 import type { MatchState } from '../../src/engine/types';
 import { viewFor } from '../../src/engine/view';
 import { DEAD_WALL, doraIndicators } from '../../src/engine/wall';
@@ -38,7 +38,7 @@ export const tilesIn = (text: string): Set<string> => new Set(text.match(/[1-9][
 const PRIVATE_WORDS = /seed|wall|waits|furiten|missedWin|replies|established|concealed"|options/i;
 
 /** The furiten of the player who gets the view, in the only place where it may be. Anywhere else the word is a leak. */
-const OWN_FURITEN = /(?<="drawn":(?:null|"\w{3}"),)"furiten":(?:null|\[\d+(?:,\d+)*\]),(?="decision":)/g;
+const OWN_FURITEN = /(?<="drawn":(?:null|"\w{3}"),)"furiten":(?:true|false),(?="decision":)/g;
 
 export function checkText(text: string, state: MatchState, seat: Seat): void {
   const known = knownTiles(state, seat);
@@ -59,8 +59,7 @@ export function checkView(state: MatchState, seat: Seat): void {
   const { concealed, melds, discards, missedWin } = state.seats[seat]!;
   const waits = waitsOf(concealed, melds);
   const furiten = !state.result && waits.size > 0 && (missedWin || discards.some(({ tile }) => waits.has(face(tile))));
-  const told = view.furiten?.map(kindName).sort().join() ?? null;
-  if (told !== (furiten ? [...waits].sort().join() : null)) throw new Error(`Seat ${seat} is told ${told} about its furiten.`);
+  if (view.furiten !== furiten) throw new Error(`Seat ${seat} is told ${view.furiten} about its furiten.`);
   // Byte for byte the same, whether the others have missed a win or not.
   const seats = state.seats.map((hand, other) => (other === seat ? hand : { ...hand, missedWin: !hand.missedWin }));
   if (JSON.stringify(viewFor({ ...state, seats }, seat)) !== text) throw new Error(`Seat ${seat} learns about the furiten of somebody else.`);

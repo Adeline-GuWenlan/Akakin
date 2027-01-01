@@ -186,8 +186,8 @@ copy made with `git clone`, not in a downloaded ZIP. A copy from before this fea
   below the payments.
 - **After a riichi** your hand is locked, and the server discards what you draw after one second. It asks you only when you
   could win or make a closed kan.
-- **Furiten:** small grey tiles on the left of your hand are the ones you wait for and cannot win by Ron now, because you passed
-  on one of them or discarded one. They go when that ends. Only you see them. On a phone they are below your name.
+- **Furiten:** a small red label, 振聴, at the left of your hand says that you cannot win by Ron now, because you passed on a
+  tile that you wait for, or discarded one. It goes when that ends. Only you see it.
 - **Calls and wins:** buttons appear above the right end of your hand when you have a choice. If you could use different
   copies for a call, you choose them.
 - **Switches on the left:** each player has four, for their own window only.

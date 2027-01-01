@@ -23,7 +23,7 @@ test.each<[string, Style]>([
     /** As long as somebody thinks about a tile, nobody has missed it yet. */
     let closed = missed;
     /** What each player was told last, and the rest of their view */
-    let told: (string | null)[] = [null, null, null, null];
+    let told = [false, false, false, false];
     let rest = ['', '', '', ''];
     let list = -1;
     let kans = new Set<string>();
@@ -43,7 +43,7 @@ test.each<[string, Style]>([
         // Riichi is a yaku, so such a hand can always win.
         if (!offered && hit && !furiten && riichi) throw new Error(`Seat ${seat} is not offered ${tile}: ${concealed.join(' ')}`);
         // A Ron that is missing because of furiten, and what the player knew when the tile came, say the same.
-        if (hit && (told[seat] !== null) !== furiten) throw new Error(`Seat ${seat} was told ${told[seat]} before ${tile}: ${concealed.join(' ')}`);
+        if (hit && told[seat] !== furiten) throw new Error(`Seat ${seat} was told ${told[seat]} before ${tile}: ${concealed.join(' ')}`);
         if (offered) seen.ron += 1;
         else if (hit) seen[furiten ? 'furiten' : 'noYaku'] += 1;
         if (hit) missed[seat] = true;
@@ -78,13 +78,13 @@ test.each<[string, Style]>([
       const { step } = state;
       const known = step.type === 'claim' ? closed : missed;
       const views = SEATS.map((seat) => viewFor(state, seat));
-      const now = views.map(({ furiten }) => furiten && furiten.map(nameOf).sort().join());
+      const now = views.map(({ furiten }) => furiten);
       for (const seat of SEATS) {
         const { concealed, melds, discards, riichi } = state.seats[seat]!;
         const waits = waitsOf(concealed, melds);
         const own = discards.some((discard) => waits.has(face(discard.tile)));
         const furiten = !state.result && waits.size > 0 && (known[seat]! || own);
-        expect(now[seat], `seat ${seat}`).toBe(furiten ? [...waits].sort().join() : null);
+        expect(now[seat], `seat ${seat}`).toBe(furiten);
         if (furiten) seen[own ? 'ownDiscard' : riichi ? 'afterRiichi' : 'untilDraw'] += 1;
       }
       // The news of it never comes alone, so nobody gets a message that they would not get without it.

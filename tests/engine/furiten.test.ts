@@ -1,6 +1,5 @@
-/** What a player is told about their own furiten: when it begins and ends, and for which tiles they wait. */
+/** What a player is told about their own furiten: when it begins and when it ends. They know their waits themselves. */
 import { expect, test } from 'vitest';
-import { kindName } from '../../src/engine/tiles';
 import type { MatchState } from '../../src/engine/types';
 import { viewFor } from '../../src/engine/view';
 import { SEATS, type Seat } from '../../src/shared/seats';
@@ -11,75 +10,75 @@ import { checkView } from '../support/leaks';
 const READY = '234678m234p23s88s';
 const hands = (east = READY, north = '4s19m369p2s123567z'): Deal['hands'] => [east, '1s258m147p36s1235z', '8s369m28p14s1236z', north];
 
-/** What this seat is told, as `1s 4s`. No view may have a word about anybody else, and each says what the rules say. */
-function told(game: Game, seat: Seat = 0): string | null {
+/** What this seat is told. No view may have a word about anybody else, and each says what the rules say. */
+function told(game: Game, seat: Seat = 0): boolean {
   for (const each of SEATS) checkView(game.state, each);
-  return viewFor(game.state, seat).furiten?.map(kindName).join(' ') ?? null;
+  return viewFor(game.state, seat).furiten;
 }
 const turnOf = (seat: Seat) => (state: MatchState) => state.step.type === 'turn' && state.step.seat === seat;
 
 test('a missed win counts from the moment when the claim is closed until the next draw', () => {
   const game = Game.deal({ hands: hands(), draws: '9m 9p 9p 9s 9s' }).discard(0, '9m');
-  expect(told(game)).toBeNull();
+  expect(told(game)).toBe(false);
   game.discard(1, '1s', true);
   expect(game.options(0, 'ron')).toHaveLength(1);
-  expect(told(game)).toBeNull();
+  expect(told(game)).toBe(false);
   game.pass();
-  expect(told(game)).toBe('1s 4s');
+  expect(told(game)).toBe(true);
   // 4s would win as well, but it is not offered.
   game.discard(2, '4s', true);
   expect(game.options(0)).toEqual([]);
-  expect(told(game)).toBe('1s 4s');
+  expect(told(game)).toBe(true);
   game.drift(turnOf(0));
-  expect(told(game)).toBeNull();
+  expect(told(game)).toBe(false);
 });
 
 test('a call ends it too, and right after the call there is no wait', () => {
   const game = Game.deal({ hands: hands(), draws: '9m 9p 9p' }).discard(0, '9m').discard(1, '1s');
-  expect(told(game)).toBe('1s 4s');
+  expect(told(game)).toBe(true);
   game.discard(2, '8s', true).do(0, 'pon');
-  expect(told(game)).toBeNull();
+  expect(told(game)).toBe(false);
   game.discard(0, '2s');
-  expect(told(game)).toBeNull();
+  expect(told(game)).toBe(false);
 });
 
 test('a win missed for want of a yaku counts, although nothing was offered', () => {
   // 123m 789m 234p 24s 88s has no yaku without a riichi.
   const game = Game.deal({ hands: ['123789m234p24s88s', '3s258m147p69s1235z', JUNK[2], '19m369p15s12356z'], draws: '4z 9p' }).discard(0, '4z').discard(1, '3s', true);
   expect(game.options(0)).toEqual([]);
-  expect(told(game)).toBe('3s');
+  expect(told(game)).toBe(true);
 });
 
 test('after a riichi a missed win counts for the rest of the hand, with a drawn tile too', () => {
   const game = Game.deal({ hands: hands(), draws: '9m 9p 9p 9s 9s 7z' }).do(0, 'riichi', '9m', false).pass();
-  expect(told(game)).toBeNull();
+  expect(told(game)).toBe(false);
   game.discard(1, '1s');
-  expect(told(game)).toBe('1s 4s');
+  expect(told(game)).toBe(true);
   game.drift(turnOf(0));
   expect(viewFor(game.state, 0).drawn).not.toBeNull();
-  expect(told(game)).toBe('1s 4s');
+  expect(told(game)).toBe(true);
   game.do(0, 'discard').pass();
-  expect(told(game)).toBe('1s 4s');
+  expect(told(game)).toBe(true);
 });
 
 test('an own discard counts at once, with 14 tiles too, and until the wait is another one', () => {
   // Without the 1s, 23s and 88s are left.
   const game = Game.deal({ hands: hands('234678m234p123s8s'), draws: '8s 9p 9p 9s 5s' });
-  expect(told(game)).toBeNull();
+  expect(told(game)).toBe(false);
   game.do(0, 'discard', '1s');
-  expect(told(game)).toBe('1s 4s');
+  expect(told(game)).toBe(true);
   game.pass().drift(turnOf(0));
   expect(viewFor(game.state, 0).drawn).toBe('5sa');
-  expect(told(game)).toBe('1s 4s');
+  expect(told(game)).toBe(true);
   // 3s 5s wait for 4s alone, which is not in the river.
   game.do(0, 'discard', '2s');
-  expect(told(game)).toBeNull();
+  expect(told(game)).toBe(false);
 });
 
 test('a called discard still counts', () => {
   const game = Game.deal({ hands: ['234678m234p123s8s', '23s258m147p6s1235z', JUNK[2], '19m369p15s12356z'], draws: '8s' }).discard(0, '1s', true).do(1, 'chi');
   expect(game.state.seats[0]!.discards[0]!.calledBy).toBe(1);
-  expect(told(game)).toBe('1s 4s');
+  expect(told(game)).toBe(true);
 });
 
 test('a tile added to a pon counts when nobody has robbed it, a closed kan does not', () => {
@@ -90,12 +89,12 @@ test('a tile added to a pon counts when nobody has robbed it, a closed kan does 
     Object.assign(south, { concealed: south.concealed.filter((tile) => !tiles.includes(tile)), melds: [{ type: 'pon', tiles, called: tiles[0], from: 3 }] });
   }).discard(0, '9m').do(1, 'kakan');
   expect(added.options(0, 'ron')).toHaveLength(1);
-  expect(told(added)).toBeNull();
-  expect(told(added.pass())).toBe('1s 4s');
+  expect(told(added)).toBe(false);
+  expect(told(added.pass())).toBe(true);
 
   const closed = Game.deal({ hands: holds, draws: '9m 4s' }).discard(0, '9m').do(1, 'ankan');
   expect(closed.options(0)).toEqual([]);
-  expect(told(closed.pass())).toBeNull();
+  expect(told(closed.pass())).toBe(false);
 });
 
 test('who passes first learns nothing while another player may still win on the tile', () => {
@@ -105,29 +104,29 @@ test('who passes first learns nothing while another player may still win on the 
   const others = () => SEATS.slice(1).map((seat) => JSON.stringify(viewFor(game.state, seat)));
   const before = others();
   game.do(0, 'pass');
-  expect(told(game)).toBeNull();
+  expect(told(game)).toBe(false);
   expect(viewFor(game.state, 0).decision).toBeNull();
   expect(others()).toEqual(before);
   game.do(3, 'pass');
-  expect([told(game), told(game, 3)]).toEqual(['1s 4s', '1s 4s']);
+  expect([told(game), told(game, 3)]).toEqual([true, true]);
 });
 
-test('all waits are named: every five that an Aka Chun can be, and the 13 of Thirteen Orphans', () => {
+test('every wait counts: the eight kinds of a hand with an Aka Chun, and the 13 of Thirteen Orphans', () => {
   const wide = Game.deal({ hands: ['234567m234p678s7zr', '19m147p36s12356z', JUNK[2], JUNK[3]], draws: '8s' }).do(0, 'discard', '8s');
-  expect(told(wide)).toBe('2m 5m 8m 2p 5p 5s 8s 7z');
+  expect(told(wide)).toBe(true);
   const orphans = Game.deal({ hands: ['19m19p19s1234567z', '258m147p369s1235z', JUNK[2], JUNK[3]], draws: '1m' }).do(0, 'discard', '1m');
-  expect(told(orphans)).toBe('1m 9m 1p 9p 1s 9s 1z 2z 3z 4z 5z 6z 7z');
+  expect(told(orphans)).toBe(true);
 });
 
 test('nobody is told anything without a ready hand, at the end of a hand, and in the next one', () => {
   const unready = Game.deal({ hands: [...JUNK] as Deal['hands'], draws: '1m' }).discard(0, '1m');
-  for (const seat of SEATS) expect(told(unready, seat)).toBeNull();
+  for (const seat of SEATS) expect(told(unready, seat)).toBe(false);
 
   const game = Game.deal({ hands: hands(), draws: '9m 9p 9p 9s 9s' }).do(0, 'riichi', '9m', false).pass().discard(1, '1s');
-  expect(told(game)).toBe('1s 4s');
+  expect(told(game)).toBe(true);
   game.emptyWall().do(2, 'discard').pass();
   expect(game.state.result).not.toBeNull();
   expect(game.state.seats[0]!.missedWin).toBe(true);
-  expect(told(game)).toBeNull();
-  expect(told(game.next())).toBeNull();
+  expect(told(game)).toBe(false);
+  expect(told(game.next())).toBe(false);
 });

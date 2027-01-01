@@ -17,7 +17,7 @@ const PICTURES = new Map(
     return [path, picture];
   }),
 );
-export const image = (name: string) => PICTURES.get(`../tiles/${name}.svg`)!.src;
+const image = (name: string) => PICTURES.get(`../tiles/${name}.svg`)!.src;
 
 /** The kind under the pointer, or null. All visible tiles of that kind light up, whatever their color. */
 export const PointedKind = createContext<Kind | null>(null);

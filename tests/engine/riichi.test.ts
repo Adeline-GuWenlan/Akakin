@@ -253,8 +253,8 @@ describe('furiten', () => {
     expect(a!.decision).toBeNull();
     // Both have discarded 7s, and are told so. Nothing says that this 4s would have won.
     const { furiten: told, ...rest } = a!;
-    expect(told).toEqual([21, 24]);
-    expect(b!.furiten).toEqual(told);
+    expect(told).toBe(true);
+    expect(b!.furiten).toBe(told);
     expect(JSON.stringify(rest)).not.toMatch(/furiten|missed|established/i);
   });
 });

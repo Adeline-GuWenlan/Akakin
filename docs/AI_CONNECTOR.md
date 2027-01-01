@@ -13,7 +13,7 @@ interface SeatAgent {
 
 | Part | Meaning |
 | --- | --- |
-| `seatView` | Exactly what a human in that seat sees (`src/engine/view.ts`). It never holds other hands, the wall or the seed. `seatView.you` is the seat. `seatView.furiten` has the kinds that the seat waits for while it is furiten, and is null otherwise. It tells nothing about the furiten of anybody else. |
+| `seatView` | Exactly what a human in that seat sees (`src/engine/view.ts`). It never holds other hands, the wall or the seed. `seatView.you` is the seat. `seatView.furiten` is true while the seat has a ready hand and is furiten. It tells nothing about the furiten of anybody else. |
 | `legalActions` | Every action the seat may take now, never empty. They name exact physical tiles, for example `{ type: 'discard', tile: '5pg' }`. The type is `Action` in `src/engine/types.ts`. |
 | `deadline` | When the decision runs out, in milliseconds since the epoch. |
 | Result | One of `legalActions`, directly or as a promise. |

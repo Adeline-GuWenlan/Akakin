@@ -36,8 +36,8 @@ export interface Painted {
   bets?: number;
   remaining?: number;
   dora?: number;
-  /** What the viewer waits for while furiten. The made-up hand does not have to fit. */
-  furiten?: Kind[];
+  /** Whether the viewer is furiten. The made-up hand does not have to fit. */
+  furiten?: boolean;
 }
 
 const four = <T>(value: T): T[] => SEATS.map(() => value);
@@ -112,7 +112,7 @@ export function paintedRoom(p: Painted): RoomView {
       })),
       hand,
       drawn,
-      furiten: p.furiten ?? null,
+      furiten: p.furiten ?? false,
       decision: p.asked
         ? {
             id: 1,

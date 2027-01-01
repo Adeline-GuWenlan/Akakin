@@ -173,8 +173,8 @@ test('a furiten player gets no Ron, and nobody else sees a word about it', async
   await table.discard(1, '4sa');
   await expect(pages[0]!.getByTestId('wind-2')).toHaveAttribute('data-active', 'true');
   await expect(pages[0]!.getByRole('group', { name: 'Actions' }).getByRole('button')).toHaveCount(0);
-  // The grey tiles say only what East's own 7s does. Not a word says that this 4s would have won.
-  await expect(pages[0]!.getByTestId('furiten')).toHaveAccessibleName('Furiten: 4 sou, 7 sou');
+  // The sign says only what East's own 7s does. Not a word says that this 4s would have won.
+  await expect(pages[0]!.getByTestId('furiten')).toHaveAccessibleName('Furiten');
   await expect(pages[0]!.getByRole('alert')).toHaveCount(0);
   for (const page of pages.slice(1)) expect(await page.content()).not.toMatch(/furiten|missed/i);
 });

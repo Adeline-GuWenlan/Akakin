@@ -156,7 +156,7 @@ export function Hand({ session, state, room, table }: TableProps) {
       <div className="own-melds">
         <Melds player={table.players[table.you]!} width={phone ? phone.sizes.own * 0.66 : 36} label="Your melds" />
       </div>
-      {table.furiten && <Furiten kinds={table.furiten} />}
+      {table.furiten && <Furiten size={phone?.sizes.own ?? 52} />}
       <div className="switches" role="group" aria-label="Automatic play">
         {SWITCHES.map(([name, text, title]) => (
           <button key={name} type="button" role="switch" aria-checked={auto[name]} title={title} onClick={() => toggle(name)}>

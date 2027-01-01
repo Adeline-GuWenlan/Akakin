@@ -75,7 +75,7 @@ test('the three others get byte for byte the same messages, and as many, whether
   // East passes while North still thinks: only East hears something, and not that it is furiten.
   const before = counts(furiten);
   await furiten.play(0, { type: 'pass' }, (table) => table.decision === null, [0]);
-  expect(furiten.table(0).furiten).toBeNull();
+  expect(furiten.table(0).furiten).toBe(false);
   // A round trip, so that anything sent to the others would be here now.
   for (const window of furiten.windows.slice(1)) {
     window.socket.ping();
@@ -84,8 +84,8 @@ test('the three others get byte for byte the same messages, and as many, whether
   expect(counts(furiten)).toEqual(before.map((count, seat) => count + (seat === 0 ? 1 : 0)));
 
   for (const match of [furiten, nothing]) await match.play(3, { type: 'pass' }, turnOf(2));
-  expect(furiten.table(0).furiten).toEqual([18, 21]);
-  expect(nothing.table(0).furiten).toBeNull();
+  expect(furiten.table(0).furiten).toBe(true);
+  expect(nothing.table(0).furiten).toBe(false);
   // The same news for East as for everybody: the next turn.
   expect(counts(furiten)[0]).toBe(before[0]! + 2);
   same();
@@ -97,8 +97,8 @@ test('the three others get byte for byte the same messages, and as many, whether
   for (const match of [furiten, nothing]) {
     await match.discard(2, match.table(2).drawn!, turnOf(3));
     await match.discard(3, match.table(3).drawn!, turnOf(0));
-    expect(match.table(0).furiten).toBeNull();
+    expect(match.table(0).furiten).toBe(false);
   }
   same();
-  for (const seat of [1, 2] as const) expect(furiten.messages(seat).join()).not.toMatch(/"furiten":\[/);
+  for (const seat of [1, 2] as const) expect(furiten.messages(seat).join()).not.toMatch(/"furiten":(?!false)/);
 });
