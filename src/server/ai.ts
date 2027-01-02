@@ -39,17 +39,19 @@ export interface Program {
   args: string[];
 }
 
+const SETUP = process.platform === 'win32' ? 'py scripts\\setup_play.py' : 'bash scripts/setup_play.sh';
+
 /** `AKAKIN_AI` names the folder of the AI, and `AKAKIN_AI_MODEL` its weights if they are somewhere else than usual. */
 export function findAi(env: Record<string, string | undefined> = process.env): { program?: Program; missing?: string } {
   const { AKAKIN_AI: folder, AKAKIN_AI_MODEL: weights } = env;
   if (!folder) return {};
   const script = join(folder, 'scripts/serve.py');
-  const pythons = ['tools/play/bin/python', 'tools/env/bin/python'].map((path) => join(folder, path));
+  const pythons = [process.platform === 'win32' ? 'tools/play/Scripts/python.exe' : 'tools/play/bin/python', 'tools/env/bin/python'].map((path) => join(folder, path));
   const python = pythons.find((path) => existsSync(path));
   const model = weights || join(folder, 'weights/model.pth');
   if (!existsSync(script)) return { missing: `AKAKIN_AI is not the folder of the AI: ${script} is missing` };
-  if (!python) return { missing: `The AI is not installed: ${pythons[0]} is missing. Run scripts/setup_play.sh in its folder` };
-  if (!existsSync(model)) return { missing: `The AI has no weights: ${model} is missing${weights ? '' : '. Run scripts/setup_play.sh in its folder'}` };
+  if (!python) return { missing: `The AI is not installed: ${pythons[0]} is missing. Run "${SETUP}" in its folder` };
+  if (!existsSync(model)) return { missing: `The AI has no weights: ${model} is missing${weights ? '' : `. Run "${SETUP}" in its folder`}` };
   return { program: { command: python, args: [script, '--model', model] } };
 }
 

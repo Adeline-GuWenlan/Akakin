@@ -133,8 +133,10 @@ an iPhone and real phones were not tested.
 
 ## Playing with an AI
 
-The Host can give free seats to an AI, one to three of them. It runs on the Host's computer, a Mac with Apple silicon (macOS 14 or later)
-or Linux, and needs no graphics card and no internet. Nobody else installs anything.
+The Host can give free seats to an AI, one to three of them. It runs on the Host's computer, a Mac with Apple silicon (macOS 14 or later),
+Linux or Windows, and needs no graphics card and no internet. Nobody else installs anything.
+
+**On Windows**, follow [these steps](#an-ai-on-windows) instead of the next ones.
 
 **Once, on the Host's computer:**
 
@@ -168,7 +170,41 @@ wants every rematch. **Remove** makes its seat free again. Chance decides where 
 - **"The AI does not answer"** is shown to the Host only. The program is then being started again. Until it is back, its seats pass and discard what they draw, and the
   match goes on.
 - **What it knows:** what a person in its seat sees, and nothing else. It waits about a second before it acts, whatever it does.
-- It was not tested on a Mac.
+- It was not tested on a Mac. On Windows it was tested on a server of GitHub, and not yet on a player's computer.
+
+### An AI on Windows
+
+For Windows 10 or 11 on an Intel or AMD processor. Use the **Command Prompt** (press the Windows key, type `cmd`, press Enter), not PowerShell, which can refuse to run `npm`.
+
+**Once:**
+
+1. Install what is needed, then close the window and open a new one:
+
+   ```bat
+   winget install --id Python.Python.3.13
+   winget install --id Microsoft.VCRedist.2015+.x64
+   ```
+
+2. In the folder of the game, run this. It takes some minutes and about 1 GB.
+
+   ```bat
+   cd ..
+   git clone -b akakin/play-server https://github.com/Adeline-GuWenlan/AkakinAI.git
+   cd AkakinAI
+   py -3.13 scripts\setup_play.py
+   cd ..\Akakin
+   ```
+
+   You should see a line that starts with `Ready`. If the script stops before that, it says why. Run it again then: what is done is skipped.
+
+**Every game**, in the folder of the game:
+
+```bat
+set AKAKIN_AI=..\AkakinAI
+npm start
+```
+
+`npm run host` instead of `npm start` works in the same way. Everything else is as above.
 
 
 ## If a window is lost

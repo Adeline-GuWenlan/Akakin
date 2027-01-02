@@ -23,13 +23,13 @@ test('what is missing in the folder is named, one thing after the other', () => 
   const find = (more = {}) => findAi({ AKAKIN_AI: folder, ...more });
   expect(find().missing).toContain('is not the folder of the AI');
   const script = put('scripts/serve.py');
-  expect(find().missing).toContain('Run scripts/setup_play.sh');
+  expect(find().missing).toMatch(/Run ".*setup_play/);
   const training = put('tools/env/bin/python');
-  expect(find().missing).toContain(`${join(folder, 'weights/model.pth')} is missing. Run scripts/setup_play.sh`);
+  expect(find().missing).toContain(`${join(folder, 'weights/model.pth')} is missing. Run "`);
   const model = put('weights/model.pth');
   expect(find()).toEqual({ program: { command: training, args: [script, '--model', model] } });
   // The smaller setup goes first.
-  const playing = put('tools/play/bin/python');
+  const playing = put(process.platform === 'win32' ? 'tools/play/Scripts/python.exe' : 'tools/play/bin/python');
   expect(find().program!.command).toBe(playing);
   const other = put('elsewhere/best.pth');
   expect(find({ AKAKIN_AI_MODEL: other }).program!.args).toEqual([script, '--model', other]);

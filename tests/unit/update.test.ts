@@ -152,7 +152,7 @@ describe.concurrent('the update at the start', { timeout: LONG }, () => {
     await w.publish('requirements-play.txt', '2', 'New packages');
     expect(await start()).toMatchObject({ asked: 1, installed: 1 });
     await w.publish('requirements-play.txt', '3', 'Newer packages');
-    await expect(w.start('y', { program: AI, install: async () => false })).rejects.toThrow('"bash scripts/setup_play.sh" in its folder');
+    await expect(w.start('y', { program: AI, install: async () => false })).rejects.toThrow(`"${AI.byHand}" in its folder`);
   });
 
   test('a copy without its own history is left alone', async () => {

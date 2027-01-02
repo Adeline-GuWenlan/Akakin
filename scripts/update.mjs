@@ -1,5 +1,7 @@
 // Looks for a newer version on GitHub when the game starts, and installs it if the player agrees. See "Updates" in README.md.
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 
@@ -14,12 +16,13 @@ const GAME = {
   install: npmInstall,
   byHand: 'npm install',
 };
+const WINDOWS = process.platform === 'win32';
 /** The AI beside the game (`AKAKIN_AI`). It has to know the rules of the game that it plays, so both are brought up to date together. */
 export const AI = {
   name: 'the AI',
-  needs: ['requirements-play.txt', 'native/akakin.patch', 'scripts/setup.sh', 'scripts/setup_play.sh'],
-  install: (root) => shown('bash', ['scripts/setup_play.sh'], { cwd: root }),
-  byHand: 'bash scripts/setup_play.sh',
+  needs: ['requirements-play.txt', 'native/akakin.patch', 'scripts/setup.sh', WINDOWS ? 'scripts/setup_play.py' : 'scripts/setup_play.sh'],
+  install: (root) => (WINDOWS ? shown(pythonOf(root), ['scripts/setup_play.py'], { cwd: root }) : shown('bash', ['scripts/setup_play.sh'], { cwd: root })),
+  byHand: WINDOWS ? 'py scripts\\setup_play.py' : 'bash scripts/setup_play.sh',
 };
 
 /**
@@ -104,6 +107,12 @@ function run(command, args, { timeout, ...options }) {
     child.on('error', () => done(false));
     child.on('close', (code) => done(code === 0));
   });
+}
+
+/** The Python that the AI was installed with, because `py` could be a newer one that it does not run with */
+function pythonOf(root) {
+  const own = resolve(root, 'tools/play/Scripts/python.exe');
+  return existsSync(own) ? own : 'py';
 }
 
 function npmInstall(root) {

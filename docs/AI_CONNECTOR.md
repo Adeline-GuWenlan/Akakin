@@ -45,7 +45,7 @@ interface SeatAgent {
 
 ## The program
 
-`findAi` in `src/server/ai.ts` looks in the folder `AKAKIN_AI` for `tools/play/bin/python` or `tools/env/bin/python`, for `scripts/serve.py`, and for the weights: `weights/model.pth`, or
+`findAi` in `src/server/ai.ts` looks in the folder `AKAKIN_AI` for `tools/play/bin/python` (on Windows `tools/play/Scripts/python.exe`) or `tools/env/bin/python`, for `scripts/serve.py`, and for the weights: `weights/model.pth`, or
 the file that `AKAKIN_AI_MODEL` names. One program serves all rooms. It starts when the first AI is added, and ends with the server. If the server crashes, its
 stdin closes, and that ends it too.
 
@@ -77,3 +77,4 @@ that wait: an agent has to work it out from these tiles, as a human does. They c
 
 `tests/unit/connector.test.ts` plays a complete match through `consult` and checks every way an answer can be refused. `tests/integration/ai.test.ts` has
 the whole way over real sockets, with `tests/support/fake-ai.mjs` as the program: what it is told, the pause, and everything that can go wrong. `tests/e2e/ai.spec.ts` has the screens.
+`AKAKIN_AI=../AkakinAI npx vitest run tests/integration/real-ai.test.ts` lets the real program play. Without `AKAKIN_AI` that test is skipped.
