@@ -56,7 +56,10 @@ html:has(.viewport.small) { overflow: hidden; overscroll-behavior: none; }
 .phone :is(.left, .right) .river { top: calc(var(--middle-width) / 2); }
 .phone :is(.tile.latest, .gold) { outline-width: 1.5px; outline-offset: 0; }
 .phone .strip { display: flex; flex-flow: row-reverse wrap; align-content: flex-start; align-items: flex-end; justify-content: flex-start; gap: 2px 5px; top: calc(var(--side) + var(--side-row)); }
-.phone .top .strip { top: auto; bottom: calc(2px - var(--centre)); flex-wrap: wrap-reverse; }
+/* Its lines are in the reverse order, and so is what is the start of a line: all melds stand on the edge towards their player. */
+.phone .top .strip { top: auto; bottom: calc(2px - var(--centre)); flex-wrap: wrap-reverse; align-items: flex-start; }
+/* A line with an added kan is higher, because the backs or another line are next to it. */
+.phone .strip .tile.added { margin-top: 0; }
 .phone .seat-area .strip::before, .phone .seat-area .strip::after { content: none; }
 .phone .strip :is(.backs, .melds) { display: contents; }
 /* In the middle of their side, whatever room the lines beside them have */

@@ -231,7 +231,7 @@ made('beside the fullest melds of your own it touches nothing, and they stand on
       const { next } = await show(page, origin, paintedRoom(position));
       await still(page);
       const melds = page.locator('.own-melds');
-      await expect(melds.locator('.tile.sideways')).toHaveCount(own.length);
+      await expect(melds.locator('.tile.sideways:not(.added)')).toHaveCount(own.length);
       const standing = await feet(melds);
       expect(standing).toHaveLength(1);
       const what = `${own.join()}, ${width}×${height}`;
@@ -244,8 +244,8 @@ made('beside the fullest melds of your own it touches nothing, and they stand on
   }
 });
 
-/** The lower edges of all tiles in here. They stand on one line if these are the same. */
-const feet = (place: Locator) => place.locator('.tile').evaluateAll((all) => [...new Set(all.map((tile) => Math.round(tile.getBoundingClientRect().bottom * 10) / 10))]);
+/** The lower edges of all tiles in here but those on top of an added kan. They stand on one line if these are the same. */
+const feet = (place: Locator) => place.locator('.tile:not(.added)').evaluateAll((all) => [...new Set(all.map((tile) => Math.round(tile.getBoundingClientRect().bottom * 10) / 10))]);
 
 /** East calls a pon and waits for 1s 4s. West discards 1s, and South, after a riichi, 4s. */
 const WHOLE: Deal = {

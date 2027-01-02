@@ -204,7 +204,8 @@ test('a single winning hand takes the width of the phone, and all payments are i
     const at = async (selector: string) => (await page.locator(selector).last().boundingBox())!;
     const [ura, dora] = [await at('.result .ura .indicators'), await at('.result header > .indicators')];
     expect([ura.y, ura.height]).toEqual([dora.y, dora.height]);
-    expect(dora.x - ura.x - ura.width).toBeLessThan(20);
+    expect(ura.x - dora.x - dora.width).toBeGreaterThan(0);
+    expect(ura.x - dora.x - dora.width).toBeLessThan(20);
     expect((await at('.win-hand .tile')).width).toBeGreaterThanOrEqual(38);
     const [hand, list, payments, next] = [await at('.win-hand'), await at('.worth'), await at('.payments'), await at('.next button')];
     expect(payments.y).toBeGreaterThanOrEqual(hand.y + hand.height);

@@ -18,10 +18,11 @@ export interface Auto {
 
 export const AUTO_OFF: Auto = { sort: true, noCalls: false, win: false, discard: false };
 
+/** In the order of Riichi City, which the players know. */
 export const SWITCHES: readonly [keyof Auto, string, string][] = [
   ['sort', 'Auto sort', 'Keeps your hand in order. When it is off, new tiles stay at the right end.'],
-  ['noCalls', 'No open calls', 'Passes on chi, pon and open kan by itself. Off again in the next hand.'],
   ['win', 'Auto win', 'Takes every Ron and Tsumo at once. Off again in the next hand.'],
+  ['noCalls', 'No open calls', 'Passes on chi, pon and open kan by itself. Off again in the next hand.'],
   ['discard', 'Auto discard', 'Discards the tile you draw, unless it wins. Off again in the next hand.'],
 ];
 

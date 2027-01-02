@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { buttonRows, fit, linesOf, phoneSizes, riverTile } from '../../src/client/table/phone';
+import { SIDE_ROW, buttonRows, fit, layOut, linesOf, phoneSizes, riverTile } from '../../src/client/table/phone';
 import type { Meld } from '../../src/engine/scoring/types';
 
 const window = (width: number, height: number) => fit({ width, height }, { width, height });
@@ -41,12 +41,27 @@ test('a river with more rows has smaller tiles and is not higher', () => {
 
 test('melds are not broken into two lines, and shown tiles may be', () => {
   const pon = { type: 'pon' } as Meld;
-  // An added kan is as long as an open one.
-  for (const type of ['daiminkan', 'kakan'] as const) expect(linesOf({ melds: [{ type } as Meld, pon], shown: null }, 20, 160)).toBe(2);
-  expect(linesOf({ melds: [], shown: null }, 20, 150)).toBe(0);
-  expect(linesOf({ melds: [pon, pon], shown: null }, 20, 150)).toBe(1);
-  expect(linesOf({ melds: [pon, pon, pon], shown: null }, 20, 150)).toBe(2);
-  expect(linesOf({ melds: [], shown: Array(13).fill('1ma') }, 20, 150)).toBe(2);
+  const [kan, added] = [{ type: 'daiminkan' } as Meld, { type: 'kakan' } as Meld];
+  expect(linesOf({ melds: [kan, pon], shown: null }, 20, 160)).toHaveLength(2);
+  expect(linesOf({ melds: [], shown: null }, 20, 150)).toHaveLength(0);
+  expect(linesOf({ melds: [pon, pon], shown: null }, 20, 150)).toHaveLength(1);
+  expect(linesOf({ melds: [pon, pon, pon], shown: null }, 20, 150)).toHaveLength(2);
+  expect(linesOf({ melds: [], shown: Array(13).fill('1ma') }, 20, 150)).toHaveLength(2);
+  // An added kan is only as long as a pon, and its line is as high as two tiles that lie sideways.
+  expect(linesOf({ melds: [added, pon], shown: null }, 21, 160)).toEqual([43]);
+  expect(linesOf({ melds: [pon, pon, added], shown: null }, 21, 160)).toEqual([28, 43]);
+});
+
+test('an added kan in a second line takes no room from the clock, and its tiles can still be read', () => {
+  const none = { melds: [], shown: null };
+  const melds = (...types: Meld['type'][]) => ({ melds: types.map((type) => ({ type }) as Meld), shown: null });
+  for (const [width, height] of [[667, 331], [740, 360], [844, 340], [844, 390], [915, 412]] as const) {
+    const sizes = phoneSizes(width, height);
+    const left = (open: ReturnType<typeof melds>) => layOut(sizes, { left: open, top: none, right: none }).left;
+    const added = left(melds('chi', 'pon', 'kakan'));
+    expect(sizes.x - sizes.side - SIDE_ROW - 11 - added.depth).toBeGreaterThanOrEqual(81.5);
+    expect(added.tile).toBeGreaterThanOrEqual(16);
+  }
 });
 
 test('buttons stand in as few rows as fit, and the lowest row has the most room', () => {

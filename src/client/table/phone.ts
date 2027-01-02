@@ -89,36 +89,44 @@ export interface Laid {
 type Open = Pick<PlayerView, 'melds' | 'shown'>;
 const MELD_GAP = 5;
 const LINE_GAP = 2;
+/** What the clock needs on the left of the player on the left, for the longest numbers */
+const CLOCK_ROOM = 82;
 
-/** How long a meld is: all kans but a closed one have a tile that lies sideways, as every other meld has. */
+/** How long a meld is: all but a closed kan have a tile that lies sideways. The one that is added to a pon lies on top of it. */
 export const meldLength = ({ type }: Pick<Meld, 'type'>, tile: number): number =>
-  type === 'ankan' ? 4 * tile + 3 : type === 'daiminkan' || type === 'kakan' ? (13 / 3) * tile + 3 : (10 / 3) * tile + 2;
+  type === 'ankan' ? 4 * tile + 3 : type === 'daiminkan' ? (13 / 3) * tile + 3 : (10 / 3) * tile + 2;
 
-/** How many lines this takes. Melds are not broken, a shown hand may be. */
-export function linesOf({ melds, shown }: Open, tile: number, length: number): number {
-  const parts = melds.map((meld) => meldLength(meld, tile));
-  let lines = 0, used = Infinity;
-  const add = (part: number) => {
-    if (used + MELD_GAP + part <= length) used += MELD_GAP + part;
-    else [lines, used] = [lines + 1, part];
+/** How high each line is that this takes. Melds are not broken, a shown hand may be. An added kan makes its line higher. */
+export function linesOf({ melds, shown }: Open, tile: number, length: number): number[] {
+  const flat = (tile * 4) / 3;
+  const lines: number[] = [];
+  let used = Infinity;
+  const add = (part: number, high: number) => {
+    if (used + MELD_GAP + part <= length) {
+      used += MELD_GAP + part;
+      lines.push(Math.max(lines.pop()!, high));
+    } else {
+      used = part;
+      lines.push(high);
+    }
   };
-  parts.forEach(add);
+  for (const meld of melds) add(meldLength(meld, tile), meld.type === 'kakan' ? 2 * tile + 1 : flat);
   const all = shown?.length ?? 0;
   const inLine = Math.floor((length + 1) / (tile + 1));
-  if (all > inLine) return lines + Math.ceil(all / inLine);
-  if (all) add(all * (tile + 1) - 1);
+  if (all > inLine) return [...lines, ...Array<number>(Math.ceil(all / inLine)).fill(flat)];
+  if (all) add(all * (tile + 1) - 1, flat);
   return lines;
 }
 
 function lay(open: Open, largest: number, left: number, length: number, depth: number): Laid {
-  const line = (tile: number) => (tile * 4) / 3 + LINE_GAP;
+  const high = (tile: number) => linesOf(open, tile, length).reduce((sum, line) => sum + line + LINE_GAP, 0);
   let tile = largest;
-  while (tile > 10 && linesOf(open, tile, length) * line(tile) > depth) tile -= 0.25;
-  return { tile, left, length, depth: linesOf(open, tile, length) * line(tile) };
+  while (tile > 10 && high(tile) > depth) tile -= 0.25;
+  return { tile, left, length, depth: high(tile) };
 }
 
 export function layOut(sizes: PhoneSizes, players: Record<Exclude<Position, 'bottom'>, Open>): Record<Exclude<Position, 'bottom'>, Laid> {
-  const { x, y, river, dora, rowTop } = sizes;
+  const { x, y, river, dora, rowTop, side } = sizes;
   // The player at the top has the corner beside the dora, up to the river on the left.
   const from = 8 + 5 * dora + 4 * 2 + 8;
   const to = x - riverHalf(river) - 6;
@@ -126,10 +134,13 @@ export function layOut(sizes: PhoneSizes, players: Record<Exclude<Position, 'bot
   const low = rowTop - 8;
   const start = Math.max(36, 2 + top.depth + 4);
   const two = 2 * ((river * 4) / 3 + LINE_GAP);
+  // One of them may have an added kan, and keeps its full size. On the left that must not make the clock smaller.
+  const more = ({ melds }: Open) => (melds.some(({ type }) => type === 'kakan') ? (river * 2) / 3 + 1 : 0);
+  const spare = Math.max(0, x - side - SIDE_ROW - 11 - CLOCK_ROOM - two);
   return {
     top,
-    left: lay(players.left, river, start - y, low - start, two),
-    right: lay(players.right, river, y - low, low - 24, two),
+    left: lay(players.left, river, start - y, low - start, two + Math.min(spare, more(players.left))),
+    right: lay(players.right, river, y - low, low - 24, two + more(players.right)),
   };
 }
 

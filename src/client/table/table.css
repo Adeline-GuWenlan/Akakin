@@ -37,6 +37,15 @@
    the middle line of the row. */
 .meld { display: inline-flex; align-items: flex-end; gap: 1px; }
 .melds { display: inline-flex; align-items: flex-end; gap: 5px; }
+/* The tile that makes a pon a kan lies on top of the called one, which comes just before it: back by its width, and up by its height. */
+.tile.added { margin-left: calc(-1 * var(--h) - 1px); margin-bottom: calc(var(--w) + 1px); }
+/* Beside the hand of another player it reaches out of the row, towards the middle, and the row stays where it is. */
+.strip .tile.added { margin-top: calc(var(--w) * -2 / 3 - 1px); }
+/* A fourth row of the river would lie below it, and so would a long name beside the next player. */
+.stage:not(.phone) .seat-area:has(.strip .added) .river:has(> :nth-child(4)) { --w: 28px; }
+.stage:not(.phone) .seat-area:has(.strip .added) .river.long { --w: 22px; }
+.stage:not(.phone):has(.left .strip .added) .bottom .words { left: 375px; width: 147px; }
+.stage:not(.phone):has(.right .strip .added) .top .words { width: 147px; }
 
 /* The corner */
 .hand-info { position: absolute; left: 28px; top: 24px; display: grid; gap: 10px; }
@@ -105,7 +114,7 @@
 .time-up { background: #7c2219; border: 1px solid #ff9a8d; border-radius: 8px; padding: 1px 12px; font-weight: 600; white-space: nowrap; }
 .time-up + .prompt { display: none; }
 /* What plays by itself, on the left of your hand. A switch that is on has a thick edge and bold words, not only another color. */
-.switches { position: absolute; left: 14px; bottom: 122px; display: grid; grid-template-columns: 104px 104px; gap: 4px; z-index: 2; }
+.switches { position: absolute; left: 14px; bottom: 122px; display: grid; grid-template-columns: 104px; gap: 4px; z-index: 2; }
 .stage .switches button { padding: 2px 0; border-radius: 7px; background: #10211fd9; border: 1px solid #35564f; color: var(--muted);
   font-size: 13px; font-weight: 400; line-height: 1.4; }
 .stage .switches button:hover { border-color: #6d968d; }
@@ -165,9 +174,6 @@
 .result header { grid-column: 1; align-items: flex-start; gap: 26px; }
 .result header > :first-child { flex: 1; min-width: 0; }
 .result header .indicators { justify-items: start; gap: 2px; }
-/* The dora keep their place at the edge, whether there are ura or not. */
-.result .ura { order: 1; }
-.result header > .indicators { order: 2; }
 /* What comes in a later step has its place from the start, and nothing else moves. It only fades in. */
 .step { transition: opacity 350ms ease-out; }
 .step.later { opacity: 0; pointer-events: none; }

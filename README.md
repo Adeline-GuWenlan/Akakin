@@ -237,8 +237,8 @@ copy made with `git clone`, not in a downloaded ZIP. A copy from before this fea
   copies for a call, you choose them.
 - **Switches on the left:** each player has four, for their own window only.
   - **Auto sort** keeps your hand in order. It is on at first. When it is off, new tiles stay at the right end.
-  - **No open calls** passes on chi, pon and open kan. You are still asked about a win.
   - **Auto win** takes every Ron and Tsumo at once.
+  - **No open calls** passes on chi, pon and open kan. You are still asked about a win.
   - **Auto discard** discards the tile you draw, also when you could declare a riichi or a kan. It stops only for a win.
 
   The last three are off again in the next hand.
@@ -262,7 +262,7 @@ copy made with `git clone`, not in a downloaded ZIP. A copy from before this fea
   that runs. It starts one second after you are asked. When both are used up, the window says so, and you have two more seconds.
   Then the server passes, or discards the tile you drew. Whoever creates the room can type another time, for example 60 + 100, and it holds for rematches too.
 - **Special tiles:** they look like the ordinary ones in other colors. Red tiles are red, the Aka Chun is orange, gold tiles
-  are gold and black, and each coin of the Prismatic 5p has its own color. A dot marks the two red tiles that can be wild:
+  are gold and black, and each coin of the Prismatic 5p has its own color, red and gold among them. A dot marks the two red tiles that can be wild:
   Shiro Pocchi and the Aka Chun ([all of them](docs/ASSETS.md)).
 - **Results** come in steps: the hand with the dora and, after a riichi, the ura beside them, then the yaku and the value,
   then below who pays whom. The amounts move to the winner, and the points and chips count to their new values. Players without a

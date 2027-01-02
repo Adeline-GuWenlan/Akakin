@@ -190,9 +190,9 @@ function useTurn(now: boolean) {
   return win;
 }
 
-/** As large as the row allows: four kans have 18 tiles, and called ones lie sideways. */
+/** As large as the row allows: four kans have 18 tiles, and called ones lie sideways. An added one lies on top of another and takes no width. */
 function tileWidth(concealed: number, melds: Win['melds'], { most, room }: { most: number; room: number }): number {
-  const tiles = concealed + melds.reduce((sum, meld) => sum + meld.tiles.length + (meld.called ? 0.34 : 0), 0);
+  const tiles = concealed + melds.reduce((sum, meld) => sum + meld.tiles.length - (meld.type === 'kakan' ? 1 : 0) + (meld.called ? 0.34 : 0), 0);
   return Math.floor(Math.min(most, (room - tiles - 5 * melds.length) / tiles));
 }
 
@@ -254,7 +254,7 @@ function NoWin(props: Props & { shown: number }) {
     <article className={`win drawn-hands${result.shown.length > 1 ? ' pairs' : ''}`}>
       {ready && (
         <p>
-          {result.shown.length === 0 ? 'Nobody is tenpai.' : result.shown.length === 4 ? 'All four players are tenpai.' : 'The other players pay the tenpai hands.'}
+          {result.shown.length === 0 ? 'Nobody is tenpai.' : result.shown.length === 4 ? 'All four players are tenpai.' : 'Tenpai payments'}
         </p>
       )}
       {result.shown.map(({ seat, tiles }) => {

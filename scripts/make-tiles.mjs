@@ -4,7 +4,7 @@
 //   node scripts/make-tiles.mjs riichi-mahjong-tiles/Regular
 //
 // The faces are cut down to plain shapes. Special tiles have the ordinary ground and the ordinary drawing, and only its
-// colors are special: red on red tiles, gold and black on gold tiles, five colors on the Prismatic 5p. A dot marks the two
+// colors are special: red on red tiles, gold and black on gold tiles, five colors on the Prismatic 5p, red and gold among them. A dot marks the two
 // red tiles that can be wild.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -117,12 +117,15 @@ const goldPattern = (drawing, light) =>
 const COIN_LIGHT = sheen(0.26, 0.09, 0.74, 0.91, 'objectBoundingBox');
 const STICK_LIGHTS = { '5s': sheen(130, 661, 169, 849), '7s': sheen(389, 527, 411, 625) };
 
-/** The colors of the Prismatic 5p in the order of the drawing: the upper two coins, the lower two, and the middle one. */
-const RAINBOW = ['#e23b3b', '#f08a1d', '#2b7de0', '#8a45d6', '#2fa84f'];
+/**
+ * The colors of the Prismatic 5p in the order of the drawing: the upper two coins, the lower two, and the middle one. The upper two are
+ * the red of the red tiles and the gold of the gold ones, because this tile counts in a closed hand, as those do, and in an open one.
+ */
+const RAINBOW = [RED, 'url(#gold)', '#2b7de0', '#8a45d6', '#2fa84f'];
 /** The ordinary 5p with a color of its own for each coin. Each coin in the drawing begins with its ring. */
 function prismatic(drawing) {
   let coin = -1;
-  return plain(inked(drawing, (color) => RAINBOW[color === RING ? ++coin : coin]));
+  return `<defs>${COIN_LIGHT}</defs>` + plain(inked(drawing, (color) => RAINBOW[color === RING ? ++coin : coin]));
 }
 
 mkdirSync(target, { recursive: true });

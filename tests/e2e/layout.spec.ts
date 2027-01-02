@@ -103,6 +103,16 @@ test('the button to cancel covers neither the prompt nor the tiles to choose fro
   await expectOneLine(page!, ['Cancel']);
 });
 
+test('the switches stand below each other, in the order of Riichi City', async ({ table }) => {
+  const [page] = await table.open([{ hands: [...JUNK] }]);
+  const boxes = await page!.locator(SWITCHES).evaluateAll((all) => all.map((one) => ({ name: one.textContent, left: one.getBoundingClientRect().left, top: one.getBoundingClientRect().top, bottom: one.getBoundingClientRect().bottom })));
+  expect(boxes.map(({ name }) => name)).toEqual(['Auto sort', 'Auto win', 'No open calls', 'Auto discard']);
+  for (const [i, box] of boxes.entries()) {
+    expect(box.left).toBe(boxes[0]!.left);
+    if (i > 0) expect(box.top).toBeGreaterThan(boxes[i - 1]!.bottom);
+  }
+});
+
 test('the switches touch nothing, on or off, also when players show many tiles', async ({ table }) => {
   // East shows seven tiles. North, on the left of East, shows all thirteen.
   const pages = await table.open([

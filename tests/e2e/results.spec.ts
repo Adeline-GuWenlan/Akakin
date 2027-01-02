@@ -50,10 +50,10 @@ test('Tsumo with a wild tile, dora, ura dora and chips; all four must continue',
     await expect(page.getByTestId('dora')).toHaveText('Dora2 hanUra dora3 hanRed tiles1 han');
     await expect(page.getByTestId('win-chips')).toHaveText('Red tiles3 chipsIppatsu3 chipsUra dora9 chips');
     await expect(page.getByTestId('notes')).toHaveText('From the table: 1,000 for 1 stick.');
-    // The ura stand directly beside the dora: as high, as large, five places each, and the dora at the edge of the hand's numbers.
+    // The ura stand directly beside the dora: as high, as large, five places each. The dora come first.
     const [ura, dora] = [page.getByRole('group', { name: 'Ura indicators' }), page.getByRole('group', { name: 'Dora indicators' }).last()];
     expect(await tilesIn(ura)).toEqual(['3za']);
-    const [left, right] = [await box(ura), await box(dora)];
+    const [left, right] = [await box(dora), await box(ura)];
     expect([left.y, left.width, left.height]).toEqual([right.y, right.width, right.height]);
     expect(right.x - left.x - left.width).toBeGreaterThan(10);
     expect(right.x - left.x - left.width).toBeLessThan(40);
@@ -233,6 +233,7 @@ test('an exhaustive draw shows the tenpai hands', async ({ table }) => {
   await table.open([{ hands: [JUNK[0], '345m567m345p56s22s', JUNK[2], JUNK[3]] }]);
   await table.runOutUntil(table.page(0).getByTestId('result'));
   await expectResult(table, 'exhaustive', ['0>1 1000 0', '2>1 1000 0', '3>1 1000 0'], { 0: '24,000 20', 1: '28,000 20', 2: '24,000 20', 3: '24,000 20' }, async (page) => {
+    await expect(page.getByText('Tenpai payments', { exact: true })).toBeVisible();
     await expect(page.getByTestId('shown-1')).toContainText('Tenpai');
     await expect(page.getByTestId('shown-1').locator('[data-tile]')).toHaveCount(13);
     await expect(page.getByTestId('shown-0')).toHaveCount(0);
@@ -285,7 +286,7 @@ test('chips for the Golden Pei are part of the settlement', async ({ table }) =>
 
 test('at 1280×720 every kind of result fits with the longest names, and shows the payments of the server', async ({ page, origin }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  const dora = new Set<string>();
+  const dora = { alone: new Set<string>(), first: new Set<string>() };
   for (const [name, state] of Object.entries(RESULTS)) {
     const room = roomOf(state());
     const result = room.table!.result!;
@@ -297,11 +298,14 @@ test('at 1280×720 every kind of result fits with the longest names, and shows t
     const number = (n: number) => n.toLocaleString('en-US').replace('-', '−');
     const changed = [...new Set(payments.flatMap(({ from, to }) => [...from, ...to]))].sort();
     expect(await pursesOn(page), name).toEqual(Object.fromEntries(changed.map((seat) => [seat, `${number(result.points[seat]!)} ${number(result.chipTotals[seat]!)}`])));
-    await expect(page.getByRole('group', { name: 'Ura indicators' }), name).toHaveCount(result.wins.some((win) => win.uraIndicators.length > 0) ? 1 : 0);
-    dora.add(JSON.stringify(await page.locator('.result .indicators').first().boundingBox()));
+    const withUra = result.wins.some((win) => win.uraIndicators.length > 0);
+    await expect(page.getByRole('group', { name: 'Ura indicators' }), name).toHaveCount(withUra ? 1 : 0);
+    const indicators = await page.locator('.result .indicators').evaluateAll((all) => all.map((one) => one.getBoundingClientRect().toJSON() as DOMRect));
+    dora[withUra ? 'first' : 'alone'].add(JSON.stringify(indicators[0]));
+    // Whichever comes last stands at the edge.
+    dora.alone.add(JSON.stringify(indicators.at(-1)));
   }
-  // The dora stand at one place, with and without ura.
-  expect(dora.size).toBe(1);
+  expect([dora.alone.size, dora.first.size]).toEqual([1, 1]);
 });
 
 test('a new link for a seat covers neither the dora, nor the hands, nor the payments', async ({ page, origin }) => {

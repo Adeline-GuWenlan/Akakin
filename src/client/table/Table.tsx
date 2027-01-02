@@ -236,7 +236,7 @@ export function Melds({ player, width, label }: { player: Pick<PlayerView, 'seat
   );
 }
 
-/** The called tile lies sideways, on the side of the player who discarded it. The one that makes a pon a kan stands with the others. */
+/** The called tile lies sideways, on the side of the player who discarded it. The one that makes a pon a kan lies on top of it, sideways too. */
 function MeldTiles({ meld, seat }: { meld: Meld; seat: Seat }) {
   let tiles: ReactNode[];
   if (meld.type === 'ankan') {
@@ -249,11 +249,12 @@ function MeldTiles({ meld, seat }: { meld: Meld; seat: Seat }) {
       ...(last ? [<Back key="last" />] : []),
     ];
   } else {
-    const own = meld.tiles.filter((tile) => tile !== meld.called);
+    const added = meld.type === 'kakan' ? meld.tiles.at(-1)! : null;
+    const own = meld.tiles.filter((tile) => tile !== meld.called && tile !== added);
     const source = (meld.from! - seat + 4) % 4;
     const at = source === 3 ? 0 : source === 2 ? 1 : own.length;
     tiles = sortTiles(own).map((tile) => <Tile key={tile} tile={tile} />);
-    tiles.splice(at, 0, <Tile key="called" tile={meld.called!} className="sideways" />);
+    tiles.splice(at, 0, <Tile key="called" tile={meld.called!} className="sideways" />, ...(added ? [<Tile key="added" tile={added} className="sideways added" />] : []));
   }
   return (
     <span className="meld" data-meld={meld.type}>

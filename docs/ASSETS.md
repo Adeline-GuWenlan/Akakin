@@ -28,7 +28,7 @@ Special tiles have the same ground and the same drawing as all others. Only the 
 | Golden Pei, Golden Hatsu | The whole character is gold | Blue, green |
 | Aka Chun | Orange, with an **orange dot** in the corner | Dark red, no dot |
 | Shiro Pocchi | One **red dot** in the middle | Haku: completely blank |
-| Prismatic 5p | Red, orange, green, blue and purple: **each coin has its own color** | Four blue coins and a dark red one, in black rings |
+| Prismatic 5p | Red, gold, green, blue and purple: **each coin has its own color**. The red and the gold are those of the red and the gold tiles, because it counts in closed and in open hands | Four blue coins and a dark red one, in black rings |
 
 The dot means that the tile can be wild.
 

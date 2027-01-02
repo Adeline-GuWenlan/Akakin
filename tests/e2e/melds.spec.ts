@@ -56,7 +56,7 @@ test('a closed kan after a pon lies to the left of it, and a chi to the left of 
   expect(await edge(table)).toBeCloseTo(right, 1);
 });
 
-test('a pon that becomes a kan after a chi keeps its place', async ({ table }) => {
+test('a pon that becomes a kan after a chi keeps its place, and the added tile lies on top of the called one', async ({ table }) => {
   await table.open([{ hands: ['99s23m147p1235z57s', '', '', ''], draws: '9pa 9s 1p 1s 1m 1p 2s 6p 9s' }]);
   await table.discard(0, '9pa');
   await table.runOutUntil(table.action(0, 'Pon'));
@@ -69,7 +69,7 @@ test('a pon that becomes a kan after a chi keeps its place', async ({ table }) =
   await table.discard(0, '2za');
   await table.runOutUntil(table.action(0, 'Kan'));
   await table.press(0, 'Kan');
-  await expectMelds(table, ['_1m 2m 3m', '9s 9s 9s _9s']);
+  await expectMelds(table, ['_1m 2m 3m', '9s 9s _9s _9s']);
   expect(await edge(table)).toBeCloseTo(right, 1);
 });
 

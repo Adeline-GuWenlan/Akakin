@@ -83,6 +83,8 @@ test('the ring of a gold or prismatic coin has the color of the coin', () => {
   expect(rainbow.map((colors) => colors.length)).toEqual([1, 1, 1, 1, 1]);
   // Five different colors, and none of them is black.
   expect(new Set([...rainbow.flat(), RING, BLACK]).size).toBe(7);
+  // The upper two are red and gold, like the red tiles that count in closed hands and the gold ones that count in open hands.
+  expect(rainbow.slice(0, 2).flat()).toEqual([RED, GOLD]);
 });
 
 test('one dot marks the two red tiles that can be wild', () => {

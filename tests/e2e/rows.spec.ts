@@ -1,38 +1,45 @@
 /**
  * Tiles side by side: each is in full view. All tiles of a meld stand on its lower edge, the called one too, and so does a winning tile beside
- * its hand. The sideways tile of a riichi has its middle on the middle line of its river.
+ * its hand. Only the tile that makes a pon a kan lies on top of another one, the called tile, and covers nothing of it. The sideways tile of a
+ * riichi has its middle on the middle line of its river.
  */
 import type { Page } from '@playwright/test';
 import type { MatchState } from '../../src/engine/types';
 import type { RoomView } from '../../src/shared/protocol';
 import { SEATS } from '../../src/shared/seats';
 import { expect, test } from './fixtures';
-import { POSITIONS, paint, paintedRoom, show } from './painted';
+import { LONG, POSITIONS, paint, paintedRoom, show, type Painted } from './painted';
 import { RESULTS, roomOf } from './screens';
 
 const WINDOWS = [[1280, 720], [844, 390], [667, 331]] as const;
 
 /**
  * Each row with its side, its tiles from the player's left to right, and how far their middles and their lower edges are from a common line.
- * The lower edge is the one towards the player.
+ * The lower edge is the one towards the player. The tile of an added kan that lies on top is not one of them: `onTop` says how far its ends are
+ * from those of the called tile, and how much room is between the two.
  */
 const rowsOf = (page: Page, selector: string) =>
   page.locator(selector).evaluateAll((rows) =>
     rows.map((row) => {
       const side = row.closest<HTMLElement>('.seat-area')?.dataset.position ?? 'bottom';
       const [x, y] = { bottom: [1, 0], left: [0, 1], top: [-1, 0], right: [0, -1] }[side]!;
-      const tiles = [...row.querySelectorAll('.tile')].map((tile) => {
+      const all = [...row.querySelectorAll('.tile')].map((tile) => {
         const { left, right, top, bottom, width, height } = tile.getBoundingClientRect();
         const spots = [0.12, 0.5, 0.88].flatMap((a) => [0.12, 0.5, 0.88].map((b) => [left + a * width, top + b * height] as const));
         const ends = [x! * left + y! * top, x! * right + y! * bottom].sort((a, b) => a - b) as [number, number];
         return {
-          sideways: tile.classList.contains('sideways'), back: tile.classList.contains('back'), ends, long: ends[1] - ends[0], across: x ? height : width,
+          added: tile.classList.contains('added'), sideways: tile.classList.contains('sideways'), back: tile.classList.contains('back'), ends, long: ends[1] - ends[0], across: x ? height : width,
           line: x ? (top + bottom) / 2 : (left + right) / 2, foot: { bottom, left: -left, top: -top, right }[side]!,
           hidden: spots.filter(([a, b]) => document.elementFromPoint(a, b)?.closest('.tile') !== tile).length,
         };
       }).sort((a, b) => a.ends[0] - b.ends[0]);
+      const tiles = all.filter(({ added }) => !added);
+      const called = tiles.find(({ sideways }) => sideways)!;
+      const onTop = all.filter(({ added }) => added).map(({ sideways, ends, across, foot }) => ({
+        sideways, off: Math.max(...ends.map((end, i) => Math.abs(end - called.ends[i]!)), Math.abs(across - called.across)), gap: called.foot - called.across - foot,
+      }));
       return {
-        side, type: row.getAttribute('data-meld'), tiles, hidden: tiles.reduce((sum, { hidden }) => sum + hidden, 0),
+        side, type: row.getAttribute('data-meld'), tiles, onTop, hidden: all.reduce((sum, { hidden }) => sum + hidden, 0),
         off: Math.max(...tiles.map(({ line }) => Math.abs(line - tiles[0]!.line))),
         foot: tiles[0]!.foot, uneven: Math.max(...tiles.map(({ foot }) => Math.abs(foot - tiles[0]!.foot))),
         overlap: Math.max(0, ...tiles.slice(1).map((tile, i) => tiles[i]!.ends[1] - tile.ends[0])),
@@ -40,16 +47,29 @@ const rowsOf = (page: Page, selector: string) =>
     }),
   );
 
+/** An added kan has one tile on top of the called one: as long, as high, and directly above it. No other meld has one. */
+const expectOnTop = ({ type, onTop }: Awaited<ReturnType<typeof rowsOf>>[number], what: string) => {
+  expect(onTop, what).toHaveLength(type === 'kakan' ? 1 : 0);
+  for (const { sideways, off, gap } of onTop) {
+    expect(sideways, what).toBe(true);
+    expect(off, what).toBeLessThan(0.1);
+    expect(gap, what).toBeGreaterThan(0);
+    expect(gap, what).toBeLessThan(2);
+  }
+};
+
 for (const [width, height] of WINDOWS)
   test(`every tile of every meld is in full view, and stands on one line: ${width}×${height}`, async ({ page, origin }) => {
     await page.setViewportSize({ width, height });
     const seen = new Set<string>();
     for (const [name, position] of Object.entries(POSITIONS).filter(([, { kans, melds }]) => kans || melds)) {
       await paint(page, origin, position);
-      for (const { side, type, tiles, hidden, uneven, overlap } of await rowsOf(page, '.meld')) {
+      for (const row of await rowsOf(page, '.meld')) {
+        const { side, type, tiles, hidden, uneven, overlap } = row;
         const what = `${name}: ${type} ${side}`;
         seen.add(`${type} ${side}`);
-        expect(tiles, what).toHaveLength(type === 'pon' || type === 'chi' ? 3 : 4);
+        expect(tiles, what).toHaveLength(type === 'ankan' || type === 'daiminkan' ? 4 : 3);
+        expectOnTop(row, what);
         expect(tiles.filter(({ sideways }) => sideways), what).toHaveLength(type === 'ankan' ? 0 : 1);
         expect(tiles.map(({ back }) => back), what).toEqual(tiles.map((_, i) => type === 'ankan' && (i === 0 || i === 3)));
         for (const { sideways, long, across } of tiles) expect(long / across, what).toBeCloseTo(sideways ? 4 / 3 : 3 / 4, 1);
@@ -69,10 +89,12 @@ for (const [width, height] of [[1920, 1080], ...WINDOWS])
       await show(page, origin, roomOf(RESULTS[name]!()));
       const [concealed] = await rowsOf(page, '.win-hand > [aria-label="Concealed tiles"]');
       const melds = await rowsOf(page, '.win-hand .meld');
-      for (const { type, tiles, hidden, foot, uneven, overlap } of melds) {
+      for (const row of melds) {
+        const { type, tiles, hidden, foot, uneven, overlap } = row;
         const what = `${name}: ${type}`;
         seen.add(type!);
-        expect(tiles.map(({ back }) => back), what).toEqual([0, 1, 2, 3].map((i) => type === 'ankan' && (i === 0 || i === 3)));
+        expectOnTop(row, what);
+        expect(tiles.map(({ back }) => back), what).toEqual((type === 'kakan' ? [0, 1, 2] : [0, 1, 2, 3]).map((i) => type === 'ankan' && (i === 0 || i === 3)));
         expect(tiles.filter(({ sideways }) => sideways), what).toHaveLength(type === 'ankan' ? 0 : 1);
         for (const { sideways, long, across } of tiles) expect(sideways ? across : long, what).toBeCloseTo(concealed!.tiles[0]!.long, 0);
         expect(hidden, what).toBe(0);
@@ -125,7 +147,7 @@ for (const [width, height] of WINDOWS)
         await show(page, origin, room);
         const shown = await page.locator('.win-hand').evaluateAll((all) =>
           all.map((hand) =>
-            [...hand.querySelectorAll('.tile')].map((tile) => {
+            [...hand.querySelectorAll('.tile:not(.added)')].map((tile) => {
               const { left, right, top, bottom } = tile.getBoundingClientRect();
               const { outlineStyle, outlineWidth } = getComputedStyle(tile);
               return { left, right, top, bottom, sideways: bottom - top < right - left, outline: outlineStyle === 'none' ? 0 : parseFloat(outlineWidth) };
@@ -145,6 +167,24 @@ for (const [width, height] of WINDOWS)
         }
       }
   });
+
+test('the tile on top of an added kan covers nothing, also beside a long river and long names', async ({ page, origin }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  for (const melds of [['kakan'], ['pon', 'kakan'], ['kakan', 'chi', 'pon']] as Painted['melds'] & {})
+    for (const discards of [18, 19, 24, 25]) {
+      await paint(page, origin, { melds: SEATS.map(() => melds), rivers: SEATS.map(() => discards), names: LONG, active: 0, asked: true, dora: 5, remaining: 1 });
+      const covered = await page.evaluate(() => {
+        const boxes = (selector: string) => [...document.querySelectorAll(selector)].map((element) => ({ name: `${selector} ${element.textContent}`, box: element.getBoundingClientRect() }));
+        const others = ['.river .tile', '.words > *:not(.spoken)', '.hand-info > *', '.middle', '.prompt', '.clock', '.actions button', '.own-tile .tile', '.switches button', '.tile:not(.added)'].flatMap(boxes);
+        return boxes('.tile.added').flatMap(({ box: a }) => [
+          ...(a.left >= 0 && a.top >= 0 && a.right <= innerWidth && a.bottom <= innerHeight ? [] : ['cut off']),
+          ...others.filter(({ box: b }) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom).map(({ name }) => name),
+        ]);
+      });
+      expect(covered, `${melds} and ${discards} discards`).toEqual([]);
+      await expect(page.locator('.tile.added')).toHaveCount(4);
+    }
+});
 
 /** The riichi tile of everybody was called, so the next one that stays lies sideways. */
 const called = (room: RoomView): RoomView => {

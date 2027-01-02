@@ -130,8 +130,10 @@ for (const [width, height, least] of WINDOWS)
       expect(sizes.river, `${name}: rivers`).toBeGreaterThanOrEqual(least.river - 0.01);
       expect(sizes.digits, `${name}: digits`).toBeGreaterThanOrEqual(least.digits);
       expect(sizes.dora, `${name}: dora`).toBeGreaterThanOrEqual(18);
-      // Nobody has more than one player with four kans at the table, and only those get smaller.
-      expect(sizes.laid, `${name}: melds and shown tiles`).toBeGreaterThanOrEqual(name.endsWith('kans at the top') ? 12 : 16);
+      // Nobody has more than one player with four kans at the table, and only those get smaller. Added ones are higher, and on a small phone
+      // they leave the clock its room.
+      const smaller = name.endsWith('kans at the top') || (name === 'four added kans on the left' && width < 700);
+      expect(sizes.laid, `${name}: melds and shown tiles`).toBeGreaterThanOrEqual(smaller ? 12 : 16);
       expect(await collisions(page, NONE), name).toEqual([]);
       expect(await cutText(page), name).toEqual([]);
     }
@@ -191,6 +193,8 @@ test('the buttons keep their order, from the left to the right and row by row', 
     await show(page, origin, FULL['every button of a turn']!());
     await still(page);
     expect(await names()).toEqual(['Tsumo', 'Riichi', 'Open Riichi', 'Kan']);
+    const switches = await page.locator('.switches button').evaluateAll((all) => all.toSorted((a, b) => a.getBoundingClientRect().x - b.getBoundingClientRect().x).map((one) => one.textContent));
+    expect(switches).toEqual(['Auto sort', 'Auto win', 'No open calls', 'Auto discard']);
   }
 });
 
