@@ -25,7 +25,7 @@ test('what is missing in the folder is named, one thing after the other', () => 
   const script = put('scripts/serve.py');
   expect(find().missing).toContain('Run scripts/setup_play.sh');
   const training = put('tools/env/bin/python');
-  expect(find().missing).toContain(join(folder, 'weights/model.pth'));
+  expect(find().missing).toContain(`${join(folder, 'weights/model.pth')} is missing. Run scripts/setup_play.sh`);
   const model = put('weights/model.pth');
   expect(find()).toEqual({ program: { command: training, args: [script, '--model', model] } });
   // The smaller setup goes first.
@@ -33,5 +33,5 @@ test('what is missing in the folder is named, one thing after the other', () => 
   expect(find().program!.command).toBe(playing);
   const other = put('elsewhere/best.pth');
   expect(find({ AKAKIN_AI_MODEL: other }).program!.args).toEqual([script, '--model', other]);
-  expect(find({ AKAKIN_AI_MODEL: `${other}x` }).missing).toContain(`${other}x`);
+  expect(find({ AKAKIN_AI_MODEL: `${other}x` }).missing).toMatch(/best\.pthx is missing$/);
 });

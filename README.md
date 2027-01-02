@@ -22,13 +22,15 @@ The **Host** is the player whose computer runs the game. A **Friend** is anybody
 Once, before the first game, on the Host's computer:
 
 1. **Host:** install [Node.js](https://nodejs.org/en/download) 22.12 or newer. `node --version` shows which one you have.
-2. **Host:** open a terminal in the folder of this game, the one with `package.json`, and run:
+2. **Host:** install [Git](https://git-scm.com/downloads), open a terminal and run:
 
    ```sh
+   git clone https://github.com/Adeline-GuWenlan/Akakin.git
+   cd Akakin
    npm install
    ```
 
-   You should see a line that starts with `added`.
+   You should see a line that starts with `added`. The folder `Akakin` is the folder of the game.
 
 ### 1. One computer, four windows
 
@@ -136,21 +138,19 @@ or Linux, and needs no graphics card and no internet. Nobody else installs anyth
 
 **Once, on the Host's computer:**
 
-1. Get the AI, in a folder beside that of the game, and install it. This takes some minutes and about 1.7 GB.
+1. On a Mac: `xcode-select --install` and `brew install python@3.13`. On Linux you need Python 3.12 or 3.13, git, curl and a C compiler.
+2. In the folder of the game, run this. It puts the AI into a folder beside that of the game, and installs it together with its weights. It takes some
+   minutes and about 1.7 GB.
 
    ```sh
    cd ..
    git clone -b akakin/play-server https://github.com/Adeline-GuWenlan/AkakinAI.git
    cd AkakinAI
-   ```
-
-   On a Mac, first: `xcode-select --install` and `brew install python@3.13`. On Linux you need Python 3.12 or 3.13, git, curl and a C compiler. Then, on both:
-
-   ```sh
    bash scripts/setup_play.sh
+   cd ../Akakin
    ```
 
-2. Put the file with its weights, `model.pth` (44 MB), into the folder `weights` of the AI. It is not on GitHub: whoever trained the AI has it.
+   You should see a line that starts with `Ready`. If the script stops before that, it says why. Run it again then: what is done is skipped.
 
 **Every game**, in the folder of the game:
 
@@ -163,7 +163,8 @@ wants every rematch. **Remove** makes its seat free again. Chance decides where 
 
 - **The buttons are grey?** Look at the terminal: it names what is missing. If it names nothing, `AKAKIN_AI` was not set.
 - **Updates:** with `AKAKIN_AI`, `npm start` also looks for [a newer version](#updates) of the AI, because it has to know the rules of your game. Update both.
-- **The weights are somewhere else?** Name the file: `AKAKIN_AI_MODEL=/path/to/model.pth`.
+- **Other weights?** The script downloads [the published ones](https://github.com/Adeline-GuWenlan/AkakinAI/releases/tag/weights-v1) to `weights/model.pth` in the folder
+  of the AI. For another file: `AKAKIN_AI_MODEL=/path/to/model.pth`.
 - **"The AI does not answer"** is shown to the Host only. The program is then being started again. Until it is back, its seats pass and discard what they draw, and the
   match goes on.
 - **What it knows:** what a person in its seat sees, and nothing else. It waits about a second before it acts, whatever it does.

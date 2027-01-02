@@ -49,7 +49,7 @@ export function findAi(env: Record<string, string | undefined> = process.env): {
   const model = weights || join(folder, 'weights/model.pth');
   if (!existsSync(script)) return { missing: `AKAKIN_AI is not the folder of the AI: ${script} is missing` };
   if (!python) return { missing: `The AI is not installed: ${pythons[0]} is missing. Run scripts/setup_play.sh in its folder` };
-  if (!existsSync(model)) return { missing: `The AI has no weights: ${model} is missing` };
+  if (!existsSync(model)) return { missing: `The AI has no weights: ${model} is missing${weights ? '' : '. Run scripts/setup_play.sh in its folder'}` };
   return { program: { command: python, args: [script, '--model', model] } };
 }
 
