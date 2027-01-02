@@ -6,6 +6,7 @@ import { roundLabel } from '../../shared/names';
 import { nameOf, type RoomView, type TableView } from '../../shared/protocol';
 import { SEATS, positionOf, type Seat } from '../../shared/seats';
 import { useLook } from '../look';
+import { AiStopped } from '../Ai';
 import type { Session, SessionState } from '../session';
 import { SeatLinkPanel } from '../ShareLink';
 import { FinalScreen } from './Final';
@@ -78,7 +79,7 @@ export function Table(props: TableProps) {
               {table.result && !table.final && <ResultScreen key={table.shuffleId} {...props} result={table.result} />}
               {table.final && <FinalScreen {...props} final={table.final} />}
               <SeatLinkPanel session={session} state={state} room={room} />
-              <Messages session={session} state={state} />
+              <Messages session={session} state={state} room={room} />
             </PointedKind>
           </PhoneContext>
         </section>
@@ -279,7 +280,7 @@ function Banners({ table }: { table: TableView }) {
   );
 }
 
-function Messages({ session, state }: { session: Session; state: SessionState }) {
+function Messages({ session, state, room }: { session: Session; state: SessionState; room: RoomView }) {
   const { notice, online } = state;
   useEffect(() => {
     if (!notice) return;
@@ -289,6 +290,7 @@ function Messages({ session, state }: { session: Session; state: SessionState })
   return (
     <div className="messages">
       {!online && <p role="status">Reconnecting… The clock goes on. If it takes long, ask the host for a new link.</p>}
+      <AiStopped room={room} />
       {notice && <p role="alert">{notice}</p>}
     </div>
   );

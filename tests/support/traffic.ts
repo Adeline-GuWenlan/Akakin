@@ -13,9 +13,9 @@ import { checkText, tilesIn } from './leaks';
 const FIELDS = new Set(
   [
     'v type now room',
-    'roomId phase epoch seats boxes players you mayRenew recorded extraRound timeLimit table'.replace(/\w+/g, 'room.$&'),
+    'roomId phase epoch seats boxes players you mayRenew ai recorded extraRound timeLimit table'.replace(/\w+/g, 'room.$&'),
     'action reserve'.replace(/\w+/g, 'room.timeLimit.$&'),
-    'seat name ready connected host newLinks'.replace(/\w+/g, 'room.seats[].$&'),
+    'seat name ai ready connected host newLinks'.replace(/\w+/g, 'room.seats[].$&'),
     'you shuffleId round roundWinds dealer honba bets remaining doraIndicators active players hand drawn furiten decision events result final clock'.replace(/\w+/g, 'room.table.$&'),
     'seat wind points chips concealedCount hasDrawn melds discards riichi stick shown'.replace(/\w+/g, 'room.table.players[].$&'),
     'type tiles called from'.replace(/\w+/g, 'room.table.players[].melds[].$&'),
@@ -66,16 +66,17 @@ export interface TrafficSummary {
 }
 
 /**
- * `received` holds the raw messages of each seat in order, over all of its connections. `states` are the true states of
+ * `received` holds the raw messages of each seat in order, over all of its connections, and null for a seat without a window. `states` are the true states of
  * the matches that were played, in order. Each view must be the one that seat may see now, or the next one: nothing may
  * come early, late, or for somebody else.
  */
-export function checkTraffic(received: readonly string[][], states: readonly MatchState[]): TrafficSummary {
+export function checkTraffic(received: readonly (readonly string[] | null)[], states: readonly MatchState[]): TrafficSummary {
   const summary: TrafficSummary = { messages: 0, byType: {}, refused: [] };
   const credentials = received.map((texts) =>
-    texts.map((text) => JSON.parse(text) as ServerMessage).flatMap((m) => (m.type === 'seated' ? [m.credential] : m.type === 'seat_link' ? [m.secret] : [])),
+    (texts ?? []).map((text) => JSON.parse(text) as ServerMessage).flatMap((m) => (m.type === 'seated' ? [m.credential] : m.type === 'seat_link' ? [m.secret] : [])),
   );
   received.forEach((texts, index) => {
+    if (!texts) return;
     const seat = index as Seat;
     const views: { view: unknown; state: MatchState }[] = [];
     for (const state of states) {

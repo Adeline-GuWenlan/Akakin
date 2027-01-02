@@ -127,6 +127,10 @@ discards the tile you drew. Closing the page is different: then the Host has to
 Tested in Chromium only, the base of Chrome and Edge, with the screen and the touches of a phone emulated on a computer. Safari on
 an iPhone and real phones were not tested.
 
+## Playing with an AI
+
+(draft)
+
 ## If a window is lost
 
 - **Reloaded page or lost connection:** the window returns to its seat by itself. The clock goes on meanwhile.

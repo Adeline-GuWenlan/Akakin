@@ -81,11 +81,12 @@ export function paintedRoom(p: Painted): RoomView {
     roomId: 'painted',
     phase: 'table',
     epoch: 1,
-    seats: SEATS.map((seat) => ({ seat, name: names[seat]!, ready: true, connected: !offline.includes(seat), host: seat === 0, newLinks: renewed.includes(seat) ? 1 : 0 })),
+    seats: SEATS.map((seat) => ({ seat, name: names[seat]!, ai: false, ready: true, connected: !offline.includes(seat), host: seat === 0, newLinks: renewed.includes(seat) ? 1 : 0 })),
     boxes: [...SEATS],
     players: names,
     you: 0,
     mayRenew: true,
+    ai: 'missing',
     recorded: true, extraRound: true, timeLimit: DEFAULT_TIME,
     table: {
       you: 0,

@@ -1,10 +1,11 @@
 /** One room's rules: seats, readiness, host and phase. No sockets and no timers, so tests can drive it directly. */
 import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
-import { DEFAULT_TIME, SEAT_LINK_MS, type Phase, type RejectCode, type RoomView, type SeatedMessage, type TimeLimit } from '../shared/protocol';
+import { DEFAULT_TIME, SEAT_LINK_MS, type AiState, type Phase, type RejectCode, type RoomView, type SeatedMessage, type TimeLimit } from '../shared/protocol';
 import type { MatchOptions } from '../engine/match';
 import type { Action, MatchState } from '../engine/types';
 import { tileLabel } from '../shared/names';
 import { SEATS, type Seat } from '../shared/seats';
+import type { Question } from './ai';
 import { systemTime } from './clock';
 import type { HandNotes, RecordMatch } from './match-log';
 import { recordOf, type RecordDeal } from './shuffle-log';
@@ -21,9 +22,12 @@ export class Rejection extends Error {
 
 interface Occupant {
   name: string;
+  /** Played by the program. It has no window, and nothing that could give its seat to one. It is always there and ready. */
+  ai: boolean;
   /** Which one they were of all who ever joined this room */
   joined: number;
-  credential: string;
+  /** Null for an AI */
+  credential: string | null;
   ready: boolean;
   connected: boolean;
   lastSeq: number;
@@ -34,11 +38,19 @@ interface Occupant {
   newLinks: number;
 }
 
+/** What an AI is called, and what reads like it. No person may have such a name. */
+const AI_NAME = /^[aаα][ilіι1|]\s*\d+$/iu;
+
 const newSecret = () => randomBytes(32).toString('base64url');
 
 function same(one: string, other: string): boolean {
   const [a, b] = [Buffer.from(one), Buffer.from(other)];
   return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/** An AI's name on the table has no mark beside it, so it must say enough. */
+export function checkName(name: string): void {
+  if (AI_NAME.test(name.normalize('NFKC'))) throw new Rejection('reserved_name', 'That is a name for AI players. Please choose another one.');
 }
 
 /** What the clock did in a player's place, for that player. */
@@ -74,6 +86,8 @@ export interface RoomOptions {
   extraRound?: boolean;
   /** The time for all matches of this room. */
   timeLimit?: TimeLimit;
+  /** Whether the server has an AI that can play. */
+  hasAi?: boolean;
   /** Gets each deal when its hand is over, or when the room closes. */
   recordDeal?: RecordDeal;
   /** Gets everything about each match, hand by hand. Without it nothing is recorded, and nobody is told so. */
@@ -88,6 +102,8 @@ export class Room {
   private players: string[] = [];
   private matches = 0;
   private joined = 0;
+  /** The latest decision for which each AI seat was asked. */
+  private readonly asked: (string | null)[] = [null, null, null, null];
   private readonly occupants: (Occupant | null)[] = [null, null, null, null];
 
   private readonly now: () => number;
@@ -95,6 +111,7 @@ export class Room {
   private readonly drawSeats: () => SeatOrder;
   private readonly extraRound: boolean;
   private readonly timeLimit: TimeLimit;
+  private readonly hasAi: boolean;
   private readonly recordDeal: RecordDeal | undefined;
   private readonly recordMatch: RecordMatch | undefined;
 
@@ -107,6 +124,7 @@ export class Room {
     this.drawSeats = options.drawSeats ?? drawSeats;
     this.extraRound = options.extraRound ?? true;
     this.timeLimit = options.timeLimit ?? DEFAULT_TIME;
+    this.hasAi = options.hasAi ?? false;
     this.recordDeal = options.recordDeal;
     this.recordMatch = options.recordMatch;
   }
@@ -124,8 +142,36 @@ export class Room {
   /** Act for the seats whose time is up. Returns whether anything changed. */
   expire(): boolean {
     const changed = this.table?.expire(this.now()) ?? false;
-    this.noticeEnd();
+    this.goOn();
     return changed;
+  }
+
+  /** What the AI seats have to decide now. Each decision is given out once. */
+  questions(): (Question & { deadline: number })[] {
+    const { table } = this;
+    if (this.phase !== 'table' || !table) return [];
+    return SEATS.flatMap((seat) => {
+      const question = this.occupants[seat]?.ai ? table.question(seat) : null;
+      const name = question && `${this.epoch}:${question.view.decision!.id}`;
+      if (!question || this.asked[seat] === name) return [];
+      this.asked[seat] = name;
+      return [question];
+    });
+  }
+
+  /** The answer of an AI, or null if it has none. Like a player's, it changes nothing if the decision is closed by now. */
+  answer(seat: Seat, decision: number, action: Action | null): void {
+    if (this.phase !== 'table' || !this.table) return;
+    if (action) this.table.play(seat, decision, action, this.now(), 'ai');
+    else this.table.giveUp(seat, decision, this.now());
+    this.goOn();
+  }
+
+  /** After each step of the match. An AI needs no time for a result. */
+  private goOn(): void {
+    if (this.phase !== 'table' || !this.table) return;
+    for (const seat of SEATS) if (this.occupants[seat]?.ai) this.table.leaveResult(seat, this.now());
+    this.noticeEnd();
   }
 
   /** After the match, everybody has to agree again before the next one. */
@@ -133,24 +179,37 @@ export class Room {
     if (this.phase !== 'table' || !this.table?.over) return;
     this.phase = 'over';
     this.epoch += 1;
-    for (const occupant of this.occupants) if (occupant) occupant.ready = false;
+    for (const occupant of this.occupants) if (occupant) occupant.ready = occupant.ai;
   }
 
   /** Somebody new gets the next free place. */
   join(name: string): { seat: Seat; credential: string } {
-    if (this.phase === 'table') throw new Rejection('wrong_phase', 'The match has already started.');
-    const seat = SEATS.find((place) => !this.occupants[place]);
-    if (seat === undefined) throw new Rejection('room_full', 'The room is full.');
+    checkName(name);
     const credential = newSecret();
-    this.joined += 1;
-    this.occupants[seat] = { name, joined: this.joined, credential, ready: false, connected: true, lastSeq: 0, played: false, link: null, newLinks: 0 };
+    const seat = this.sitDown(name, credential);
     this.host ??= seat;
     return { seat, credential };
   }
 
+  /** Without a credential it is an AI. */
+  private sitDown(name: string, credential: string | null): Seat {
+    if (this.phase === 'table') throw new Rejection('wrong_phase', 'The match has already started.');
+    const seat = SEATS.find((place) => !this.occupants[place]);
+    if (seat === undefined) throw new Rejection('room_full', 'The room is full.');
+    const ai = credential === null;
+    this.joined += 1;
+    this.occupants[seat] = { name, ai, joined: this.joined, credential, ready: ai, connected: true, lastSeq: 0, played: false, link: null, newLinks: 0 };
+    return seat;
+  }
+
   /** Where the holder of this credential sits now. The seat may have changed since the window last heard of it. */
   seatOf(credential: string): Seat | null {
-    return SEATS.find((seat) => this.occupants[seat] && same(this.occupants[seat].credential, credential)) ?? null;
+    return (
+      SEATS.find((seat) => {
+        const own = this.occupants[seat]?.credential;
+        return own && same(own, credential);
+      }) ?? null
+    );
   }
 
   /** A secret that gives this seat to somebody else once. Only for a seat that has lost its window during a match. */
@@ -211,7 +270,7 @@ export class Room {
       }
       // Never say why. The view tells a player about their own furiten, and a refusal tells nobody anything.
       if (outcome === 'illegal') throw new Rejection('illegal_action', 'That action is not available.');
-      this.noticeEnd();
+      this.goOn();
       return null;
     }
     if (this.phase === 'table') throw new Rejection('wrong_phase', 'That is not possible during a match.');
@@ -230,6 +289,17 @@ export class Room {
         this.vacate(message.target);
         return { unseat: message.target, reason: 'freed' };
       }
+      case 'add_ai': {
+        if (this.host !== seat) throw new Rejection('not_host', 'Only the host can add an AI.');
+        if (!this.hasAi) throw new Rejection('no_ai', "No AI is set up on the host's computer.");
+        const names = this.occupants.map((o) => o?.name);
+        this.sitDown(['AI 1', 'AI 2', 'AI 3'].find((name) => !names.includes(name))!, null);
+        return null;
+      }
+      case 'remove_ai':
+        if (this.host !== seat) throw new Rejection('not_host', 'Only the host can remove an AI.');
+        if (this.occupants[message.target]?.ai) this.vacate(message.target);
+        return null;
       case 'start_match':
         if (this.host !== seat) throw new Rejection('not_host', 'Only the host can start the match.');
         if (!this.occupants.every((o) => o?.ready && o.connected)) {
@@ -245,18 +315,19 @@ export class Room {
     const host = order.indexOf(this.host!) as Seat;
     const seated = order.map((place) => this.occupants[place]!);
     this.players = seated.map(({ name }) => name);
+    for (const seat of SEATS) this.occupants[seat] = Object.assign(seated[seat]!, { played: true, newLinks: 0 });
     this.table = this.newTable();
     this.phase = 'table';
     this.epoch += 1;
     this.host = host;
-    for (const seat of SEATS) this.occupants[seat] = Object.assign(seated[seat]!, { played: true, newLinks: 0 });
     return order;
   }
 
   private newTable(): Table {
     const match = (this.matches += 1);
     const { extraRound, timeLimit } = this;
-    const recordHand = this.recordMatch?.({ startedAt: this.now(), room: this.id, match, names: this.players, extraRound, timeLimit });
+    const ai = this.players.map((_, seat) => this.occupants[seat]!.ai);
+    const recordHand = this.recordMatch?.({ startedAt: this.now(), room: this.id, match, names: this.players, ai, extraRound, timeLimit });
     const onDealOver = (state: MatchState, notes: HandNotes) => {
       this.recordDeal?.(recordOf(state, notes.dealtAt, this.id, match));
       recordHand?.(state, notes);
@@ -265,7 +336,7 @@ export class Room {
   }
 
   /** The only way room data leaves the server. Built field by field for one recipient. */
-  view(you: Seat | null, mayRenew = false): RoomView {
+  view(you: Seat | null, mayRenew = false, ai: AiState = 'missing'): RoomView {
     const table = this.table && you !== null && this.occupants[you]?.played ? this.table.view(you) : null;
     return {
       roomId: this.id,
@@ -276,6 +347,7 @@ export class Room {
         return {
           seat,
           name: o?.name ?? null,
+          ai: o?.ai ?? false,
           ready: o?.ready ?? false,
           connected: o?.connected ?? false,
           host: this.host === seat,
@@ -286,6 +358,7 @@ export class Room {
       players: table && this.players,
       you,
       mayRenew,
+      ai: you !== null && you === this.host ? ai : null,
       recorded: this.recordMatch !== undefined,
       extraRound: this.extraRound,
       timeLimit: this.timeLimit,
@@ -306,9 +379,11 @@ export class Room {
 
   private vacate(seat: Seat): void {
     this.occupants[seat] = null;
+    // An AI does not wait alone for somebody who may never come.
+    if (!this.occupants.some((o) => o && !o.ai)) this.occupants.fill(null);
     if (this.host !== seat) return;
     // The next one who joined. Prefer a connected player, so the room is not left with an absent host.
-    const next = this.boxes().filter((s) => this.occupants[s]);
+    const next = this.boxes().filter((s) => this.occupants[s] && !this.occupants[s].ai);
     this.host = next.find((s) => this.occupants[s]!.connected) ?? next[0] ?? null;
   }
 }

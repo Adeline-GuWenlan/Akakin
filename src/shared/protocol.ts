@@ -44,7 +44,11 @@ export type RejectCode =
   | 'too_late'
   /** The answer is not for the decision that is open now: it came twice, or somebody else's claim was first. */
   | 'stale_decision'
-  | 'illegal_action';
+  | 'illegal_action'
+  /** No AI is set up on the host's computer. */
+  | 'no_ai'
+  /** A person cannot be called what an AI is called. */
+  | 'reserved_name';
 
 /** The time of a room, in whole seconds. */
 export interface TimeLimit {
@@ -90,12 +94,17 @@ export interface SeatSummary {
   seat: Seat;
   /** null while the seat is free. */
   name: string | null;
+  /** Nobody sits there: a program plays it. */
+  ai: boolean;
   ready: boolean;
   connected: boolean;
   host: boolean;
   /** How many new links the host has made for this seat in this match. Whoever opened one has seen the hand. */
   newLinks: number;
 }
+
+/** `missing`: none is set up. `stopped`: the program does not answer now, and the clock plays for its seats. */
+export type AiState = 'missing' | 'ready' | 'stopped';
 
 export interface RoomView {
   roomId: string;
@@ -110,6 +119,8 @@ export interface RoomView {
   you: Seat | null;
   /** This window may make a new link for a seat that has lost its window. */
   mayRenew: boolean;
+  /** For the host's window only, which can add one. Null for all others. */
+  ai: AiState | null;
   /** The host's computer keeps a record of every match in this room. */
   recorded: boolean;
   /** Chosen by whoever created the room: a match goes on for an extra round if nobody has 30,000 points at its end. */

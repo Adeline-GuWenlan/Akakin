@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { findAi } from './ai';
 import { startApp } from './http';
 import { isLogOff, matchFolder, matchLog } from './match-log';
 import { logPath, shuffleLog } from './shuffle-log';
@@ -28,11 +29,15 @@ if (problem) {
   process.exit(1);
 }
 
+const { program: ai, missing } = findAi();
+if (missing) console.error(`${missing}. The game runs without an AI.`);
+
 try {
   // This file is built to dist/server/, next to dist/client/.
   const app = await startApp({
     port,
     clientDir: fileURLToPath(new URL('../client', import.meta.url)),
+    ai,
     recordDeal: shuffleLog(logPath(import.meta.url)),
     ...(isLogOff() ? {} : { recordMatch: matchLog(matchFolder(import.meta.url)) }),
   });

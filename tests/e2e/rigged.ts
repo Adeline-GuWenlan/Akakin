@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import type { BrowserContext, Locator, Page } from '@playwright/test';
 import type { MatchOptions } from '../../src/engine/match';
 import type { TileId } from '../../src/engine/tiles';
+import type { Program } from '../../src/server/ai';
 import { systemTime } from '../../src/server/clock';
 import { startApp, type App } from '../../src/server/http';
 import type { SeatOrder } from '../../src/server/room';
@@ -51,7 +52,7 @@ export class RiggedTable {
    */
   async open(
     matches: (Deal | MatchOptions)[],
-    { realTime = false, draws = [], seating = seatAndStart }: { realTime?: boolean; draws?: SeatOrder[]; seating?: (context: BrowserContext, port: number) => Promise<Page[]> } = {},
+    { realTime = false, draws = [], ai, seating = seatAndStart }: { realTime?: boolean; draws?: SeatOrder[]; ai?: Program; seating?: (context: BrowserContext, port: number) => Promise<Page[]> } = {},
   ): Promise<Page[]> {
     const queue = matches.map((match) => ('hands' in match ? { seed: 'rigged', firstWall: rig(match) } : match));
     const orders = [...draws];
@@ -61,6 +62,7 @@ export class RiggedTable {
       time: realTime ? systemTime : this.time,
       newMatch: () => queue.shift() ?? { seed: 'later' },
       drawSeats: () => orders.shift() ?? inPlace(),
+      ai,
     });
     this.apps.push(app);
     this.pages = await seating(this.context, app.port);

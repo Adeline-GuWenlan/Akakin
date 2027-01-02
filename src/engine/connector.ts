@@ -1,6 +1,4 @@
-/**
- * The connector for a future Akakin AI. See `docs/AI_CONNECTOR.md`. Nothing in the application calls this module.
- */
+/** How the server asks an AI that has a seat. See `docs/AI_CONNECTOR.md`. */
 import { sameAction } from './legal';
 import type { Action } from './types';
 import type { SeatView } from './view';

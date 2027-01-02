@@ -19,10 +19,10 @@ import type { Seat } from '../shared/seats';
 export const LOG_FORMAT = 2;
 
 /**
- * Who made an action: the player, the clock when the time was up, or the server. It discards after a riichi, when only one
- * action was possible, and it claims a Maneman.
+ * Who made an action: the player, an AI, the clock when the time was up or an AI had no answer, or the server. It discards
+ * after a riichi, when only one action was possible, and it claims a Maneman.
  */
-export type Maker = 'player' | 'clock' | 'riichi' | 'maneman';
+export type Maker = 'player' | 'ai' | 'clock' | 'riichi' | 'maneman';
 
 export interface Played {
   seat: Seat;
@@ -51,6 +51,8 @@ export interface HeaderLine {
   match: number;
   /** By seat. */
   names: string[];
+  /** By seat: whether an AI played it. Missing in matches before 2027-01-01, which had none. */
+  ai?: boolean[];
   /** As in `MatchState`. Missing in matches of version 1 of the rules, which had no extra round. */
   extraRound: boolean;
   /** In seconds. Missing in matches before 2026-12-31, which all had 5 + 20 and nothing before or after it. */
@@ -84,7 +86,7 @@ export type LogLine = HeaderLine | HandLine | FinalLine;
 /** Gets each hand of one match when it is over, or when the table closes before that. */
 export type RecordHand = (state: MatchState, notes: HandNotes) => void;
 /** Starts the record of a match. */
-export type RecordMatch = (start: Pick<HeaderLine, 'room' | 'match' | 'names' | 'extraRound' | 'timeLimit'> & { startedAt: number }) => RecordHand;
+export type RecordMatch = (start: Pick<HeaderLine, 'room' | 'match' | 'names' | 'extraRound' | 'timeLimit'> & { startedAt: number; ai: boolean[] }) => RecordHand;
 
 export const currentRules = (): HeaderLine['rules'] => ({ RULES, YAKU_HAN });
 
@@ -102,7 +104,7 @@ export const matchFolder = (program: string): string =>
 
 /** Writes each match to a file of its own. The game goes on if that fails; the first failure of a match is reported. */
 export function matchLog(folder: string): RecordMatch {
-  return ({ startedAt, room, match, names, extraRound, timeLimit }) => {
+  return ({ startedAt, room, match, names, ai, extraRound, timeLimit }) => {
     const time = new Date(startedAt).toISOString();
     const path = join(folder, `${time.slice(0, 19).replaceAll(':', '-')}-${room}-${match}.jsonl`);
     const lines: string[] = [];
@@ -123,7 +125,7 @@ export function matchLog(folder: string): RecordMatch {
         broken = reported = true;
       }
     };
-    write({ type: 'match', format: LOG_FORMAT, rulesVersion: RULES_VERSION, rules: currentRules(), time, room, match, names, extraRound, timeLimit });
+    write({ type: 'match', format: LOG_FORMAT, rulesVersion: RULES_VERSION, rules: currentRules(), time, room, match, names, ai, extraRound, timeLimit });
     return (state, { bets, actions }) => {
       const { deal, round, dealer, honba, wall, result } = state;
       write({ type: 'hand', deal: deal + 1, round, dealer, honba, bets, wall, actions, result });

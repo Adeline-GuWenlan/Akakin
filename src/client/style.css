@@ -66,6 +66,10 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .wind { color: var(--kin); font-weight: 600; }
 .tags { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: 0.9rem; }
 .tags .offline { color: var(--aka); }
+.ai-setup { color: var(--muted); font-size: 0.9rem; }
+.ai-setup a { color: var(--kin); }
+/* One more line, and still the whole room in a window of 720 px */
+@media (min-height: 500px) { .room:has(.ai-setup) { gap: 12px; } }
 .recorded { display: grid; gap: 4px; color: var(--muted); font-size: 0.9rem; }
 .seat-link { display: grid; gap: 12px; justify-items: center; text-align: center; }
 .seat-link label { text-align: left; }

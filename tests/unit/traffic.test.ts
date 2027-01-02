@@ -16,7 +16,7 @@ const clock = { freeUntil: 1, deadline: 2, reserve: 3 };
 function honest(): { sent: string[][]; states: MatchState[] } {
   const states: MatchState[] = [];
   playMatch(7, sensible, (state) => void (state.deal < 2 && states.push(state)));
-  const seats = SEATS.map((seat) => ({ seat, name: `Player ${seat}`, ready: true, connected: true, host: seat === 0, newLinks: 0 }));
+  const seats = SEATS.map((seat) => ({ seat, name: `Player ${seat}`, ai: false, ready: true, connected: true, host: seat === 0, newLinks: 0 }));
   const sent = SEATS.map((seat) => {
     const seated: ServerMessage = { v: 1, type: 'seated', roomId: 'abcdefghijkm', seat, credential: `secret-of-${'NESW'[seat]}`, nextSeq: 1 };
     const texts = [JSON.stringify(seated)];
@@ -27,7 +27,7 @@ function honest(): { sent: string[][]; states: MatchState[] } {
       const table = { ...view, clock: view.decision ? clock : null };
       if (JSON.stringify(table) === last) continue;
       last = JSON.stringify(table);
-      const room = { roomId: 'abcdefghijkm', phase: 'table' as const, epoch: 1, seats, boxes: [...SEATS], players: seats.map((s) => s.name), you: seat, mayRenew: false, recorded: true, extraRound: true, timeLimit: DEFAULT_TIME, table };
+      const room = { roomId: 'abcdefghijkm', phase: 'table' as const, epoch: 1, seats, boxes: [...SEATS], players: seats.map((s) => s.name), you: seat, mayRenew: false, ai: null, recorded: true, extraRound: true, timeLimit: DEFAULT_TIME, table };
       texts.push(JSON.stringify({ v: 1, type: 'room', now: 5, room } satisfies ServerMessage));
     }
     return texts;

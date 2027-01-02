@@ -175,7 +175,7 @@ export interface DecisionExport {
   view: Omit<SeatView, 'furiten'>;
   /** The index of the chosen action in `view.decision.actions`. */
   choice: number;
-  by: Extract<Maker, 'player' | 'clock'>;
+  by: Extract<Maker, 'player' | 'ai' | 'clock'>;
   /** What came of it. The seat could not know this. */
   outcome: { points: number; chips: number; place: number | null; total: number | null };
 }
@@ -207,7 +207,7 @@ export function exportMatch(record: MatchRecord): (MatchExport | HandExport | De
     played(before, { seat, by, action }, after) {
       if (!current) return;
       const { hand, events, result, points, chips } = current;
-      if (by === 'player' || by === 'clock') {
+      if (by === 'player' || by === 'ai' || by === 'clock') {
         const { furiten: _, ...view } = viewFor(before, seat);
         const own = standings?.find((line) => line.seat === seat);
         lines.push({
@@ -229,7 +229,7 @@ export function exportMatch(record: MatchRecord): (MatchExport | HandExport | De
 }
 
 /** The latest events with the public details that a screen finds elsewhere in the view. */
-function eventsOf(state: MatchState, action: Action | null): HandEvent[] {
+export function eventsOf(state: MatchState, action: Action | null): HandEvent[] {
   return state.events.list.map((event): HandEvent => {
     switch (event.type) {
       case 'deal':

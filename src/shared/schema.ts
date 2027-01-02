@@ -56,6 +56,9 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   z.strictObject({ ...seated, type: z.literal('set_ready'), ready: z.boolean() }),
   z.strictObject({ ...seated, type: z.literal('leave_seat') }),
   z.strictObject({ ...seated, type: z.literal('free_seat'), target: seat }),
+  /** Only from the host. The new AI gets the next free place, as a person does. */
+  z.strictObject({ ...seated, type: z.literal('add_ai') }),
+  z.strictObject({ ...seated, type: z.literal('remove_ai'), target: seat }),
   z.strictObject({ ...seated, type: z.literal('start_match') }),
   /** Answer the decision with this number by taking one of the actions that the server offered. */
   z.strictObject({ ...seated, type: z.literal('play'), decision: z.int().positive(), action }),

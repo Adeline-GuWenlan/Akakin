@@ -1,4 +1,4 @@
-/** The contract of the AI connector, tested with doubles. The application itself never uses it. */
+/** The contract of the AI connector, tested with doubles. `tests/integration/ai.test.ts` has it in the server. */
 import { readFileSync, readdirSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { consult, type SeatAgent } from '../../src/engine/connector';
@@ -68,8 +68,8 @@ test('an agent cannot change what the caller holds', async () => {
   expect(JSON.stringify(view)).toBe(before);
 });
 
-test('nothing in the application uses the connector', () => {
+test('only the server uses the connector, and no window ever does', () => {
   const sources = readdirSync('src', { recursive: true, withFileTypes: true }).filter((f) => f.isFile());
-  const users = sources.filter((f) => /from '.*\/connector'/.test(readFileSync(`${f.parentPath}/${f.name}`, 'utf8')));
-  expect(users).toEqual([]);
+  const users = sources.filter((f) => /from '.*\/connector'/.test(readFileSync(`${f.parentPath}/${f.name}`, 'utf8'))).map((f) => `${f.parentPath}/${f.name}`);
+  expect(users.sort()).toEqual(['src/server/ai.ts', 'src/server/hub.ts']);
 });

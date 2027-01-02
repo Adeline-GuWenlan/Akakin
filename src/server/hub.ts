@@ -4,14 +4,17 @@ import type { WebSocket } from 'ws';
 import {
   CLOSE_SUPERSEDED,
   PROTOCOL_VERSION,
+  RIICHI_DISCARD_MS,
   type ClientMessage,
   type RejectCode,
   type ServerMessage,
 } from '../shared/protocol';
 import { clientMessageSchema } from '../shared/schema';
+import { consult } from '../engine/connector';
 import { SEATS, type Seat } from '../shared/seats';
+import { Ai, type Program, type Question } from './ai';
 import { systemTime, type TimeSource } from './clock';
-import { Rejection, Room, type RoomOptions, type SeatOrder } from './room';
+import { Rejection, Room, checkName, type RoomOptions, type SeatOrder } from './room';
 
 export interface HubOptions extends Pick<RoomOptions, 'newMatch' | 'drawSeats' | 'recordDeal' | 'recordMatch'> {
   /** The time behind the game clock. Connection checks always use real time. */
@@ -21,7 +24,16 @@ export interface HubOptions extends Pick<RoomOptions, 'newMatch' | 'drawSeats' |
   /** How often idle connections are checked. */
   heartbeatMs?: number;
   maxRooms?: number;
+  /** The program for AI seats. Without it nobody can add one. */
+  ai?: Program | undefined;
+  /** How long the program may take for one answer. */
+  aiPatienceMs?: number;
+  /** How long an AI waits before it acts. */
+  aiPause?: () => number;
 }
+
+/** An AI waits this long before it acts, so that people can follow: milliseconds, at random. It has to fit into the shortest time that a room can have. */
+const AI_PAUSE = [900, 1_600] as const;
 
 /** Where a connection comes from. `visitor` names somebody from the internet, and is null for windows on this computer. */
 export interface Source {
@@ -45,6 +57,8 @@ interface RoomEntry {
   /** Whether the latest window of each seat was on this computer. */
   local: boolean[];
   cancelTimer: (() => void) | null;
+  /** The room is gone, and nothing that was under way for it counts. */
+  ended: boolean;
 }
 
 /**
@@ -67,6 +81,7 @@ export class Hub {
   private readonly probeTimeoutMs: number;
   private readonly maxRooms: number;
   private readonly time: TimeSource;
+  private readonly ai: Ai | null;
   private refusals = new Map<string, number>();
   private readonly forgiving: NodeJS.Timeout;
   /** Undefined unless this server was opened to the internet, and null while the tunnel is down. */
@@ -74,6 +89,10 @@ export class Hub {
 
   constructor(private readonly options: HubOptions = {}) {
     this.time = options.time ?? systemTime;
+    const onChange = () => {
+      for (const entry of this.rooms.values()) this.broadcast(entry);
+    };
+    this.ai = options.ai ? new Ai(options.ai, { now: () => this.time.now(), onChange, patienceMs: options.aiPatienceMs }) : null;
     this.probeTimeoutMs = options.probeTimeoutMs ?? 1500;
     this.maxRooms = options.maxRooms ?? 200;
     this.heartbeat = setInterval(() => this.checkConnections(), options.heartbeatMs ?? 10_000);
@@ -85,6 +104,7 @@ export class Hub {
   close(): void {
     clearInterval(this.heartbeat);
     clearInterval(this.forgiving);
+    this.ai?.end();
     for (const entry of this.rooms.values()) this.end(entry);
     for (const c of this.connections) c.socket.terminate();
   }
@@ -139,6 +159,7 @@ export class Hub {
       case 'create_room': {
         requireUnseated(connection);
         if (connection.visitor !== null) throw new Rejection('not_local', 'Only the host can create a room. Ask for the link of the room.');
+        checkName(message.name);
         const entry = this.createRoom(message);
         this.join(connection, entry, message.name);
         return;
@@ -186,6 +207,7 @@ export class Hub {
         // Time that ran out before this message counts first, even if its timer has not fired yet.
         this.expire(entry);
         const effect = entry.room.apply(seat, message);
+        if (message.type === 'add_ai') this.ai?.start();
         if (effect && 'order' in effect) this.reseat(entry, effect.order);
         else if (effect) this.unseat(entry, effect.unseat, effect.reason);
         this.broadcast(entry);
@@ -198,8 +220,9 @@ export class Hub {
     if (entry.room.expire()) this.broadcast(entry);
   }
 
-  /** Wake up when the next seat runs out of time, whether or not any window is awake. */
+  /** Ask the AI seats, and wake up when the next seat runs out of time, whether or not any window is awake. */
   private schedule(entry: RoomEntry): void {
+    this.askAis(entry);
     entry.cancelTimer?.();
     entry.cancelTimer = null;
     const deadline = entry.room.nextDeadline();
@@ -214,6 +237,31 @@ export class Hub {
       this.schedule(entry);
     };
     entry.cancelTimer = this.time.schedule(wake, Math.max(0, deadline - this.time.now()));
+  }
+
+  /**
+   * How long an AI waits tells nothing: it is settled before the program is asked, and is the same for all seats that are asked at
+   * the same moment. After its riichi an AI takes as long as the server, which discards for it in most turns.
+   */
+  private askAis(entry: RoomEntry): void {
+    const questions = entry.room.questions();
+    if (questions.length === 0) return;
+    const pause = this.options.aiPause?.() ?? randomInt(AI_PAUSE[0], AI_PAUSE[1] + 1);
+    for (const question of questions) {
+      const { you, active, players } = question.view;
+      const locked = active === you && players[you]!.riichi !== null;
+      this.playAi(entry, question, locked ? RIICHI_DISCARD_MS : pause).catch((error: unknown) => console.error('Unexpected error while an AI played:', error));
+    }
+  }
+
+  private async playAi(entry: RoomEntry, { view, events, draws, deadline }: Question & { deadline: number }, pause: number): Promise<void> {
+    const paused = new Promise<void>((resolve) => this.time.schedule(resolve, pause));
+    const [answer] = await Promise.all([consult(this.ai!.agent(events, draws), view, deadline, () => this.time.now()), paused]);
+    if (entry.ended) return;
+    this.expire(entry);
+    entry.room.answer(view.you, view.decision!.id, answer.ok ? answer.action : null);
+    this.broadcast(entry);
+    this.schedule(entry);
   }
 
   private join(connection: Connection, entry: RoomEntry, name: string): void {
@@ -373,6 +421,7 @@ export class Hub {
         now: () => this.time.now(),
         extraRound,
         timeLimit,
+        hasAi: this.ai !== null,
         ...(newMatch ? { newMatch } : {}),
         ...(drawSeats ? { drawSeats } : {}),
         ...(recordDeal ? { recordDeal } : {}),
@@ -382,12 +431,14 @@ export class Hub {
       controllers: SEATS.map(() => null),
       local: SEATS.map(() => false),
       cancelTimer: null,
+      ended: false,
     };
     this.rooms.set(id, entry);
     return entry;
   }
 
   private end(entry: RoomEntry): void {
+    entry.ended = true;
     entry.cancelTimer?.();
     entry.room.close();
   }
@@ -432,7 +483,8 @@ export class Hub {
 
   private sendRoom(connection: Connection, onlyNews = false): void {
     if (!connection.entry) return;
-    const room = connection.entry.room.view(connection.seat, this.mayRenew(connection));
+    const ai = !this.ai ? 'missing' : this.ai.stopped ? 'stopped' : 'ready';
+    const room = connection.entry.room.view(connection.seat, this.mayRenew(connection), ai);
     const shown = JSON.stringify(room);
     if (onlyNews && connection.shown === shown) return;
     connection.shown = shown;

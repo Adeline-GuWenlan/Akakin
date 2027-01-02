@@ -119,7 +119,7 @@ export const standings = (): MatchState => {
   return new Game(state).next().state;
 };
 
-const seat = (at: number, more: Partial<SeatSummary> = {}): SeatSummary => ({ seat: at as 0, name: LONG[at]!, ready: false, connected: true, host: at === 0, newLinks: 0, ...more });
+const seat = (at: number, more: Partial<SeatSummary> = {}): SeatSummary => ({ seat: at as 0, name: LONG[at]!, ai: false, ready: false, connected: true, host: at === 0, newLinks: 0, ...more });
 const free = (at: number) => seat(at, { name: null, connected: false });
 
 const lobby = (you: RoomView['you'], seats: SeatSummary[], more: Partial<RoomView> = {}): RoomView => ({ ...paintedRoom({}), phase: 'lobby', players: null, mayRenew: false, table: null, you, seats, ...more });

@@ -1,5 +1,6 @@
 import type { FinalResult } from '../../engine/types';
 import { RULES } from '../../engine/scoring/config';
+import { AiButton, AiSetup } from '../Ai';
 import { ShareLink } from '../ShareLink';
 import { Change } from './Result';
 import { nameOf } from '../../shared/protocol';
@@ -55,7 +56,8 @@ export function FinalScreen({ session, state, room, table, final }: TableProps &
         <h3>Rematch</h3>
         <ul>
           {room.boxes.map((seat) => {
-            const { name, connected, ready: agreed } = room.seats[seat]!;
+            const summary = room.seats[seat]!;
+            const { name, connected, ready: agreed } = summary;
             return (
               <li key={seat} data-testid={`rematch-${seat}`}>
                 <span>{name ?? 'Free seat'}</span>
@@ -67,11 +69,13 @@ export function FinalScreen({ session, state, room, table, final }: TableProps &
                     Free this seat
                   </button>
                 )}
+                <AiButton session={session} state={state} room={room} seat={summary} />
               </li>
             );
           })}
         </ul>
         {missing && <ShareLink origin={state.publicOrigin} />}
+        <AiSetup room={room} />
         <div className="row">
           <button type="button" className={me.ready ? 'quiet' : ''} disabled={!state.online} onClick={() => session.act({ type: 'set_ready', ready: !me.ready })}>
             {me.ready ? 'No rematch' : 'Rematch'}
