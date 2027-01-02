@@ -1,4 +1,5 @@
 /** A furiten player sees the sign 振聴 beside their own hand. Nobody else does, and it is there only as long as the furiten lasts. */
+import { readFileSync } from 'node:fs';
 import type { BrowserContext, Locator, Page } from '@playwright/test';
 import type { RoomView } from '../../src/shared/protocol';
 import type { Seat } from '../../src/shared/seats';
@@ -14,6 +15,8 @@ const HANDS: Deal['hands'] = ['234678m234p23s88s', '1sa258m147p36s1235z', '8s369
 const WINDOWS = [[1280, 720], [1280, 600], [844, 390], [844, 340], [726, 319], [667, 331]] as const;
 
 const sign = (page: Page) => page.getByTestId('furiten');
+/** 振聴 as the brush writing has it. tests/unit/calligraphy.test.ts looks at the shape itself. */
+const SHAPE = / d="([^"]+)"/.exec(readFileSync(new URL('../../src/client/table/calligraphy/furiten-small.svg', import.meta.url), 'utf8'))![1];
 
 /** Everything that the server sends to each window */
 function listen(context: BrowserContext): Map<Page, string[]> {
@@ -163,13 +166,14 @@ for (const [width, height] of WINDOWS)
       expect(Math.abs(label!.y + label!.height / 2 - tile!.y - tile!.height / 2), name).toBeLessThan(0.2);
       expect(label!.height / tile!.height, name).toBeGreaterThan(1.08);
       expect(label!.height / tile!.height, name).toBeLessThan(1.2);
-      const [first, second] = await Promise.all([0, 1].map(async (i) => (await sign(page).locator('span').nth(i).boundingBox())!));
-      expect(first!.y + first!.height).toBeLessThanOrEqual(second!.y + 0.1);
-      expect(first!.x).toBeCloseTo(second!.x, 1);
-      // The red leaves room on all sides.
-      expect(first!.width / label!.width, name).toBeLessThan(0.82);
-      expect((first!.height + second!.height) / label!.height, name).toBeLessThan(0.91);
-      expect(first!.height * 0.94, 'characters that can be read').toBeGreaterThanOrEqual(21);
+      // 振 above 聴, each in a square as wide as the drawing
+      const [square, ink] = await Promise.all(['.brush', 'path'].map(async (part) => (await sign(page).locator(part).boundingBox())!));
+      expect(square!.height / square!.width).toBeCloseTo(1984 / 1024, 2);
+      expect(square!.x + square!.width / 2).toBeCloseTo(label!.x + label!.width / 2, 1);
+      // The red leaves room on all sides of the ink.
+      expect(ink!.width / label!.width, name).toBeLessThan(0.82);
+      expect(ink!.height / label!.height, name).toBeLessThan(0.91);
+      expect(ink!.width, 'characters that can be read').toBeGreaterThanOrEqual(21);
       expect(await touched(page), name).toEqual([]);
       // The tiles to choose from, and a lifted first tile, unless a riichi has locked the hand
       const free = page.locator('.own-tile[aria-disabled="false"]').first();
@@ -322,20 +326,12 @@ made('nothing moves when it comes and goes, to the last pixel', async ({ page, o
   }
 });
 
-made('white characters of its own font stand on a red that runs from half transparent at the left to solid at the right', async ({ page, origin }) => {
-  const browser = await page.context().newCDPSession(page);
+made('white characters in brush writing stand on a red that runs from half transparent at the left to solid at the right', async ({ page, origin }) => {
   for (const [width, height] of [[1280, 720], [844, 390], [667, 331]] as const) {
     await page.setViewportSize({ width, height });
     await show(page, origin, paintedRoom({ ...POSITIONS['your turn']!, furiten: true }));
     await still(page);
-    await browser.send('DOM.enable');
-    await browser.send('CSS.enable');
-    const { root } = await browser.send('DOM.getDocument');
-    const { nodeIds } = await browser.send('DOM.querySelectorAll', { nodeId: root.nodeId, selector: '.furiten span' });
-    for (const nodeId of nodeIds) {
-      const { fonts } = await browser.send('CSS.getPlatformFontsForNode', { nodeId });
-      expect(fonts.map(({ familyName, isCustomFont, glyphCount }) => `${familyName} ${isCustomFont} ${glyphCount}`)).toEqual(['Akakin Furiten true 1']);
-    }
+    expect(await sign(page).locator('svg').evaluateAll((all) => all.map((svg) => svg.outerHTML.match(/ d="([^"]+)"/)![1]))).toEqual([SHAPE]);
     // The same picture on black and on white felt tells how much of the felt is seen through the sign.
     const { x, y, width: w, height: h } = (await sign(page).boundingBox())!;
     const clip = { x: Math.ceil(x), y: Math.ceil(y), width: Math.floor(x + w) - Math.ceil(x), height: Math.floor(y + h) - Math.ceil(y) };
@@ -372,17 +368,6 @@ made('white characters of its own font stand on a red that runs from half transp
     for (const { dark: [red, green, blue] } of columns) expect(red!).toBeGreaterThan(4 * Math.max(green!, blue!));
     for (const share of white) expect(share, `${width}×${height}`).toBeGreaterThan(0.03);
   }
-  // Without a glyph, a browser would draw the empty box of the font. 聽 and 听 are other characters, and not in it.
-  const shapes = await page.evaluate(() => {
-    const pen = Object.assign(document.createElement('canvas'), { width: 100, height: 100 }).getContext('2d')!;
-    return [...'振聴聽听'].map((text) => {
-      pen.clearRect(0, 0, 100, 100);
-      pen.font = '80px "Akakin Furiten"';
-      pen.fillText(text, 5, 80);
-      return pen.canvas.toDataURL();
-    });
-  });
-  expect(new Set(shapes.slice(0, 3)).size).toBe(3);
 });
 
 made('it takes no click, and it comes without blinking, or at once for a player who asks for less motion', async ({ page, origin }) => {

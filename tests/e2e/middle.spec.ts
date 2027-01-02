@@ -1,4 +1,5 @@
 /** The middle of the table in positions that leave the least room. */
+import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { SEATS, positionOf, type Seat } from '../../src/shared/seats';
 import { WINDS, expect, test } from './fixtures';
@@ -198,53 +199,42 @@ test('your own name stands opposite the one at the top, beside your river, and t
   }
 });
 
-test('the table brings its own fonts for the winds, for the numbers and for the sign for furiten', async ({ page, origin }) => {
-  await paint(page, origin, {});
-  const loaded = await page.evaluate(() => [...document.fonts].filter((font) => font.status === 'loaded').map((font) => font.family.replaceAll('"', '')));
-  expect(loaded.sort()).toEqual(['Akakin Furiten', 'Akakin Text', 'Akakin Winds']);
-  await expect(page.locator('.wind-tag').first()).toHaveCSS('font-family', /^"?Akakin Winds/);
+test('the table brings its own font for the numbers, and needs none for the winds and the sign for furiten', async ({ page, origin }) => {
+  await paint(page, origin, { furiten: true });
+  const loaded = await page.evaluate(() => [...document.fonts].map((font) => `${font.family.replaceAll('"', '')} ${font.status}`));
+  expect(loaded).toEqual(['Akakin Text loaded']);
   await expect(page.locator('.points').first()).toHaveCSS('font-family', /^"?Akakin Text/);
 });
 
-test('東, 南, 西 and 北 are drawn with the font of the table and not with one of the system, on the table and in a result', async ({ page, origin }) => {
-  const browser = await page.context().newCDPSession(page);
-  /** The fonts that the browser has really used for each of these texts */
-  const fontsOf = async (selector: string) => {
-    await browser.send('DOM.enable');
-    await browser.send('CSS.enable');
-    const { root } = await browser.send('DOM.getDocument');
-    const { nodeIds } = await browser.send('DOM.querySelectorAll', { nodeId: root.nodeId, selector });
-    const texts = await page.locator(selector).allTextContents();
-    const used = await Promise.all(nodeIds.map((nodeId) => browser.send('CSS.getPlatformFontsForNode', { nodeId })));
-    return Object.fromEntries(texts.map((text, i) => [text, used[i]!.fonts.map(({ familyName, isCustomFont, glyphCount }) => `${familyName} ${isCustomFont} ${glyphCount}`)]));
-  };
-  const own = Object.fromEntries(WINDS.map((wind) => [wind, ['Akakin Winds true 1']]));
+/** The shape of a file in the folder of the brush writing */
+const shapeOf = (file: string) => /<path d="([^"]+)"/.exec(readFileSync(new URL(`../../src/client/table/calligraphy/${file}.svg`, import.meta.url), 'utf8'))![1]!;
+const FILES = ['east', 'south', 'west', 'north'];
+
+test('東, 南, 西 and 北 are drawn with the brush writing and in the color of their place, on the table and in a result', async ({ page, origin }) => {
+  const own = Object.fromEntries(WINDS.map((wind, i) => [wind, shapeOf(`${FILES[i]}-small`)]));
+  expect(new Set(Object.values(own)).size).toBe(4);
+  const drawn = (selector: string) =>
+    page.locator(selector).evaluateAll((tags) => tags.map((tag) => {
+      const path = tag.querySelector('svg path')!, { width, height } = path.getBoundingClientRect();
+      return { text: tag.textContent!, shape: path.getAttribute('d'), colored: getComputedStyle(path).fill === getComputedStyle(tag).color, seen: width > 9 && height > 9 };
+    }));
   await paint(page, origin, {});
-  expect(await fontsOf('.player .wind-tag')).toEqual(own);
+  const table = await drawn('.player .wind-tag');
+  expect(table.map(({ text }) => text).sort()).toEqual([...WINDS].sort());
   await show(page, origin, roomOf(RESULTS['a win with everything']!()));
-  expect(await fontsOf('.purse .wind-tag')).toEqual(own);
-  // Without any font for a character, a browser draws the empty box of the first one. So no wind may look like a character that the font lacks.
-  const shapes = await page.evaluate((texts) => {
-    const canvas = Object.assign(document.createElement('canvas'), { width: 100, height: 100 }), pen = canvas.getContext('2d')!;
-    return texts.map((text) => {
-      pen.clearRect(0, 0, 100, 100);
-      pen.font = '80px "Akakin Winds"';
-      pen.fillText(text, 5, 80);
-      return canvas.toDataURL();
-    });
-  }, [...WINDS, '中']);
-  expect(new Set(shapes).size).toBe(5);
+  const result = await drawn('.purse .wind-tag');
+  expect(new Set(result.map(({ text }) => text)).size).toBe(4);
+  for (const one of [...table, ...result]) expect(one, one.text).toEqual({ text: one.text, shape: own[one.text], colored: true, seen: true });
 });
 
-test('東 looks as large as the other winds: its ink reaches as far, not only its longest strokes', async ({ page, origin }) => {
-  await paint(page, origin, {});
-  const reach = await page.evaluate(async (texts) => {
-    await document.fonts.load('200px "Akakin Winds"', texts.join(''));
+test('東 looks as large as the other winds: its ink reaches as far, not only its longest strokes', async ({ page }) => {
+  const reach = await page.evaluate((shapes) => {
     const pen = Object.assign(document.createElement('canvas'), { width: 300, height: 300 }).getContext('2d', { willReadFrequently: true })!;
-    return texts.map((text) => {
+    return shapes.map((shape) => {
+      pen.resetTransform();
       pen.clearRect(0, 0, 300, 300);
-      pen.font = '200px "Akakin Winds"';
-      pen.fillText(text, 20, 230);
+      pen.setTransform(300 / 1024, 0, 0, 300 / 1024, 0, 0);
+      pen.fill(new Path2D(shape));
       const { data } = pen.getImageData(0, 0, 300, 300);
       // How far the ink is from its own centre on average, across and down
       let n = 0, x = 0, y = 0, xx = 0, yy = 0;
@@ -254,7 +244,7 @@ test('東 looks as large as the other winds: its ink reaches as far, not only it
       }
       return Math.sqrt(Math.sqrt(xx / n - (x / n) ** 2) * Math.sqrt(yy / n - (y / n) ** 2));
     });
-  }, [...WINDS]);
+  }, FILES.map((file) => shapeOf(`${file}-small`)));
   const [east, ...others] = reach as [number, ...number[]];
   expect(east / Math.min(...others)).toBeGreaterThan(0.97);
   expect(east / Math.max(...others)).toBeLessThan(1.03);

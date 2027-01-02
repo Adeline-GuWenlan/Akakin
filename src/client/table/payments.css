@@ -9,7 +9,7 @@
   background: linear-gradient(#0f2a3c, #0a1d2b); border: 1px solid #c9a25859; border-radius: 10px; }
 .purse.from { grid-column: 1; }
 .purse.to { grid-column: 3; border: 2px solid #d5ab55; box-shadow: 0 0 14px #d5ab5540; }
-.purse .wind-tag { grid-area: 1 / 1 / 5; font-size: 32px; }
+.purse .wind-tag { grid-area: 1 / 1 / 5; font-size: 40px; }
 .purse .who { grid-area: 2 / 2; font-size: 16px; line-height: 20px; white-space: nowrap; }
 .purse .amounts { grid-area: 3 / 2 / 4 / 4; display: flex; align-items: baseline; gap: 10px; line-height: 23px; }
 /* As wide as nearly all points, so that the chips stand still while the points count. */
@@ -17,7 +17,9 @@
 .purse .chips { font-size: 17px; }
 .you-tag { grid-area: 2 / 3; padding: 0 8px; border-radius: 8px; background: var(--kin); color: #241a06; font-size: 13px; font-weight: 700; line-height: 17px; }
 /* One who stands beside several payments, or alone beside one, has the room for large words. */
-.purse.large .wind-tag { font-size: 48px; }
+.purse.large .wind-tag { font-size: 60px; }
+/* The square of a wind has an empty edge, which takes no room here. */
+.purse .brush { margin: -0.1em; }
 .purse.large .who { font-size: 21px; line-height: 28px; }
 .purse.large .amounts { line-height: 38px; }
 .purse.large .points { font-size: 34px; }

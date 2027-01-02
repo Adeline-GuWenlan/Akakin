@@ -546,6 +546,11 @@ for (const pattern of ['pine-bough', 'inden', 'kumiko'])
         await paint(page, origin, { ...POSITIONS['large numbers']!, riichi: [null, null, null, null] });
         const words = await page.evaluate(() =>
           [...document.querySelectorAll('.points, .chips, .hand-name, .remaining strong, .player .wind-tag')].map((element) => {
+            const drawing = element.querySelector('path');
+            if (drawing) {
+              const { x, y, width, height } = drawing.getBoundingClientRect();
+              return { name: element.textContent!, color: getComputedStyle(drawing).fill, box: [x, y, width, height] };
+            }
             const text = document.createRange();
             text.selectNode([...element.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim())!);
             const { x, y, width, height } = text.getBoundingClientRect();

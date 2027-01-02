@@ -38,7 +38,7 @@ html:has(.viewport.small) { overflow: hidden; overscroll-behavior: none; }
 .phone .numbers.long:is(.top, .bottom) { gap: 4px; }
 .phone .numbers.long :is(.points, .chips) { font-size: max(12px, var(--digits) - 2px); }
 .phone .chip { width: 9px; height: 9px; border-width: 2px; }
-.phone .player .wind-tag { --in: calc(var(--corner) * 0.4); left: var(--centre-x); font-size: calc(var(--corner) * 0.59);
+.phone .player .wind-tag { --in: calc(var(--corner) * 0.4); left: var(--centre-x); font-size: calc(var(--corner) * 0.77);
   transform: translate(-50%, -50%) translate(calc(var(--at-x) * (var(--middle-width) / 2 - var(--in))), calc(var(--at-y) * (var(--middle-height) / 2 - var(--in)))) rotate(var(--turn, 0deg)); }
 .phone .player .wind-tag.bottom { --at-x: -1; --at-y: 1; }
 .phone .player .wind-tag.right { --at-x: 1; --at-y: 1; }
@@ -200,7 +200,7 @@ html:has(.viewport.small) { overflow: hidden; overscroll-behavior: none; }
 .phone .purse { padding: 0 5px 0 7px; gap: 0 5px; border-radius: 7px; }
 /* The wind stands beside the name only, because the points need the width. */
 .phone .purse.to { border-width: 1.5px; }
-.phone .purse .wind-tag { grid-area: 2 / 1; font-size: 16px; }
+.phone .purse .wind-tag { grid-area: 2 / 1; font-size: 20px; }
 .phone .purse .who { font-size: 12.5px; line-height: 16px; }
 .phone .purse .amounts { grid-column: 1 / -1; gap: 4px; line-height: 16px; }
 .phone .purse .points { font-size: 15px; }

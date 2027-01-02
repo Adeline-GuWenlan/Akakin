@@ -1,5 +1,4 @@
-/* The winds are in the slender gold style, 瘦金体. The digits and letters are slender too. scripts/make-fonts.py makes both fonts. */
-@font-face { font-family: 'Akakin Winds'; src: url('./fonts/winds.woff2') format('woff2'); font-display: swap; }
+/* The digits and letters are slender, to go with the brush writing of the winds (Brush.tsx). scripts/make-font.py makes the font. */
 @font-face { font-family: 'Akakin Text'; src: url('./fonts/text.woff2') format('woff2'); font-display: swap; }
 
 /* The table is drawn for 1280×720 and scaled as a whole (Table.tsx), so all sizes here are plain pixels. */
