@@ -42,5 +42,5 @@ export function AiSetup({ room }: Pick<Props, 'room'>) {
 export const aiStopped = (room: RoomView): boolean => room.ai === 'stopped' && room.seats.some((seat) => seat.ai);
 
 export function AiStopped() {
-  return <p role="status">The AI does not answer and is being restarted. Until then it passes and discards what it draws.</p>;
+  return <p role="status">The AI does not answer. It is being restarted.</p>;
 }
