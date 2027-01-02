@@ -6,7 +6,7 @@ import { roundLabel } from '../../shared/names';
 import { nameOf, type RoomView, type TableView } from '../../shared/protocol';
 import { SEATS, positionOf, type Seat } from '../../shared/seats';
 import { useLook } from '../look';
-import { AiStopped } from '../Ai';
+import { AiStopped, aiStopped } from '../Ai';
 import type { Session, SessionState } from '../session';
 import { SeatLinkPanel } from '../ShareLink';
 import { FinalScreen } from './Final';
@@ -290,7 +290,7 @@ function Messages({ session, state, room }: { session: Session; state: SessionSt
   return (
     <div className="messages">
       {!online && <p role="status">Reconnecting… The clock goes on. If it takes long, ask the host for a new link.</p>}
-      <AiStopped room={room} />
+      {aiStopped(room) && <AiStopped />}
       {notice && <p role="alert">{notice}</p>}
     </div>
   );

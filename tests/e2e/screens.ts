@@ -120,13 +120,18 @@ export const standings = (): MatchState => {
 };
 
 const seat = (at: number, more: Partial<SeatSummary> = {}): SeatSummary => ({ seat: at as 0, name: LONG[at]!, ai: false, ready: false, connected: true, host: at === 0, newLinks: 0, ...more });
+const ai = (at: number) => seat(at, { name: `AI ${at}`, ai: true, ready: true });
 const free = (at: number) => seat(at, { name: null, connected: false });
 
-const lobby = (you: RoomView['you'], seats: SeatSummary[], more: Partial<RoomView> = {}): RoomView => ({ ...paintedRoom({}), phase: 'lobby', players: null, mayRenew: false, table: null, you, seats, ...more });
+const lobby = (you: RoomView['you'], seats: SeatSummary[], more: Partial<RoomView> = {}): RoomView => ({ ...paintedRoom({}), phase: 'lobby', players: null, mayRenew: false, ai: you === 0 ? 'ready' : null, table: null, you, seats, ...more });
 
 export const ROOMS: Record<string, () => RoomView> = {
   'a visitor joins': () => lobby(null, [seat(0), free(1), free(2), free(3)]),
   'the host alone': () => lobby(0, [seat(0), free(1), free(2), free(3)]),
+  'the host without an AI': () => lobby(0, [seat(0), free(1), free(2), free(3)], { ai: 'missing' }),
+  'the host without an AI, and friends': () => lobby(0, [seat(0), seat(1), seat(2, { connected: false }), free(3)], { ai: 'missing' }),
+  'the host with AIs': () => lobby(0, [seat(0), ai(1), ai(2), free(3)]),
+  'the host with an AI that has stopped': () => lobby(0, [seat(0), ai(1), ai(2), ai(3)], { ai: 'stopped' }),
   'a visitor of a full room': () => lobby(null, SEATS.map((at) => seat(at, { ready: at < 2 }))),
   'a visitor of an almost full room': () => lobby(null, [seat(0, { ready: true }), seat(1, { ready: true }), seat(2), free(3)]),
   'the host starts': () => lobby(0, SEATS.map((at) => seat(at, { ready: true }))),

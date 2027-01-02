@@ -84,8 +84,8 @@ plain('without an AI the buttons are there but do nothing, and the host reads wh
   await room(host, origin);
   await expect(add(host)).toHaveCount(3);
   for (const button of await add(host).all()) await expect(button).toBeDisabled();
-  await expect(host.getByText('To add an AI, first set it up on the computer that runs the game')).toBeVisible();
-  const link = host.getByRole('link', { name: 'how to do it' });
+  const link = host.getByRole('link', { name: 'No AI is set up yet. How to do it' });
+  await expect(link).toBeVisible();
   const heading = (await link.getAttribute('href'))!.split('#')[1]!;
   expect(readFileSync('README.md', 'utf8').split('\n').filter((line) => line.startsWith('## ')).map((line) => line.slice(3).toLowerCase().replaceAll(' ', '-'))).toContain(heading);
 
@@ -93,7 +93,7 @@ plain('without an AI the buttons are there but do nothing, and the host reads wh
   await friend.goto(host.url());
   await joinAs(friend, 'Mina');
   await expect(add(friend)).toHaveCount(0);
-  await expect(friend.getByText('To add an AI')).toHaveCount(0);
+  await expect(friend.getByText('No AI is set up')).toHaveCount(0);
 });
 
 plain('a folder without the AI is named in the terminal, and the game runs', async () => {
@@ -155,6 +155,7 @@ test('the host is told at the table when the AI does not answer, and nobody else
       await friend.goto(host.url());
       await joinAs(friend, 'Mina');
       await add(host).first().click();
+      await expect(add(host)).toHaveCount(1);
       await add(host).click();
       await expect(host.getByText('The AI does not answer')).toBeVisible();
       await press(host, 'Ready');
