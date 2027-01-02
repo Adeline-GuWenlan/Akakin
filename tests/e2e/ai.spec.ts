@@ -113,6 +113,8 @@ test('after a match a friend leaves, an AI takes the seat, and all AIs want a re
       await friend.goto(host.url());
       await joinAs(friend, 'Mina');
       await add(host).first().click();
+      // The box of the first one has to lose its button, or there are still two.
+      await expect(add(host)).toHaveCount(1);
       await add(host).click();
       await press(host, 'Ready');
       await press(friend, 'Ready');
