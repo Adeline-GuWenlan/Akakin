@@ -7,17 +7,35 @@ const MODES = ['ask', 'auto', 'off'];
 const FETCH_MS = 8_000;
 const SHOWN = 5;
 
+const GAME = {
+  name: 'Akakin',
+  /** If one of these is new, `install` has to run. */
+  needs: ['package-lock.json'],
+  install: npmInstall,
+  byHand: 'npm install',
+};
+/** The AI beside the game (`AKAKIN_AI`). It has to know the rules of the game that it plays, so both are brought up to date together. */
+export const AI = {
+  name: 'the AI',
+  needs: ['requirements-play.txt', 'native/akakin.patch', 'scripts/setup.sh', 'scripts/setup_play.sh'],
+  install: (root) => shown('bash', ['scripts/setup_play.sh'], { cwd: root }),
+  byHand: 'bash scripts/setup_play.sh',
+};
+
 /**
  * Bring the clone in `root` up to date. Whatever goes wrong before anything has changed, the game still starts with the
- * version that is there. Only a failed `npm install` throws, because the new version may not run without it.
+ * version that is there. Only a failed installation throws, because the new version may not run without it.
  */
 export async function update({
   root = fileURLToPath(new URL('..', import.meta.url)),
   env = process.env,
   log = console.log,
   ask = process.stdin.isTTY && process.stdout.isTTY ? askPlayer : null,
-  install = npmInstall,
+  program = GAME,
+  install = program.install,
 } = {}) {
+  const { name, needs, byHand } = program;
+  const its = name === GAME.name ? '' : ` of ${name}`;
   const git = (...args) => run('git', args, { cwd: root, env });
   const read = async (...args) => {
     const { ok, text } = await git(...args);
@@ -40,34 +58,34 @@ export async function update({
   const ssh = env.GIT_SSH_COMMAND || (await read('config', 'core.sshCommand')) || 'ssh';
   const quiet = { GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never', GIT_SSH_COMMAND: `${ssh} -o BatchMode=yes -o ConnectTimeout=5` };
   const fetched = await run('git', ['fetch', '--quiet', remote], { cwd: root, env: { ...env, ...quiet }, timeout: FETCH_MS });
-  if (!fetched.ok) return log('Could not look for a newer version. Starting the one you have.');
+  if (!fetched.ok) return log(`Could not look for a newer version${its}. Starting the one you have.`);
 
   const newer = Number(await read('rev-list', '--count', 'HEAD..@{upstream}'));
-  if (newer === 0) return log('This is the newest version.');
+  if (newer === 0) return log(`This is the newest version${its}.`);
   if (Number(await read('rev-list', '--count', '@{upstream}..HEAD')) > 0) {
-    return log('There is a newer version, but this copy has commits of its own. Combine them yourself with git pull.');
+    return log(`There is a newer version${its}, but this copy has commits of its own. Combine them yourself with git pull.`);
   }
   // Control characters in a commit message could change what the terminal shows.
   const changes = (await read('log', '--format=%s', 'HEAD..@{upstream}')).split('\n').map((line) => line.replace(/\p{Cc}/gu, ''));
-  log(`\nThere is a newer version of Akakin (${newer} ${newer === 1 ? 'change' : 'changes'}):`);
+  log(`\nThere is a newer version of ${name} (${newer} ${newer === 1 ? 'change' : 'changes'}):`);
   for (const line of changes.slice(0, SHOWN)) log(`  - ${line}`);
   if (newer > SHOWN) log(`  … and ${newer - SHOWN} more`);
 
   if (mode === 'ask') {
-    if (!ask) return log('Install it with: git pull && npm install');
+    if (!ask) return log(`Install it with: git pull && ${byHand}`);
     const answer = await ask('Update now? [Y]es, [n]o, [a]lways without asking: ');
     if (/^a/i.test(answer)) await git('config', 'akakin.update', 'auto');
     else if (!/^(y.*)?$/i.test(answer)) return log('Not updated.');
   }
 
-  const packages = () => read('rev-parse', 'HEAD:package-lock.json');
+  const packages = async () => (await Promise.all(needs.map((file) => read('rev-parse', `HEAD:${file}`)))).join();
   const before = await packages();
   // Only ever forward. Git refuses if that would overwrite a file that was changed here.
   const merged = await git('merge', '--ff-only', '--quiet', '@{upstream}');
   if (!merged.ok) return log(`Not updated. Git says:\n${merged.errors}\nStarting the version you have.`);
   if ((await packages()) !== before) {
     log('Installing packages…');
-    if (!(await install(root))) throw new Error('The packages of the new version are missing. Run "npm install", then "npm start" again.');
+    if (!(await install(root))) throw new Error(`The packages of the new version${its} are missing. Run "${byHand}"${its && ' in its folder'}, then "npm start" again.`);
   }
   log('Updated.');
 }
@@ -88,9 +106,13 @@ function run(command, args, { timeout, ...options }) {
   });
 }
 
-const npmInstall = (root) =>
+function npmInstall(root) {
+  return shown('npm', ['install', '--no-audit', '--no-fund'], { cwd: root, shell: process.platform === 'win32' });
+}
+
+const shown = (command, args, options) =>
   new Promise((resolve) => {
-    const child = spawn('npm', ['install', '--no-audit', '--no-fund'], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
+    const child = spawn(command, args, { ...options, stdio: 'inherit' });
     child.on('error', () => resolve(false));
     child.on('close', (code) => resolve(code === 0));
   });

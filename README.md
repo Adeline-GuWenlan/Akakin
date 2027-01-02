@@ -162,6 +162,7 @@ AKAKIN_AI=../AkakinAI npm start
 wants every rematch. **Remove** makes its seat free again. Chance decides where it sits, as for everybody.
 
 - **The buttons are grey?** Look at the terminal: it names what is missing. If it names nothing, `AKAKIN_AI` was not set.
+- **Updates:** with `AKAKIN_AI`, `npm start` also looks for [a newer version](#updates) of the AI, because it has to know the rules of your game. Update both.
 - **The weights are somewhere else?** Name the file: `AKAKIN_AI_MODEL=/path/to/model.pth`.
 - **"The AI does not answer"** is shown to the Host only. The program is then being started again. Until it is back, its seats pass and discard what they draw, and the
   match goes on.

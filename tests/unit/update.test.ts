@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { update, type UpdateOptions } from '../../scripts/update.mjs';
+import { AI, update, type UpdateOptions } from '../../scripts/update.mjs';
 
 /** Without the settings of whoever runs the tests, and without waiting for the disk. */
 const ENV = {
@@ -139,6 +139,20 @@ describe.concurrent('the update at the start', { timeout: LONG }, () => {
     const w = world();
     await w.publish('package-lock.json', '2', 'New packages');
     await expect(w.start('y', { install: async () => false })).rejects.toThrow('npm install');
+  });
+
+  test('the AI is updated in the same way, and installed again if something that it needs is new', async () => {
+    const w = world();
+    const start = () => w.start('y', { program: AI });
+    expect((await start()).said).toBe('This is the newest version of the AI.\n');
+    await w.publish('game.txt', 'new', 'Know the new rule');
+    const first = await start();
+    expect(first).toMatchObject({ asked: 1, installed: 0 });
+    expect(first.said).toContain('There is a newer version of the AI (1 change):\n  - Know the new rule\n');
+    await w.publish('requirements-play.txt', '2', 'New packages');
+    expect(await start()).toMatchObject({ asked: 1, installed: 1 });
+    await w.publish('requirements-play.txt', '3', 'Newer packages');
+    await expect(w.start('y', { program: AI, install: async () => false })).rejects.toThrow('"bash scripts/setup_play.sh" in its folder');
   });
 
   test('a copy without its own history is left alone', async () => {

@@ -1,9 +1,11 @@
 // The single startup command: offer a newer version, build when the sources changed, then serve. With the word `host`
 // (`npm run host`), src/server/main.ts also opens a public link.
-import { update } from './update.mjs';
+import { existsSync } from 'node:fs';
+import { AI, update } from './update.mjs';
 
 try {
   await update();
+  if (process.env.AKAKIN_AI && existsSync(process.env.AKAKIN_AI)) await update({ root: process.env.AKAKIN_AI, program: AI });
 } catch (error) {
   console.error(error.message);
   process.exit(1);
