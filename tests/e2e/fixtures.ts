@@ -1,8 +1,9 @@
 import { spawn } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test as base, expect, type BrowserContext, type Page } from '@playwright/test';
+import { aiProgram } from '../support/ai-program';
 
 export { expect };
 
@@ -27,10 +28,10 @@ export async function startServer(words: string[] = [], more: Record<string, str
   return { origin, env, output: () => output, stop, remove: () => rmSync(folder, { recursive: true, force: true }) };
 }
 
-/** A folder like that of the AI, with the program of the tests in it. `log` gets its process id and every line that it is sent. */
-export function fakeAi() {
+/** A folder like that of the AI, with the program of the tests in it. */
+export async function aiFolder() {
+  const { program, pids, close } = await aiProgram();
   const folder = mkdtempSync(join(tmpdir(), 'akakin-e2e-ai-'));
-  const log = join(folder, 'log');
   const put = (path: string, text = '') => {
     mkdirSync(dirname(join(folder, path)), { recursive: true });
     writeFileSync(join(folder, path), text);
@@ -38,9 +39,9 @@ export function fakeAi() {
   };
   put('scripts/serve.py');
   put('weights/model.pth');
-  const python = put('tools/play/bin/python', `#!/bin/sh\nexec "${process.execPath}" "${resolve('tests/support/fake-ai.mjs')}" "${log}"\n`);
+  const python = put('tools/play/bin/python', `#!/bin/sh\nexec ${[program.command, ...program.args].map((word) => `"${word}"`).join(' ')}\n`);
   chmodSync(python, 0o755);
-  return { folder, log, remove: () => rmSync(folder, { recursive: true, force: true }) };
+  return { folder, pids, remove: () => (rmSync(folder, { recursive: true, force: true }), close()) };
 }
 
 /** Each worker runs its own server. */

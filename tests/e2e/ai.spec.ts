@@ -1,8 +1,9 @@
 /** AI players in the room, at the table and after the match. A program of the tests plays for them (`tests/support/fake-ai.mjs`). */
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
+import { SCRIPT, alive } from '../support/ai-program';
 import { JUNK, type Deal } from '../support/deal';
-import { expect, fakeAi, joinAs, startServer, test as plain } from './fixtures';
+import { aiFolder, expect, joinAs, startServer, test as plain } from './fixtures';
 import { showAll, test } from './rigged';
 
 const names = (page: Page) => page.locator('.box h3');
@@ -19,18 +20,10 @@ async function room(page: Page, origin: string): Promise<void> {
 
 /** East feeds the thirteen orphans of South, and is bust. */
 const BUST: Deal = { hands: [JUNK[0], '19m19p19s1234567z', JUNK[2], '4z147m369p28s2356z'], draws: '9p' };
-const program = { command: process.execPath, args: ['tests/support/fake-ai.mjs'] };
+const program = { command: process.execPath, args: [SCRIPT] };
 
 plain('the host adds AIs with the real start command, plays with them, and the program ends with the server', async ({ context }) => {
-  const ai = fakeAi();
-  const pids = () => readFileSync(ai.log, 'utf8').split('\n').flatMap((line) => (line.startsWith('{"pid"') ? [(JSON.parse(line) as { pid: number }).pid] : []));
-  const alive = (pid: number) => {
-    try {
-      return process.kill(pid, 0);
-    } catch {
-      return false;
-    }
-  };
+  const ai = await aiFolder();
   // Once as Ctrl+C ends it, and once as a crash does.
   for (const signal of ['SIGINT', 'SIGKILL'] as const) {
     const server = await startServer([], { AKAKIN_AI: ai.folder });
@@ -72,7 +65,7 @@ plain('the host adds AIs with the real start command, plays with them, and the p
       await expect(host.getByTestId(`area-${you === 0 ? 1 : 0}`).getByRole('list').locator('[data-tile]').first()).toBeVisible({ timeout: 15_000 });
       await expect(host.getByText('The AI does not answer')).toHaveCount(0);
 
-      const pid = pids().at(-1)!;
+      const pid = ai.pids.at(-1)!;
       expect(alive(pid)).toBe(true);
       await server.stop(signal);
       await expect.poll(() => alive(pid)).toBe(false);
@@ -82,8 +75,8 @@ plain('the host adds AIs with the real start command, plays with them, and the p
       server.remove();
     }
   }
-  expect(new Set(pids()).size).toBe(2);
-  ai.remove();
+  expect(new Set(ai.pids).size).toBe(2);
+  await ai.remove();
 });
 
 plain('without an AI the buttons are there but do nothing, and the host reads what to do', async ({ context, origin }) => {
@@ -155,7 +148,7 @@ test('after a match a friend leaves, an AI takes the seat, and all AIs want a re
 test('the host is told at the table when the AI does not answer, and nobody else is', async ({ table }) => {
   const pages = await table.open([{ seed: 'stopped' }], {
     realTime: true,
-    ai: { command: process.execPath, args: ['tests/support/fake-ai.mjs', '', 'exit'] },
+    ai: { command: process.execPath, args: [SCRIPT, '', 'exit'] },
     seating: async (context, port) => {
       const [host, friend] = [await context.newPage(), await context.newPage()];
       await room(host, `http://localhost:${port}`);

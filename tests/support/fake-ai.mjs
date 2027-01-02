@@ -1,30 +1,35 @@
 /**
  * Stands in for the program of the AI. It speaks the protocol of docs/AI_CONNECTOR.md and plays a little like a person.
  *
- *     node fake-ai.mjs [log] [mode]
+ *     node fake-ai.mjs [port] [mode]
  *
- * It adds to `log` its own process id as `{ pid }`, then every line that it gets. The mode says what goes wrong:
+ * It tells whoever listens on that port its own process id as `{ pid }`, then every line that it gets. The mode says what goes wrong:
  * `silent` never answers, `deaf` is never ready, `old` knows other rules, `wrong` answers with an action that is not there, `error` with an
  * error, `babble` with something else than JSON, and `exit` ends at once.
  */
-import { appendFileSync } from 'node:fs';
+import { connect } from 'node:net';
 import { createInterface } from 'node:readline';
 
-const [log, mode] = process.argv.slice(2);
-const note = (line) => log && appendFileSync(log, `${line}\n`);
+const [port, mode] = process.argv.slice(2);
+const listener = port ? connect(Number(port), '127.0.0.1') : null;
+listener?.on('error', () => {});
+listener?.unref();
+const note = (line, done) => (listener ? listener.write(`${line}\n`, done) : done?.());
 const say = (line) => process.stdout.write(`${typeof line === 'string' ? line : JSON.stringify(line)}\n`);
 
 // Like the real one: Ctrl+C reaches it too, and it ends when its input does.
 process.on('SIGINT', () => {});
-note(JSON.stringify({ pid: process.pid }));
-if (mode === 'exit') process.exit(3);
-if (mode !== 'deaf') say({ ready: true, protocol: 1, rulesVersion: mode === 'old' ? 1 : 2, filter: 'none', model: 'fake' });
+// Its start is known before anybody can end it.
+note(JSON.stringify({ pid: process.pid }), () => {
+  if (mode === 'exit') process.exit(3);
+  if (mode !== 'deaf') say({ ready: true, protocol: 1, rulesVersion: mode === 'old' ? 1 : 2, filter: 'none', model: 'fake' });
+});
 
 const lines = createInterface({ input: process.stdin });
 lines.on('line', (line) => {
   note(line);
   const { id, view } = JSON.parse(line);
-  if (mode === 'silent' || mode === 'deaf') return;
+  if (['silent', 'deaf', 'exit'].includes(mode)) return;
   if (mode === 'wrong') return say({ id, action: 999 });
   if (mode === 'error') return say({ id, error: 'ValueError: the tile 5pr is not known' });
   if (mode === 'babble') return say('Traceback (most recent call last):');
