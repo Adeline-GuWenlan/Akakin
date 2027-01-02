@@ -6,6 +6,7 @@ import { kindLabel } from '../../shared/names';
 import { nameOf } from '../../shared/protocol';
 import type { Seat } from '../../shared/seats';
 import type { TableProps } from './Table';
+import { Brush } from './Brush';
 import { count, points } from './labels';
 import { paymentsOf, type Payment, type Settlement } from './settlement';
 import { useJump } from './steps';
@@ -86,7 +87,9 @@ function Purse({ room, table, result, seat, side, again, large, part, earlier, s
   const between = (now: number, change: number, unit: number) => now - Math.round((change * (1 - part)) / unit) * unit;
   return (
     <div className={`purse ${side}${you ? ' you' : ''}${again ? ' again' : ''}${large ? ' large' : ''}`} style={style} data-testid={again ? undefined : `purse-${seat}`}>
-      <span className="wind-tag">{kindLabel(table.players[seat]!.wind)}</span>
+      <span className="wind-tag">
+        <Brush text={kindLabel(table.players[seat]!.wind)} />
+      </span>
       <span className="who" title={nameOf(room, seat)}>
         {nameOf(room, seat)}
       </span>

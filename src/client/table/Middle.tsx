@@ -3,6 +3,7 @@ import { handName, kindLabel } from '../../shared/names';
 import { nameOf, type RoomView, type TableView } from '../../shared/protocol';
 import { SEATS, positionOf, type Seat } from '../../shared/seats';
 import { NewLinkButton } from '../ShareLink';
+import { Brush } from './Brush';
 import { Look } from './Look';
 import type { TableProps } from './Table';
 import { count, points } from './labels';
@@ -55,7 +56,7 @@ export function Player({ session, state, room, table, seat }: TableProps & { sea
         <NewLinkButton session={session} state={state} room={room} seat={seat} />
       </div>
       <p className={`wind-tag ${position}${table.dealer === seat ? ' dealer' : ''}`} data-testid={`wind-${seat}`} data-active={active}>
-        {kindLabel(player.wind)}
+        <Brush text={kindLabel(player.wind)} />
       </p>
       <p className={`numbers ${position}${`${points(player.points)}${points(player.chips)}`.length > 9 ? ' long' : ''}`}>
         <strong className="points">{points(player.points)}</strong>
