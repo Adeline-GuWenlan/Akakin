@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { RULES } from '../engine/scoring/config';
 import { NAME_MAX, type RoomView, type SeatSummary } from '../shared/protocol';
 import { SEATS, STARTING_WINDS } from '../shared/seats';
-import { AiButton, AiSetup, AiStopped } from './Ai';
+import { AiButton, AiSetup, AiStopped, aiStopped } from './Ai';
 import { cleanName } from './name';
 import { NewLinkButton, SeatLinkPanel, ShareLink } from './ShareLink';
 import type { Session, SessionState } from './session';
@@ -43,8 +43,6 @@ export function RoomScreen({ session, state, room }: Props) {
       </div>
       {!playing && (
         <>
-          <AiSetup room={room} />
-          <AiStopped room={room} />
           <Start session={session} state={state} room={room} />
           <div className="recorded">
             <p>
@@ -103,6 +101,7 @@ function Box({ seat, session, state, room }: Props & { seat: SeatSummary }) {
         </ul>
       )}
       {lobby && seat.name !== null && <p className="readiness">{seat.ready ? 'Ready' : 'Not ready'}</p>}
+      {room.boxes.find((place) => room.seats[place]!.name === null) === seat.seat && <AiSetup room={room} />}
       <div className="does">
         <NewLinkButton session={session} state={state} room={room} seat={seat.seat} />
         <AiButton session={session} state={state} room={room} seat={seat} />
@@ -141,7 +140,7 @@ function Start({ session, state, room }: Props) {
           Start match
         </button>
       )}
-      <p>Seats are drawn when the match starts.</p>
+      {aiStopped(room) ? <AiStopped /> : <p>Seats are drawn when the match starts.</p>}
     </div>
   );
 }

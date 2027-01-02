@@ -7,7 +7,6 @@ import { applyAction, createMatch } from '../../src/engine/match';
 import type { TileId } from '../../src/engine/tiles';
 import type { MatchState } from '../../src/engine/types';
 import { viewFor } from '../../src/engine/view';
-import type { Question } from '../../src/server/ai';
 import { systemTime, type TimeSource } from '../../src/server/clock';
 import type { HubOptions } from '../../src/server/hub';
 import { matchLog, type HandNotes, type RecordMatch } from '../../src/server/match-log';
@@ -15,6 +14,7 @@ import { exportMatch, parseMatch, replay, summary } from '../../src/server/match
 import type { SeatOrder } from '../../src/server/room';
 import { RIICHI_DISCARD_MS, type RoomView } from '../../src/shared/protocol';
 import { SEATS, type Seat } from '../../src/shared/seats';
+import { aiProgram, alive } from '../support/ai-program';
 import { checkText } from '../support/leaks';
 import { seededRandom, sensible } from '../support/players';
 import { FakeTime } from '../support/time';
@@ -40,32 +40,14 @@ function folder(): string {
   return path;
 }
 
-/** A server whose AI behaves as `mode` says. `lines` reads what the program has got so far, and `pids` are its starts. */
+/** A server whose AI behaves as `mode` says. */
 async function start(mode = 'plays', options: HubOptions = {}) {
-  const log = join(folder(), 'log');
-  const read = (): Record<string, unknown>[] => {
-    try {
-      return readFileSync(log, 'utf8').trimEnd().split('\n').map((line) => JSON.parse(line) as Record<string, unknown>);
-    } catch {
-      return [];
-    }
-  };
-  const server = await Server.start({ ai: { command: process.execPath, args: ['tests/support/fake-ai.mjs', log, mode] }, aiPause: () => 0, ...options });
-  closing.push(() => server.stop());
-  return {
-    server,
-    questions: () => read().filter((line) => 'view' in line) as unknown as (Question & { id: number })[],
-    pids: () => read().flatMap((line) => (typeof line.pid === 'number' ? [line.pid] : [])),
-  };
+  const { program, pids, questions, close } = await aiProgram(mode);
+  const server = await Server.start({ ai: program, aiPause: () => 0, ...options });
+  closing.push(close, () => server.stop());
+  return { server, pids, questions };
 }
 
-const alive = (pid: number) => {
-  try {
-    return process.kill(pid, 0);
-  } catch {
-    return false;
-  }
-};
 const eventually = (check: () => void) => expect.poll(() => (check(), true), { timeout: 8_000, interval: 20 }).toBe(true);
 
 const names = (w: Window) => w.room!.boxes.map((seat) => w.room!.seats[seat]!.name);
@@ -111,7 +93,7 @@ describe('the room', () => {
     visitor.send({ v: 1, type: 'watch_room', roomId });
     await visitor.next('room');
     expect([host, guest, visitor].map((w) => w.room!.ai)).toEqual(['ready', null, null]);
-    expect(pids()).toEqual([]);
+    expect(pids).toEqual([]);
 
     await addAi(host);
     for (const w of [host, guest, visitor]) {
@@ -129,7 +111,7 @@ describe('the room', () => {
     await guest.until(() => names(guest).join() === 'P0,Guest,Friend,', 'the free seat');
     await addAi(host);
     expect(names(host)).toEqual(['P0', 'Guest', 'Friend', 'AI 1']);
-    await eventually(() => expect(pids()).toHaveLength(1));
+    await eventually(() => expect(pids).toHaveLength(1));
   });
 
   test('nobody else can add or remove one, and nobody gets the seat of one', async () => {
@@ -251,7 +233,6 @@ test('one person and three AIs play a match and a rematch: the draw moves them, 
   host.socket.on('message', (data) => texts.push(data.toString()));
 
   const people: Seat[] = [];
-  const counts: number[] = [];
   for (const round of [0, 1]) {
     // The AIs want a rematch without being asked.
     await host.until(() => host.room!.phase !== 'table' && host.room!.seats.filter((s) => s.ready).length === 3, 'three ready AIs');
@@ -260,13 +241,12 @@ test('one person and three AIs play a match and a rematch: the draw moves them, 
     expect(host.room!.ai).toBe('ready');
     expect(host.room!.seats.map((s) => s.ai)).toEqual(SEATS.map((seat) => seat !== host.seat));
     await play(host, round + 1);
-    counts.push(questions().length);
   }
   // First P0 sat in place 0, and after the first match in place 1.
   expect(people).toEqual([1, 0]);
-  expect(pids()).toHaveLength(1);
+  expect(pids).toHaveLength(1);
 
-  const asked = questions();
+  let others = questions.length;
   const matches = seeds.map((seed, i) => statesOf(seed, played[i]!, people[i]!));
   for (const [i, states] of matches.entries()) {
     expect(states.at(-1)!.final).toEqual(i === 1 ? host.room!.table!.final : expect.anything());
@@ -284,7 +264,9 @@ test('one person and three AIs play a match and a rematch: the draw moves them, 
       }
       before = state;
     }
-    const mine = asked.slice(i === 0 ? 0 : counts[0]!, counts[i]);
+    const deals = new Set(states.map((state) => viewFor(state, 0).shuffleId));
+    const mine = questions.filter(({ view }) => deals.has(view.shuffleId));
+    others -= mine.length;
     expect(mine.length).toBeGreaterThan(100);
     const open = new Set<number>();
     for (const question of mine) {
@@ -304,6 +286,8 @@ test('one person and three AIs play a match and a rematch: the draw moves them, 
     }
     expect(open.size).toBe(mine.length);
   }
+
+  expect(others).toBe(0);
 
   // The person got every view of their own seat and nothing else, in each match.
   const epochs = [[1, 2], [3, 4]];
@@ -368,7 +352,7 @@ describe('the pause', () => {
     await begin(host);
     host.act({ type: 'play', decision: host.room!.table!.decision!.id, action });
     await host.until(() => host.room!.table!.players[0]!.discards.length === 1, 'the discard');
-    await eventually(() => expect(questions().map(({ view }) => view.you)).toEqual([1, 2]));
+    await eventually(() => expect(questions.map(({ view }) => view.you)).toEqual([1, 2]));
     const { length } = host.log;
     time.advance(1_199);
     await moment();
@@ -388,7 +372,7 @@ describe('the pause', () => {
     await begin(host);
     host.act({ type: 'play', decision: host.room!.table!.decision!.id, action });
     await guest.until(() => !!guest.room!.table?.decision, 'the choice of the guest');
-    await eventually(() => expect(questions().map(({ view }) => view.you)).toEqual([3]));
+    await eventually(() => expect(questions.map(({ view }) => view.you)).toEqual([3]));
     await moment();
     const lengths = [host.log.length, guest.log.length];
     // The first question of this program gets a pass.
@@ -425,7 +409,7 @@ describe('a program that fails', () => {
     const told = (w: Window) => new Set(w.log.flatMap((m) => (m.type === 'room' ? [m.room.ai] : [])));
     expect(told(host)).toContain('stopped');
     expect(told(guest)).toEqual(new Set([null]));
-    expect(pids().length).toBeGreaterThan(1);
+    expect(pids.length).toBeGreaterThan(1);
   });
 
   test('one that never gets ready: the match does not wait longer than the clock', async () => {
@@ -446,12 +430,12 @@ describe('a program that fails', () => {
     await addAi(host, 3);
     await begin(host);
     await play(host, 1, (room) => room.table!.players.some((player) => player.discards.length >= 3));
-    process.kill(pids()[0]!, 'SIGKILL');
+    process.kill(pids[0]!, 'SIGKILL');
     await host.until(() => host.room!.ai === 'stopped', 'the line for the host');
-    const before = questions().length;
-    await play(host, 2, (room) => room.ai === 'ready' && questions().length > before + 5);
-    expect(pids()).toHaveLength(2);
-    expect(alive(pids()[0]!)).toBe(false);
+    const before = questions.length;
+    await play(host, 2, (room) => room.ai === 'ready' && questions.length > before + 5);
+    expect(pids).toHaveLength(2);
+    expect(alive(pids[0]!)).toBe(false);
     // Nobody lost the match or a turn: the same one goes on to its end.
     await play(host, 3);
     expect(hands.length).toBeGreaterThan(3);
@@ -462,9 +446,9 @@ describe('a program that fails', () => {
   test('it ends with the server', async () => {
     const { server, pids } = await start();
     await addAi(await server.create());
-    await eventually(() => expect(pids()).toHaveLength(1));
-    expect(alive(pids()[0]!)).toBe(true);
+    await eventually(() => expect(pids).toHaveLength(1));
+    expect(alive(pids[0]!)).toBe(true);
     await server.app.close();
-    await eventually(() => expect(alive(pids()[0]!)).toBe(false));
+    await eventually(() => expect(alive(pids[0]!)).toBe(false));
   });
 });

@@ -1,6 +1,6 @@
 # Match log and training data
 
-The server records every match, so that it can be played again exactly, and so that one match gives the data of four players.
+The server records every match, so that it can be played again exactly, and so that one match gives the data of four players, people or [AIs](AI_CONNECTOR.md).
 This page specifies both formats: the [log](#the-log) on the host's computer, and the [export](#the-export) for training.
 
 ## Commands
@@ -55,6 +55,7 @@ A write that fails does not stop the game. The next one then writes the whole fi
 | `time` | When the match started, in UTC |
 | `room`, `match` | The room, and the number of the match in it, from 1 |
 | `names` | The four players by seat |
+| `ai` | By seat, whether an AI played it. Since 2027-01-01. Matches without it had none |
 | `extraRound` | Whether an extra round follows if nobody has 30,000 points at the end. Since version 2 of the rules |
 | `timeLimit` | The time that the room had, in whole seconds: `action` for each decision, and `reserve` for each seat in a whole hand. Since 2026-12-31. Matches without it had 5 + 20 |
 
@@ -75,7 +76,8 @@ has no action. `by` is one of these:
 | `by` | Who made the action |
 | --- | --- |
 | `player` | The player's window. That includes the switches such as Auto discard: they press the buttons, and the server cannot tell |
-| `clock` | The server, because the time was up |
+| `ai` | An AI. Since 2027-01-01 |
+| `clock` | The server, because the time was up, or because an AI did not answer |
 | `riichi` | The server, after a riichi: the only possible discard |
 | `maneman` | The server, which claims a Maneman right after the discard that finishes it. `ms` is 0. If somebody can win on that discard, their `ron` or `pass` comes after it, and a Ron goes first |
 
@@ -124,7 +126,7 @@ made. A hand that was not finished is left out.
 | `events` | What everybody could see, in order: see below |
 | `result` | What the result screen shows. **Nobody knew it during the hand** |
 
-**`type: 'decision'`**: one for each decision that a seat made, or that the clock made for it. A choice between several players' claims gives one record for each
+**`type: 'decision'`**: one for each decision that a person or an AI made, or that the clock made for the seat. A choice between several players' claims gives one record for each
 seat that answered.
 
 | Field | Meaning |
@@ -133,7 +135,7 @@ seat that answered.
 | `events` | How many of the hand's `events` had happened. `events.slice(0, n)` is the public past |
 | `view` | What the player's window got: `SeatView` of `src/engine/view.ts`, but without `furiten`. That follows from the hand, the discards and the events |
 | `choice` | The index of the chosen action in `view.decision.actions`, which are all legal actions |
-| `by` | `player`, or `clock` if the time was up. Leave out `clock` to learn from people |
+| `by` | `player`, `ai`, or `clock` if the time was up or an AI did not answer. Take only `player` to learn from people |
 | `outcome` | `points` and `chips`: the change over the whole hand for this seat, its own riichi bet included. `place` and `total` at the end of the match, or null if it was not finished. **Not known to the seat** |
 
 The changes of all hands add up to the points and chips at the end. `total` also has the place bonus, the oka, the sticks left on

@@ -4,7 +4,7 @@ A four-player Akakin Mahjong client. One player's computer runs the game. Everyb
 that computer or anywhere else.
 
 It plays complete matches: every call, Riichi and Open Riichi, a clock with the time you choose, full scoring with chips,
-final placements and a rematch.
+final placements and a rematch. [Computer players](#playing-with-an-ai) can take free seats.
 
 ![The table during a hand](docs/table.png)
 
@@ -14,6 +14,8 @@ final placements and a rematch.
 2. [Several computers, anywhere](#2-several-computers-anywhere): friends join with one link
 3. [Two people with two hands each](#3-two-people-with-two-hands-each)
 4. [Playing again another day](#4-playing-again-another-day)
+
+Fewer than four people? [Add an AI](#playing-with-an-ai) to each free seat.
 
 The **Host** is the player whose computer runs the game. A **Friend** is anybody else, and only needs a browser.
 
@@ -129,7 +131,43 @@ an iPhone and real phones were not tested.
 
 ## Playing with an AI
 
-(draft)
+The Host can give free seats to an AI, one to three of them. It runs on the Host's computer, a Mac with Apple silicon (macOS 14 or later)
+or Linux, and needs no graphics card and no internet. Nobody else installs anything.
+
+**Once, on the Host's computer:**
+
+1. Get the AI, in a folder beside that of the game, and install it. This takes some minutes and about 1.7 GB.
+
+   ```sh
+   cd ..
+   git clone https://github.com/Adeline-GuWenlan/AkakinAI.git
+   cd AkakinAI
+   ```
+
+   On a Mac, first: `xcode-select --install` and `brew install python@3.13`. On Linux you need Python 3.12 or 3.13, git, curl and a C compiler. Then, on both:
+
+   ```sh
+   bash scripts/setup_play.sh
+   ```
+
+2. Put the file with its weights, `model.pth` (44 MB), into the folder `weights` of the AI. It is not on GitHub: whoever trained the AI has it.
+
+**Every game**, in the folder of the game:
+
+```sh
+AKAKIN_AI=../AkakinAI npm start
+```
+
+`AKAKIN_AI=../AkakinAI npm run host` works in the same way. Then press **Add AI** in a free box of the room. An AI is ready at once, and it
+wants every rematch. **Remove** makes its seat free again. Chance decides where it sits, as for everybody.
+
+- **The buttons are grey?** Look at the terminal: it names what is missing. If it names nothing, `AKAKIN_AI` was not set.
+- **The weights are somewhere else?** Name the file: `AKAKIN_AI_MODEL=/path/to/model.pth`.
+- **"The AI does not answer"** is shown to the Host only. The program is then being started again. Until it is back, its seats pass and discard what they draw, and the
+  match goes on.
+- **What it knows:** what a person in its seat sees, and nothing else. It waits about a second before it acts, whatever it does.
+- It was not tested on a Mac.
+
 
 ## If a window is lost
 
@@ -227,8 +265,8 @@ copy made with `git clone`, not in a downloaded ZIP. A copy from before this fea
   Shiro Pocchi and the Aka Chun ([all of them](docs/ASSETS.md)).
 - **Results** come in steps: the hand with the dora and, after a riichi, the ura beside them, then the yaku and the value,
   then below who pays whom. The amounts move to the winner, and the points and chips count to their new values. Players without a
-  change are not listed. Click anywhere on the result, or press Enter or Space, to see the rest at once. The next hand starts when all four players continue, or after 75 seconds.
-- **Rematch:** after the final standings all four players press **Rematch**, and the host presses **Start rematch**.
+  change are not listed. Click anywhere on the result, or press Enter or Space, to see the rest at once. The next hand starts when everybody has continued, or after 75 seconds. An AI does so at once.
+- **Rematch:** after the final standings all players press **Rematch**, and the host presses **Start rematch**.
 
 The table is made for windows of 1280×720 and larger, and scales to fit smaller ones. A window with a side below 500 pixels gets a
 layout of its own, which is made for [a phone in landscape](#on-a-phone).
@@ -286,6 +324,7 @@ src/shared/   seats, names of tiles, message types (protocol.ts), runtime valida
 src/engine/   pure game rules: no sockets or timers, and all randomness comes from a seed
               match.ts (state + action -> state), legal.ts, shape.ts, view.ts, scoring/, connector.ts
 src/server/   room.ts: room rules without sockets; table.ts and clock.ts: a match and its clock
+              ai.ts: the program that plays for AI seats (docs/AI_CONNECTOR.md)
               hub.ts: connections, seat control, limits and timers; http.ts: who may connect; main.ts
               tunnel.ts runs cloudflared for `npm run host`
               shuffle-log.ts writes the log of all deals; shuffles.ts and shuffle-report.ts read it
@@ -316,7 +355,8 @@ How seats and messages work:
   tunnel connects from this computer. Visitors have limits on connections and on wrong room ids (`src/server/hub.ts`).
 - The server's clock plays for a seat when its time is up, whether or not any window is awake.
 
-A future AI would use the contract in [docs/AI_CONNECTOR.md](docs/AI_CONNECTOR.md). It is not connected.
+An AI seat has no connection and no credential. The server asks a program for it, with the view of its seat, and plays the answer as it plays a
+click: [docs/AI_CONNECTOR.md](docs/AI_CONNECTOR.md).
 
 Tests that need a certain deal start the server in their own process and pass it a seed or a wall, and an order of the
 seats (`newMatch` and `drawSeats` in `src/server/room.ts`). `npm start` passes nothing, so its deals and its seats are always random.

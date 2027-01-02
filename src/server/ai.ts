@@ -165,7 +165,7 @@ export class Ai {
     // Nobody waits any more for an answer that comes late.
     const open = this.take(message.id as number);
     if (!open) return;
-    const action = open.legal[message.action as number];
+    const action = Number.isInteger(message.action) ? open.legal[message.action as number] : undefined;
     if (!action) {
       open.reject(new Error('it was wrong'));
       return this.fail(child, 'an answer was wrong');

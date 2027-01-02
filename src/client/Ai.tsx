@@ -28,21 +28,19 @@ export function AiButton({ session, state, room, seat }: Props) {
   );
 }
 
-/** Why the host cannot add an AI. */
+/** Why the host cannot add an AI, and where to read what to do. */
 export function AiSetup({ room }: Pick<Props, 'room'>) {
   if (room.ai !== 'missing' || room.seats.every((seat) => seat.name !== null)) return null;
   return (
-    <p className="ai-setup">
-      To add an AI, set it up on this computer first:{' '}
-      <a href={SETUP} target="_blank" rel="noreferrer">
-        how to do it
-      </a>
-    </p>
+    <a className="ai-setup" href={SETUP} target="_blank" rel="noreferrer">
+      No AI is set up yet. How to do it
+    </a>
   );
 }
 
-/** An AI that only discards what it draws must not go unnoticed. */
-export function AiStopped({ room }: Pick<Props, 'room'>) {
-  if (room.ai !== 'stopped' || !room.seats.some((seat) => seat.ai)) return null;
+/** Whether to tell the host: an AI that only discards what it draws must not go unnoticed. */
+export const aiStopped = (room: RoomView): boolean => room.ai === 'stopped' && room.seats.some((seat) => seat.ai);
+
+export function AiStopped() {
   return <p role="status">The AI does not answer and is being restarted. Until then it passes and discards what it draws.</p>;
 }
