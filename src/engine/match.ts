@@ -191,6 +191,8 @@ function takeTurn(state: MatchState, step: Extract<Step, { type: 'turn' }>, acti
       hand.concealed = sortTiles(without(heldTiles(hand), action.tiles));
       hand.drawn = null;
       hand.melds.push({ type: 'ankan', tiles: action.tiles, called: null, from: null });
+      // The kan shows them now.
+      if (hand.riichi?.shown) hand.riichi.shown = without(hand.riichi.shown, action.tiles.filter((tile) => hand.riichi!.shown!.includes(tile)));
       announce(state, { type: 'ankan', seat });
       return openClaims(state, seat, action.tiles.at(-1)!, 'ankan');
     }

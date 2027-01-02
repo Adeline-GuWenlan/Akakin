@@ -145,7 +145,12 @@ export interface Completion {
  * Every completion by one of `faces`. A complete hand never has five tiles of one kind, whether by wild tiles or by
  * waiting for a fifth copy.
  */
-function completions(concealed: readonly TileId[], melds: readonly Meld[], faces: readonly Kind[]): Completion[] {
+function completions(
+  concealed: readonly TileId[],
+  melds: readonly Meld[],
+  faces: readonly Kind[],
+  complete: (counts: Counts) => boolean = (counts) => isComplete(counts, melds),
+): Completion[] {
   const melded = countKinds(melds.flatMap((meld) => meld.tiles));
   const physical = countKinds(concealed);
   const found: Completion[] = [];
@@ -154,7 +159,7 @@ function completions(concealed: readonly TileId[], melds: readonly Meld[], faces
     for (const winAs of faces) {
       if (counts[winAs]! + melded[winAs]! >= 4 || physical[winAs]! + melded[winAs]! >= 4) continue;
       counts[winAs]! += 1;
-      if (isComplete(counts, melds)) found.push({ akaChunAs, winAs, counts: [...counts] });
+      if (complete(counts)) found.push({ akaChunAs, winAs, counts: [...counts] });
       counts[winAs]! -= 1;
     }
   }
@@ -162,22 +167,43 @@ function completions(concealed: readonly TileId[], melds: readonly Meld[], faces
 }
 
 /** Every kind that completes the hand, whether or not the result has a yaku. Empty when the hand is not tenpai. */
-export function waits(concealed: readonly TileId[], melds: readonly Meld[]): Kind[] {
-  const found = new Set(completions(concealed, melds, ALL_KINDS).map((c) => c.winAs));
-  return [...found].sort((a, b) => a - b);
-}
+export const waits = (concealed: readonly TileId[], melds: readonly Meld[]): Kind[] => winningKinds(completions(concealed, melds, ALL_KINDS));
+
+const winningKinds = (found: readonly Completion[]): Kind[] => [...new Set(found.map((c) => c.winAs))].sort((a, b) => a - b);
 
 export const waitsFor = (concealed: readonly TileId[], melds: readonly Meld[], kind: Kind): boolean =>
   completions(concealed, melds, [kind]).length > 0;
 
 /**
- * What an Open Riichi shows: the smallest part of the concealed tiles that explains every wait, in hand order. The rest is
- * complete by itself: sets and at most one pair, or only pairs for Seven Pairs. Among equally small parts it is the one with
- * the fewest special tiles, and then the one whose last tile comes first. Ordinary copies of a kind go before special ones.
+ * What everybody can read from the tiles that an Open Riichi shows and its closed kans, and from nothing else: the hidden
+ * tiles are sets and at most one pair, and take no part in the wait. Only if the shown tiles then wait for nothing are all
+ * tiles pairs, for Seven Pairs.
+ */
+export function shownWaits(shown: readonly TileId[], melds: readonly Meld[]): Kind[] {
+  const hidden = 13 - 3 * melds.length - shown.length;
+  if (hidden === 0) return waits(shown, melds);
+  const pairs = [1, NaN, 0][hidden % 3];
+  const plain = completions(shown, melds, ALL_KINDS, (counts) => pairsBesideSets(counts) === pairs);
+  if (plain.length > 0 || melds.length > 0) return winningKinds(plain);
+  return winningKinds(completions(shown, melds, ALL_KINDS, onlyPairs));
+}
+
+/**
+ * What an Open Riichi shows: the fewest concealed tiles from which everybody can tell every tile that it can win on, in hand
+ * order. So `shownWaits` of them are the waits. It may find one more kind if the player holds all four, as nobody can discard
+ * that. The tiles explain each wait without the hidden ones, which are complete by themselves: sets and at most one pair, or
+ * only pairs for Seven Pairs. Among equally small parts it is the one with the fewest special tiles, and then the one whose
+ * last tile comes first. Ordinary copies of a kind go before special ones. If no part is enough, all tiles are shown.
  */
 export function shownTiles(concealed: readonly TileId[], melds: readonly Meld[]): TileId[] {
   const ways = completions(concealed, melds, ALL_KINDS);
-  const wanted = new Set(ways.map((way) => way.winAs)).size;
+  const wanted = new Set(ways.map((way) => way.winAs));
+  const held = countKinds(concealed);
+  const tells = (shown: readonly TileId[]): boolean => {
+    const read = shownWaits(shown, melds);
+    return [...wanted].every((kind) => read.includes(kind)) && read.every((kind) => wanted.has(kind) || held[kind] === 4);
+  };
+  const faces = [...new Set(ways.map((way) => way.akaChunAs))];
   const ordinary = sortTiles(concealed.filter((tile) => !isSpecial(tile)));
   const tiles = [...ordinary, ...sortTiles(concealed.filter(isSpecial))];
   // The copy of the same kind that has to be shown first. The Aka Chun can be more than a Chun, so it stands alone.
@@ -190,8 +216,12 @@ export function shownTiles(concealed: readonly TileId[], melds: readonly Meld[])
       if (bitsIn(part) !== size || bitsIn(part >> ordinary.length) >= fewest) continue;
       if (before.some((first, i) => part & (1 << i) && first >= 0 && !(part & (1 << first)))) continue;
       const hidden = tiles.filter((_, i) => !(part & (1 << i)));
-      if (new Set(ways.filter((way) => explains(way, hidden)).map((way) => way.winAs)).size < wanted) continue;
-      best = tiles.filter((_, i) => part & (1 << i));
+      // Most parts leave something that is not complete, which is quick to see.
+      if (!faces.some((face) => isRest(countAs(hidden, face)))) continue;
+      if (new Set(ways.filter((way) => explains(way, hidden)).map((way) => way.winAs)).size < wanted.size) continue;
+      const shown = tiles.filter((_, i) => part & (1 << i));
+      if (!tells(shown)) continue;
+      best = shown;
       fewest = bitsIn(part >> ordinary.length);
     }
     if (best) return sortTiles(best);
@@ -199,17 +229,31 @@ export function shownTiles(concealed: readonly TileId[], melds: readonly Meld[])
   return sortTiles(tiles);
 }
 
-const bitsIn = (n: number): number => (n === 0 ? 0 : 1 + bitsIn(n & (n - 1)));
+function bitsIn(n: number): number {
+  let bits = 0;
+  for (; n > 0; n &= n - 1) bits += 1;
+  return bits;
+}
+
+const onlyPairs = (counts: Counts): boolean => counts.every((n) => n % 2 === 0);
+
+const isRest = (counts: Counts): boolean => onlyPairs(counts) || pairsBesideSets(counts) <= 1;
+
+/** The kinds of these tiles if an Aka Chun among them is `akaChunAs`. */
+function countAs(tiles: readonly TileId[], akaChunAs: Kind | null): Counts {
+  const counts = countKinds(tiles);
+  if (tiles.includes(AKA_CHUN)) {
+    counts[CHUN]! -= 1;
+    counts[akaChunAs!]! += 1;
+  }
+  return counts;
+}
 
 /** Whether this completion needs nothing from the hidden tiles, because they are complete without the others. */
 function explains({ akaChunAs, counts }: Completion, hidden: readonly TileId[]): boolean {
   if (isThirteenOrphans(counts)) return hidden.length === 0;
-  const rest = countKinds(hidden);
-  if (hidden.includes(AKA_CHUN)) {
-    rest[CHUN]! -= 1;
-    rest[akaChunAs!]! += 1;
-  }
-  if (isSevenPairs(counts) && rest.every((n) => n % 2 === 0)) return true;
+  const rest = countAs(hidden, akaChunAs);
+  if (isSevenPairs(counts) && onlyPairs(rest)) return true;
   return pairsBesideSets(rest) + pairsBesideSets(counts.map((n, kind) => n - rest[kind]!)) === 1;
 }
 

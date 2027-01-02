@@ -90,6 +90,8 @@ The engine is deterministic: walls and actions are enough for everything else. A
 was played with. If `rulesVersion` or the constants differ, `--check` says so. Version 2, since
 2026-12-30, ends a match when a player has no points or no chips left, has the extra round, and lets the last dealer play on.
 In version 1, only a score below zero ended a match early, there was no extra round, and a last dealer in first place ended it.
+Since 2027-01-01 a few Open Riichi show more tiles ([T10](ASSUMPTIONS.md#table)). No result depends on that, so older matches still check,
+but their export has the tiles that would be shown now.
 
 **Format 1** was written by test versions before 2026-12-29. The commands name such files and leave them out. In it, a player claimed
 the Maneman, an Open Riichi showed its wait, and the result had no `pointLines`.

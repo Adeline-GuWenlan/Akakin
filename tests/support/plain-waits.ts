@@ -34,6 +34,36 @@ function splits(names: string[], paired: boolean): boolean {
   return answer;
 }
 
+/** What everybody sees of a player with an Open Riichi who has discarded. */
+export interface Seen {
+  shown: readonly string[];
+  kans: readonly (readonly string[])[];
+  /** How many concealed tiles are not shown. */
+  hidden: number;
+}
+
+/** What another player can read, and from nothing but this: the real hand is no argument. */
+export function readBy({ shown, kans, hidden }: Seen): Set<string> {
+  const melded = kans.flat().map(face);
+  const own = [...shown.map(face), ...melded];
+  const plain = new Set<string>();
+  const paired = new Set<string>();
+  for (const as of shown.includes('7zr') ? ['7z', '5m', '5p', '5s'] : ['7z']) {
+    const open = shown.map((tile) => (tile === '7zr' ? as : face(tile)));
+    if (count([...open, ...melded], as) > 4) continue;
+    for (const name of FACES) {
+      if (count([...open, ...melded], name) >= 4 || count(own, name) >= 4) continue;
+      const all = sorted([...open, name]);
+      // The pair is hidden if two tiles more than some sets are.
+      if (hidden % 3 !== 1 && splits(all, hidden % 3 === 2)) plain.add(name);
+      if (kans.length === 0 && pairs(all)) paired.add(name);
+      if (hidden === 0 && kans.length === 0 && ORPHANS.every((n) => all.includes(n)) && all.every((n) => ORPHANS.includes(n))) plain.add(name);
+    }
+  }
+  if (hidden === 0) return new Set([...plain, ...paired]);
+  return plain.size > 0 ? plain : paired;
+}
+
 const pairs = (names: readonly string[]) => names.every((n) => count(names, n) % 2 === 0);
 
 /** Two parts of a hand that are complete without each other, with one pair in either of them. */

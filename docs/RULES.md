@@ -78,7 +78,8 @@ Constants and provisional rules are in `src/engine/scoring/config.ts`. Interpret
 - `tests/engine/random/offers.test.ts` finds all waits by brute force and tracks furiten from public events. Ron, Riichi and
   Open Riichi must be offered exactly when these say so, and each player must be told of exactly their own furiten.
 - `tests/engine/shown.test.ts` searches all parts of random ready hands in the same way. What an Open Riichi shows must explain
-  the whole wait, and no smaller part may do so.
+  the whole wait, and no smaller part may do so. `readBy` is another player: it gets the shown tiles, the closed kans and the number of
+  hidden tiles, and never the hand. It must read the real waits. Seven pairs of hands that showed the same until 2027-01-01 are kept as tests.
 - On 2026-12-27, 50,000 random hands without special tiles were also compared with the Python package `mahjong` 2.3.0
   (open All Simples on, no red dora, no double yakuman, no rounding up to a mangan). All payments that it can judge were
   equal. It knows neither Seven Pairs with four equal tiles nor liability, so 3,368 such hands were left out.

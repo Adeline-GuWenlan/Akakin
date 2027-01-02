@@ -32,7 +32,8 @@ South, West, North, Haku, Hatsu and Chun; the screens call the winds 東, 南, �
 `Kind` is a number from 0 to 33 for the face only, and is used for winds and for what a wild tile stands for.
 
 An Open Riichi shows some concealed tiles in `players[].shown`, sorted, and null for everybody else. The view never names
-that wait: an agent has to work it out from these tiles, as a human does. The order says nothing about their place in the hand.
+that wait: an agent has to work it out from these tiles, as a human does. They can be read in only one way
+([T10](ASSUMPTIONS.md#table)). The order says nothing about their place in the hand.
 
 ## Connecting it later
 
