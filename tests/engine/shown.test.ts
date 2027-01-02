@@ -28,6 +28,9 @@ test.each([
   ['1133m5577p2299s5z', '5z', '5z'],
   ['19m19p19s1234567z', ORPHANS, ORPHANS],
   ['123m456p789m99p34s', '3s 4s', '2s 5s'],
+  // Without Seven Pairs 6m 6m 2p 2p would be enough, so the 2m say that there are pairs. Nothing more has to be shown.
+  ['222m66m22p334455s', '2m 2m 2m 6m 6m 2p 2p', '2m 6m 2p'],
+  ['66m22p111333444s', '6m 6m 2p 2p', '6m 2p'],
   ['119m19p19s123456z', `1m ${ORPHANS.replace(' 7z', '')}`, '7z'],
 ])('%s shows %s', (hand, shown, wait) => {
   // The rows use ordinary copies as far as there are any.

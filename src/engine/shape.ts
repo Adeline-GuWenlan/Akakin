@@ -175,17 +175,34 @@ export const waitsFor = (concealed: readonly TileId[], melds: readonly Meld[], k
   completions(concealed, melds, [kind]).length > 0;
 
 /**
- * What everybody can read from the tiles that an Open Riichi shows and its closed kans, and from nothing else: the hidden
- * tiles are sets and at most one pair, and take no part in the wait. Only if the shown tiles then wait for nothing are all
- * tiles pairs, for Seven Pairs.
+ * What everybody can read from the tiles that an Open Riichi shows and its closed kans, and from nothing else. The hidden tiles
+ * are sets and at most one pair, and take no part in the wait. All tiles can also be pairs, for Seven Pairs. That is so if the
+ * shown tiles wait for nothing otherwise, or if fewer of them would have been enough to show what else they wait for.
  */
 export function shownWaits(shown: readonly TileId[], melds: readonly Meld[]): Kind[] {
   const hidden = 13 - 3 * melds.length - shown.length;
   if (hidden === 0) return waits(shown, melds);
-  const pairs = [1, NaN, 0][hidden % 3];
+  // The pair is hidden if two tiles more than some sets are.
+  const pairs = [1, NaN, 0][hidden % 3]!;
   const plain = completions(shown, melds, ALL_KINDS, (counts) => pairsBesideSets(counts) === pairs);
-  if (plain.length > 0 || melds.length > 0) return winningKinds(plain);
-  return winningKinds(completions(shown, melds, ALL_KINDS, onlyPairs));
+  if (melds.length > 0) return winningKinds(plain);
+  const paired = completions(shown, melds, ALL_KINDS, onlyPairs);
+  const read = winningKinds(plain);
+  if (read.length === 0) return winningKinds(paired);
+  if (paired.every((way) => read.includes(way.winAs))) return read;
+  const same = (some: readonly Kind[]) => some.length === read.length && some.every((kind) => read.includes(kind));
+  const faces = [...new Set(plain.map((way) => way.akaChunAs))];
+  for (let part = 1; part < (1 << shown.length) - 1; part++) {
+    const rest = shown.filter((_, i) => !(part & (1 << i)));
+    if (!faces.some((face) => pairsBesideSets(countAs(rest, face)) <= 1)) continue;
+    const explained = plain.filter(({ akaChunAs, counts }) => {
+      const others = countAs(rest, akaChunAs);
+      return pairsBesideSets(others) + pairsBesideSets(counts.map((n, kind) => n - others[kind]!)) === pairs;
+    });
+    const fewer = shown.filter((_, i) => part & (1 << i));
+    if (same(winningKinds(explained)) && same(shownWaits(fewer, melds))) return winningKinds([...plain, ...paired]);
+  }
+  return read;
 }
 
 /**

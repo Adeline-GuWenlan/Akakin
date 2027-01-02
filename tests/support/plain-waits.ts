@@ -42,26 +42,56 @@ export interface Seen {
   hidden: number;
 }
 
-/** What another player can read, and from nothing but this: the real hand is no argument. */
-export function readBy({ shown, kans, hidden }: Seen): Set<string> {
-  const melded = kans.flat().map(face);
-  const own = [...shown.map(face), ...melded];
+/**
+ * What another player can read, and from nothing but this: the real hand is no argument. First for sets. If the player could
+ * have shown fewer tiles for that, the others must have a reason, and that is Seven Pairs.
+ */
+export function readBy(seen: Seen): Set<string> {
+  const { shown, kans, hidden } = seen;
   const plain = new Set<string>();
   const paired = new Set<string>();
+  for (const [name, all] of completedBy(seen)) {
+    if (hidden % 3 !== 1 && splits(all, hidden % 3 === 2)) plain.add(name);
+    if (kans.length === 0 && pairs(all)) paired.add(name);
+    if (hidden === 0 && kans.length === 0 && ORPHANS.every((n) => all.includes(n)) && all.every((n) => ORPHANS.includes(n))) plain.add(name);
+  }
+  const both = new Set([...plain, ...paired]);
+  if (hidden === 0 || plain.size === 0) return both;
+  if (both.size === plain.size) return plain;
+  for (let part = 1; part < (1 << shown.length) - 1; part++) {
+    const fewer = shown.filter((_, i) => part & (1 << i));
+    const rest = shown.filter((_, i) => !(part & (1 << i)));
+    const told = [...plain].every((name) => splitsInTwo(name, fewer, rest, seen));
+    if (told && same(readBy({ shown: fewer, kans, hidden: hidden + rest.length }), plain)) return both;
+  }
+  return plain;
+}
+
+const same = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every((name) => b.has(name));
+
+/** Each tile that can come to the shown ones, with every face of the Aka Chun. */
+function* completedBy({ shown, kans }: Seen): Generator<[name: string, all: string[]]> {
+  const melded = kans.flat().map(face);
   for (const as of shown.includes('7zr') ? ['7z', '5m', '5p', '5s'] : ['7z']) {
     const open = shown.map((tile) => (tile === '7zr' ? as : face(tile)));
     if (count([...open, ...melded], as) > 4) continue;
     for (const name of FACES) {
-      if (count([...open, ...melded], name) >= 4 || count(own, name) >= 4) continue;
-      const all = sorted([...open, name]);
-      // The pair is hidden if two tiles more than some sets are.
-      if (hidden % 3 !== 1 && splits(all, hidden % 3 === 2)) plain.add(name);
-      if (kans.length === 0 && pairs(all)) paired.add(name);
-      if (hidden === 0 && kans.length === 0 && ORPHANS.every((n) => all.includes(n)) && all.every((n) => ORPHANS.includes(n))) plain.add(name);
+      if (count([...open, ...melded], name) < 4 && count([...shown.map(face), ...melded], name) < 4) yield [name, sorted([...open, name])];
     }
   }
-  if (hidden === 0) return new Set([...plain, ...paired]);
-  return plain.size > 0 ? plain : paired;
+}
+
+/** Whether `fewer` wait for this tile without the help of `rest`, which is complete. */
+function splitsInTwo(name: string, fewer: readonly string[], rest: readonly string[], { shown, kans, hidden }: Seen): boolean {
+  const melded = kans.flat().map(face);
+  return (shown.includes('7zr') ? ['7z', '5m', '5p', '5s'] : ['7z']).some((as) => {
+    const read = (tiles: readonly string[]) => tiles.map((tile) => (tile === '7zr' ? as : face(tile)));
+    const all = [...read(shown), ...melded];
+    if (count(all, as) > 4 || count(all, name) >= 4) return false;
+    const [open, others] = [sorted([...read(fewer), name]), sorted(read(rest))];
+    if (hidden % 3 === 2) return splits(open, true) && splits(others, true);
+    return (splits(open, false) && splits(others, true)) || (splits(open, true) && splits(others, false));
+  });
 }
 
 const pairs = (names: readonly string[]) => names.every((n) => count(names, n) % 2 === 0);
