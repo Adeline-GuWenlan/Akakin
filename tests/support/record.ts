@@ -3,6 +3,7 @@ import type { MatchOptions } from '../../src/engine/match';
 import type { MatchState } from '../../src/engine/types';
 import { Room, type RoomOptions } from '../../src/server/room';
 import { SEATS } from '../../src/shared/seats';
+import { inPlace } from './draw';
 import { seededRandom, type Style } from './players';
 
 /** Names that cannot come up by chance in a file. */
@@ -32,6 +33,7 @@ export function recordMatch(
     ...options,
     now: () => now,
     newMatch: () => match,
+    drawSeats: inPlace,
     ...(log && {
       recordMatch: (start) => {
         const write = log(start);

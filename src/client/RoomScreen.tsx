@@ -14,8 +14,8 @@ interface Props {
 }
 
 /**
- * Four seats around a table, with this window's player at the bottom. Visitors see East at the bottom. It is used before a
- * match, and after one for windows that did not play in it.
+ * Four seats around a table, with this window's player at the bottom. It is used before a match, and after one for windows that
+ * did not play in it. Then the seats are only places: who gets which wind is drawn when the match starts.
  */
 export function RoomScreen({ session, state, room }: Props) {
   const [name, setName] = useState('');
@@ -41,6 +41,7 @@ export function RoomScreen({ session, state, room }: Props) {
               </label>
             )}
             <LobbyStatus session={session} state={state} room={room} />
+            <p>Seats are drawn when the match starts.</p>
             <ShareLink origin={state.publicOrigin} />
             <div className="recorded chosen">
               <p>
@@ -80,7 +81,7 @@ function SeatCard({ seat, session, state, room, name }: Props & { seat: SeatSumm
       data-testid={`seat-${seat.seat}`}
       data-position={positionOf(room.you ?? 0, seat.seat)}
     >
-      <p className="wind">{STARTING_WINDS[seat.seat]}</p>
+      {!lobby && <p className="wind">{STARTING_WINDS[seat.seat]}</p>}
       <h3>{seat.name ?? 'Free seat'}</h3>
       {seat.name !== null && (
         <ul className="tags">
@@ -104,7 +105,7 @@ function SeatCard({ seat, session, state, room, name }: Props & { seat: SeatSumm
       )}
       {lobby && room.you === null && seat.name === null && (
         <button className="sit" disabled={!state.online || !name} onClick={() => session.claimSeat(seat.seat, name)}>
-          Sit {STARTING_WINDS[seat.seat]}
+          Sit here
         </button>
       )}
       {lobby && room.you !== null && seat.name !== null && !seat.connected && (

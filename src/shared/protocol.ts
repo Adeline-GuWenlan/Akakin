@@ -123,7 +123,10 @@ export const nameOf = (room: RoomView, seat: Seat): string => room.players?.[sea
 export type ServerMessage =
   /** Sent when this recipient's view changed. `now` is the server's time, for showing the clock. */
   | { v: 1; type: 'room'; now: number; room: RoomView }
-  /** Sent only to the window that just claimed or resumed the seat. `nextSeq` is the next sequence number to use. */
+  /**
+   * Sent only to the window that just claimed or resumed the seat. `nextSeq` is the next sequence number to use. When the seats
+   * are drawn, `you` in the next view is the new seat, and everything else here stays as it is.
+   */
   | { v: 1; type: 'seated'; roomId: string; seat: Seat; credential: string; nextSeq: number }
   /**
    * Sent only to the window that asked for it: the secret of a link that gives the seat away once. `local`: the window that

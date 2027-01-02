@@ -1,4 +1,4 @@
-/** Seats are numbered in turn order. Seat 0 is the first dealer (East). */
+/** Seats are numbered in turn order. In a match, seat 0 is the first dealer (East). Before it they are only places at the table. */
 export const SEATS = [0, 1, 2, 3] as const;
 export type Seat = (typeof SEATS)[number];
 

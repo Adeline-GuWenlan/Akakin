@@ -11,9 +11,9 @@ import {
 import { clientMessageSchema } from '../shared/schema';
 import { SEATS, type Seat } from '../shared/seats';
 import { systemTime, type TimeSource } from './clock';
-import { Rejection, Room, type RoomOptions } from './room';
+import { Rejection, Room, type RoomOptions, type SeatOrder } from './room';
 
-export interface HubOptions extends Pick<RoomOptions, 'newMatch' | 'recordDeal' | 'recordMatch'> {
+export interface HubOptions extends Pick<RoomOptions, 'newMatch' | 'drawSeats' | 'recordDeal' | 'recordMatch'> {
   /** The time behind the game clock. Connection checks always use real time. */
   time?: TimeSource;
   /** How long the window that controls a seat has to answer a ping before another window may have the seat. */
@@ -158,7 +158,7 @@ export class Hub {
         requireUnseated(connection);
         const entry = this.find(message.roomId);
         this.enter(connection, entry);
-        this.resume(connection, entry, message.seat, message.credential, message.takeover).catch((error: unknown) =>
+        this.resume(connection, entry, message.credential, message.takeover).catch((error: unknown) =>
           this.fail(connection, error),
         );
         return;
@@ -186,7 +186,8 @@ export class Hub {
         // Time that ran out before this message counts first, even if its timer has not fired yet.
         this.expire(entry);
         const effect = entry.room.apply(seat, message);
-        if (effect) this.unseat(entry, effect.unseat, effect.reason);
+        if (effect && 'order' in effect) this.reseat(entry, effect.order);
+        else if (effect) this.unseat(entry, effect.unseat, effect.reason);
         this.broadcast(entry);
         this.schedule(entry);
       }
@@ -247,32 +248,28 @@ export class Hub {
   }
 
   /**
-   * Give a returning window its seat, unless another live window controls it. A duplicated tab carries a copy of the
+   * Give a returning window the seat of its credential, unless another live window controls it. A duplicated tab carries a copy of the
    * credential, so holding the credential is not enough. The current controller is pinged: a browser answers even for a
    * background tab, while a window that was closed, refreshed or lost its network does not.
    */
-  private async resume(
-    connection: Connection,
-    entry: RoomEntry,
-    seat: Seat,
-    credential: string,
-    takeover: boolean,
-  ): Promise<void> {
+  private async resume(connection: Connection, entry: RoomEntry, credential: string, takeover: boolean): Promise<void> {
     for (;;) {
       if (!this.connections.has(connection) || connection.entry !== entry || connection.seat !== null) return;
-      if (!entry.room.holdsCredential(seat, credential)) {
+      // Looked up again in each round: the seats may be drawn while the holder is being checked.
+      const seat = entry.room.seatOf(credential);
+      if (seat === null) {
         this.reject(connection, 'bad_credential', 'This seat is no longer yours.');
         this.sendRoom(connection);
         return;
       }
       const holder = entry.controllers[seat];
-      if (!holder) break;
+      if (!holder) return this.control(connection, entry, seat, credential);
       if (takeover) {
         this.supersede(holder);
-        break;
+        continue;
       }
       if (await this.answersPing(holder)) {
-        // The holder may have given up the seat while it was being checked.
+        // The holder may have given up the seat, or moved to another one, while it was being checked.
         if (entry.controllers[seat] !== holder) continue;
         this.reject(connection, 'seat_in_use', 'Another window controls this seat.');
         this.sendRoom(connection);
@@ -283,7 +280,6 @@ export class Hub {
         holder.socket.terminate();
       }
     }
-    this.control(connection, entry, seat, credential);
   }
 
   /** Bind the seat to this connection. Callers have made sure that nobody else controls it. */
@@ -307,6 +303,16 @@ export class Hub {
     this.send(holder, { v: PROTOCOL_VERSION, type: 'superseded' });
     this.drop(holder);
     holder.socket.close(CLOSE_SUPERSEDED, 'seat moved to another window');
+  }
+
+  /**
+   * The seats were drawn: every window moves with its player, before anything is sent. It learns its seat from the next view,
+   * and keeps its credential and its sequence number.
+   */
+  private reseat(entry: RoomEntry, order: SeatOrder): void {
+    entry.controllers = order.map((place) => entry.controllers[place]!);
+    entry.local = order.map((place) => entry.local[place]!);
+    for (const seat of SEATS) if (entry.controllers[seat]) entry.controllers[seat].seat = seat;
   }
 
   private unseat(entry: RoomEntry, seat: Seat, reason: 'left' | 'freed'): void {
@@ -361,13 +367,14 @@ export class Hub {
       this.rooms.delete(abandoned.room.id);
     }
     const id = Array.from({ length: 12 }, () => ROOM_ID_ALPHABET[randomInt(ROOM_ID_ALPHABET.length)]).join('');
-    const { newMatch, recordDeal, recordMatch } = this.options;
+    const { newMatch, drawSeats, recordDeal, recordMatch } = this.options;
     const entry: RoomEntry = {
       room: new Room(id, {
         now: () => this.time.now(),
         extraRound,
         timeLimit,
         ...(newMatch ? { newMatch } : {}),
+        ...(drawSeats ? { drawSeats } : {}),
         ...(recordDeal ? { recordDeal } : {}),
         ...(recordMatch ? { recordMatch } : {}),
       }),

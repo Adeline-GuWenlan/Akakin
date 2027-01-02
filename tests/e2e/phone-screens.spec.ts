@@ -1,7 +1,7 @@
 /** Everything on a phone that is not the table: the start page, the room, the result of a hand and the final standings. */
 import type { Page } from '@playwright/test';
 import type { RoomView } from '../../src/shared/protocol';
-import { expect, test } from './fixtures';
+import { expect, sitHere, test } from './fixtures';
 import { LONG, show } from './painted';
 import { RESULTS, ROOMS, roomOf, standings } from './screens';
 import { paymentsOn, pursesOn } from './settlement';
@@ -294,11 +294,11 @@ for (const width of [844, 667]) {
     await page.setViewportSize({ width, height: 160 });
     await field.pressSequentially('A friend');
     await expect(field).toBeInViewport({ ratio: 1 });
-    for (const wind of ['南', '西', '北']) await expect(page.getByRole('button', { name: `Sit ${wind}` })).toBeInViewport({ ratio: 0.9 });
+    for (const seat of [1, 2, 3]) await expect(sitHere(page, seat)).toBeInViewport({ ratio: 0.9 });
     // It takes no seat by itself.
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('button', { name: 'Sit 南' })).toBeFocused();
-    await expect(page.getByRole('button', { name: 'Sit 南' })).toBeInViewport({ ratio: 1 });
+    await expect(sitHere(page, 1)).toBeFocused();
+    await expect(sitHere(page, 1)).toBeInViewport({ ratio: 1 });
     await expect(page.getByTestId('lobby')).toHaveAttribute('data-you', 'visitor');
   });
 }

@@ -59,11 +59,6 @@ function readSeatHash(): Omit<SeatLink, 'local'> | null {
   return seat && secret ? { seat: Number(seat) as Seat, secret } : null;
 }
 
-interface StoredSeat {
-  seat: Seat;
-  credential: string;
-}
-
 type Without<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 export type SeatAction = Without<SeatedMessage, 'v' | 'seat' | 'epoch' | 'seq'>;
 type Opening = Extract<ClientMessage, { type: 'create_room' | 'claim_seat' | 'resume_seat' | 'watch_room' | 'open_link' }>;
@@ -82,8 +77,6 @@ export class Session {
   /** The link for a seat that opened this window, until the server has answered. */
   private link: Omit<SeatLink, 'local'> | null = null;
   private lastOrigin: string | null = null;
-  /** To say as soon as this window has its seat back. */
-  private warning: string | null = null;
 
   constructor() {
     const roomId = /^\/r\/([a-z0-9]+)$/.exec(location.pathname)?.[1] ?? null;
@@ -106,11 +99,6 @@ export class Session {
     addEventListener('online', () => this.wake());
     if (!roomId) return;
     this.link = readSeatHash();
-    const stored = this.load(roomId);
-    if (this.link && stored && stored.seat !== this.link.seat) {
-      this.dropLink();
-      this.warning = 'This window has another seat already. Open the link in a new window.';
-    }
     this.connect();
   }
 
@@ -131,9 +119,9 @@ export class Session {
   /** Move the seat into this window. Only ever called from an explicit click. */
   takeOver(): void {
     const { roomId } = this.state;
-    const stored = roomId && this.load(roomId);
-    if (!roomId || !stored) return;
-    const message = { v: 1, type: 'resume_seat', roomId, ...stored, takeover: true } as const;
+    const credential = roomId && this.load(roomId);
+    if (!roomId || !credential) return;
+    const message = { v: 1, type: 'resume_seat', roomId, credential, takeover: true } as const;
     if (this.state.online) this.transmit(message);
     else this.connect(message);
   }
@@ -231,11 +219,12 @@ export class Session {
   private returning(): Opening | null {
     const { roomId, control } = this.state;
     if (!roomId) return null;
+    const credential = this.load(roomId);
+    // Its own seat comes before any link, or a player could lose it to the hand of somebody else.
+    if (credential && control !== 'in_use') return { v: 1, type: 'resume_seat', roomId, credential, takeover: false };
     if (this.link) return { v: 1, type: 'open_link', roomId, ...this.link };
-    const stored = this.load(roomId);
     // A window that was told the seat is in use only watches, until the player asks for the seat.
-    if (!stored || control === 'in_use') return { v: 1, type: 'watch_room', roomId };
-    return { v: 1, type: 'resume_seat', roomId, ...stored, takeover: false };
+    return { v: 1, type: 'watch_room', roomId };
   }
 
   private receive(message: ServerMessage): void {
@@ -244,12 +233,11 @@ export class Session {
         return this.showRoom(message.room, message.now);
       case 'seated': {
         const { roomId, seat, credential } = message;
-        sessionStorage.setItem(storageKey(roomId), JSON.stringify({ seat, credential } satisfies StoredSeat));
+        sessionStorage.setItem(storageKey(roomId), credential);
         this.nextSeq = message.nextSeq;
+        const notice = this.link && this.link.seat !== seat ? 'This window has another seat already. Open the link in a new window.' : null;
         this.dropLink();
         if (location.pathname !== `/r/${roomId}`) history.pushState(null, '', `/r/${roomId}`);
-        const notice = this.warning;
-        this.warning = null;
         return this.update({ roomId, control: 'seated', notice, answered: null });
       }
       case 'unseated':
@@ -274,20 +262,20 @@ export class Session {
         this.update({ answered: null });
         // A second click, or somebody else was first. The table shows what happened.
         if (message.code === 'stale_decision') return;
-        if (message.code === 'seat_in_use') return this.update({ control: 'in_use', notice: null });
+        if (message.code === 'seat_in_use') {
+          this.dropLink();
+          return this.update({ control: 'in_use', notice: null });
+        }
         if (message.code === 'no_such_room') {
           this.forget();
           return this.update({ missing: true });
         }
-        if (message.code === 'bad_link') {
-          this.dropLink();
-          // Perhaps its player opened it again, in a window that has the seat.
-          const again = this.returning();
-          if (again?.type === 'resume_seat') this.transmit(again);
-        }
+        if (message.code === 'bad_link') this.dropLink();
         if (message.code === 'bad_credential') {
           this.forget();
           this.update({ control: 'visitor' });
+          // This window has lost its seat, and a link is there to give it a new one.
+          if (this.link) return this.transmit(this.returning()!);
         }
         return this.update({ notice: message.message });
     }
@@ -312,12 +300,9 @@ export class Session {
     if (location.hash) history.replaceState(null, '', location.pathname);
   }
 
-  private load(roomId: string): StoredSeat | null {
-    try {
-      return JSON.parse(sessionStorage.getItem(storageKey(roomId)) ?? 'null') as StoredSeat | null;
-    } catch {
-      return null;
-    }
+  /** The credential alone is kept, and not the seat: that changes when a match starts. */
+  private load(roomId: string): string | null {
+    return sessionStorage.getItem(storageKey(roomId));
   }
 
   private forget(): void {

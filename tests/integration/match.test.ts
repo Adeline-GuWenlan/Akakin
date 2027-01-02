@@ -202,7 +202,7 @@ test('a second window during a decision: refused at first, and after a takeover 
 
   time.advance(3_000);
   const { roomId, credential } = first.seated!;
-  second.send({ v: 1, type: 'resume_seat', roomId, seat: 0, credential, takeover: true });
+  second.send({ v: 1, type: 'resume_seat', roomId, credential, takeover: true });
   await second.next('seated');
   await second.until(() => second.room?.you === 0, 'the table');
   // The same decision with the same deadline.

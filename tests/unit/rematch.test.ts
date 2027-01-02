@@ -1,8 +1,9 @@
 /** What happens to a room when its match is over. Time is a number here, so a whole match passes at once. */
 import { expect, test } from 'vitest';
 import type { SeatAction } from '../../src/client/session';
-import { Rejection, Room } from '../../src/server/room';
+import { Rejection, Room, type SeatOrder } from '../../src/server/room';
 import { SEATS, type Seat } from '../../src/shared/seats';
+import { inPlace } from '../support/draw';
 
 function act(room: Room, seat: Seat, action: SeatAction): string {
   try {
@@ -15,10 +16,10 @@ function act(room: Room, seat: Seat, action: SeatAction): string {
 }
 
 /** A room whose first match has just ended, because nobody ever answered. */
-function finished() {
+function finished(drawSeats: () => SeatOrder = inPlace) {
   let now = 0;
   let matches = 0;
-  const room = new Room('abcdefghijkm', { now: () => now, newMatch: () => ({ seed: `match-${(matches += 1)}` }) });
+  const room = new Room('abcdefghijkm', { now: () => now, newMatch: () => ({ seed: `match-${(matches += 1)}` }), drawSeats });
   for (const seat of SEATS) room.claim(seat, `P${seat}`);
   for (const seat of SEATS) act(room, seat, { type: 'set_ready', ready: true });
   expect(act(room, 0, { type: 'start_match' })).toBe('accepted');
@@ -57,6 +58,20 @@ test('a rematch needs four connected players who agree, and is a new match', () 
   expect(table).toMatchObject({ round: 0, dealer: 0, honba: 0, bets: 0, result: null, final: null });
   expect(table!.players.map((p) => [p.points, p.chips])).toEqual(SEATS.map(() => [25_000, 20]));
   expect(table!.hand).not.toEqual(first);
+});
+
+test('each match of a room draws its own seats', () => {
+  const orders = [[1, 2, 3, 0], [2, 0, 3, 1]] as const;
+  let draws = 0;
+  const { room } = finished(() => orders[draws++]!);
+  const names = ['P1', 'P2', 'P3', 'P0'];
+  expect(room.view(0).players).toEqual(names);
+  expect(room.host).toBe(3);
+  for (const seat of SEATS) act(room, seat, { type: 'set_ready', ready: true });
+  expect(act(room, 3, { type: 'start_match' })).toBe('accepted');
+  expect(draws).toBe(2);
+  expect(room.view(0).players).toEqual(orders[1].map((seat) => names[seat]));
+  expect(room.view(null).seats.find(({ host }) => host)!.name).toBe('P0');
 });
 
 test('a newcomer gets the seat but nothing from the match before', () => {

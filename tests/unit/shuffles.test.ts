@@ -9,6 +9,7 @@ import { Room } from '../../src/server/room';
 import { shuffleLog, type DealRecord } from '../../src/server/shuffle-log';
 import { ShuffleCounter, chiSquareTail, dealText, findDeals, parseLog, statisticsText } from '../../src/server/shuffle-report';
 import { SEATS } from '../../src/shared/seats';
+import { inPlace } from '../support/draw';
 
 describe('the id', () => {
   test('is fixed for an order: it never changes, whatever version of the game reads an old log', () => {
@@ -29,7 +30,7 @@ describe('the id', () => {
 /** A room with a running match whose players never answer. Time is a number here. */
 function running(recordDeal: (record: DealRecord) => void) {
   let now = 1_000_000;
-  const room = new Room('abcdefghijkm', { now: () => now, newMatch: () => ({ seed: 'traced' }), recordDeal });
+  const room = new Room('abcdefghijkm', { now: () => now, newMatch: () => ({ seed: 'traced' }), drawSeats: inPlace, recordDeal });
   for (const seat of SEATS) room.claim(seat, `P${seat}`);
   const act = (seat: 0 | 1 | 2 | 3, action: { type: 'set_ready'; ready: boolean } | { type: 'start_match' }) =>
     room.apply(seat, { v: 1, seat, epoch: room.epoch, seq: room.nextSeq(seat), ...action });

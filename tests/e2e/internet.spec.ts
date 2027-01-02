@@ -14,6 +14,7 @@ import { matchLog } from '../../src/server/match-log';
 import { parseMatch, replay } from '../../src/server/match-report';
 import type { Seat } from '../../src/shared/seats';
 import { rig } from '../support/deal';
+import { inPlace } from '../support/draw';
 import { fakeCloudflared, runs, startEdge, type Edge } from '../support/edge';
 import { caller, sensible } from '../support/players';
 import { FakeTime } from '../support/time';
@@ -76,7 +77,7 @@ async function playHand(
   arrange: (browser: Browser) => Promise<{ host: BrowserContext; guests: BrowserContext[] }>,
 ) {
   const time = new FakeTime();
-  const app = await startApp({ port: 0, clientDir: CLIENT, time, newMatch: () => ({ seed: `clicked-${seed}` }) });
+  const app = await startApp({ port: 0, clientDir: CLIENT, time, newMatch: () => ({ seed: `clicked-${seed}` }), drawSeats: inPlace });
   try {
     app.setPublicHost(PUBLIC_HOST);
     const { host, guests } = await arrange(await internet.browserFor(app.port));
@@ -197,7 +198,7 @@ test('the public address changes in the middle of a hand, and each friend goes o
 test('the result in steps, for friends who come through the public link, load it again or open a new link in the middle of it', async ({ internet }) => {
   const time = new FakeTime();
   const folder = mkdtempSync(join(tmpdir(), 'akakin-result-'));
-  const app = await startApp({ port: 0, clientDir: CLIENT, time, newMatch: () => ({ seed: 'rigged', firstWall: rig(RON) }), recordMatch: matchLog(folder) });
+  const app = await startApp({ port: 0, clientDir: CLIENT, time, newMatch: () => ({ seed: 'rigged', firstWall: rig(RON) }), drawSeats: inPlace, recordMatch: matchLog(folder) });
   try {
     app.setPublicHost(PUBLIC_HOST);
     const browser = await internet.browserFor(app.port);
@@ -283,7 +284,7 @@ test('npm run host: one link, a new one after the tunnel broke, the match goes o
     const room = new URL(pages[0]!.url()).pathname;
     await expect(pages[0]!.getByLabel('Join link')).toHaveValue(`https://fake-tunnel-1.trycloudflare.com${room}`);
     await expect(pages[2]!.getByLabel('Join link')).toHaveValue(`https://fake-tunnel-1.trycloudflare.com${room}`);
-    await startMatch(pages);
+    const seated = await startMatch(pages);
     const shuffle = await pages[0]!.getByTestId('shuffle-id').textContent();
 
     process.kill(fake.starts()[0]!.pid, 'SIGKILL');
@@ -293,7 +294,7 @@ test('npm run host: one link, a new one after the tunnel broke, the match goes o
     await expect(visitor.getByText('The match is in progress.')).toBeVisible();
     // The players at the host's computer have not noticed anything.
     await expect(pages[0]!.getByTestId('shuffle-id')).toHaveText(shuffle!);
-    await expect(pages[1]!.getByTestId('table')).toHaveAttribute('data-you', '1');
+    for (const [seat, page] of seated.entries()) await expect(page.getByTestId('table')).toHaveAttribute('data-you', String(seat));
 
     const [, second] = fake.starts();
     expect(runs(second!.pid)).toBe(true);

@@ -8,7 +8,9 @@ import type { MatchOptions } from '../../src/engine/match';
 import type { TileId } from '../../src/engine/tiles';
 import { systemTime } from '../../src/server/clock';
 import { startApp, type App } from '../../src/server/http';
+import type { SeatOrder } from '../../src/server/room';
 import { rig, type Deal } from '../support/deal';
+import { inPlace } from '../support/draw';
 import { FakeTime } from '../support/time';
 import { expect, seatFour, startMatch, test as base } from './fixtures';
 
@@ -45,18 +47,20 @@ export class RiggedTable {
 
   /**
    * Start a server and seat four windows. Each match takes the next of `matches`, and after them random ones. `seating` replaces the
-   * usual way to the table.
+   * usual way to the table. Everybody keeps their place unless there is an order of seats for the match in `draws`.
    */
   async open(
     matches: (Deal | MatchOptions)[],
-    { realTime = false, seating = seatAndStart }: { realTime?: boolean; seating?: (context: BrowserContext, port: number) => Promise<Page[]> } = {},
+    { realTime = false, draws = [], seating = seatAndStart }: { realTime?: boolean; draws?: SeatOrder[]; seating?: (context: BrowserContext, port: number) => Promise<Page[]> } = {},
   ): Promise<Page[]> {
     const queue = matches.map((match) => ('hands' in match ? { seed: 'rigged', firstWall: rig(match) } : match));
+    const orders = [...draws];
     const app = await startApp({
       port: 0,
       clientDir: fileURLToPath(new URL('../../dist/client', import.meta.url)),
       time: realTime ? systemTime : this.time,
       newMatch: () => queue.shift() ?? { seed: 'later' },
+      drawSeats: () => orders.shift() ?? inPlace(),
     });
     this.apps.push(app);
     this.pages = await seating(this.context, app.port);

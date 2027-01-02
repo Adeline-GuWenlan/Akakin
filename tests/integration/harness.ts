@@ -7,6 +7,7 @@ import { startApp, type App } from '../../src/server/http';
 import type { HubOptions } from '../../src/server/hub';
 import { DEFAULT_TIME, type ClientMessage, type RoomView, type ServerMessage, type TimeLimit } from '../../src/shared/protocol';
 import type { Seat } from '../../src/shared/seats';
+import { inPlace } from '../support/draw';
 import { startEdge, type Edge } from '../support/edge';
 
 type Seated = Extract<ServerMessage, { type: 'seated' }>;
@@ -31,6 +32,8 @@ interface CreateOptions {
 export class Window {
   readonly log: ServerMessage[] = [];
   seated: Seated | null = null;
+  /** Where its player sits now. The draw at the start of a match changes it. */
+  seat: Seat | null = null;
   room: RoomView | null = null;
   closeCode: number | null = null;
   private seq = 1;
@@ -41,9 +44,13 @@ export class Window {
     socket.on('message', (data) => {
       const message = JSON.parse(data.toString()) as ServerMessage;
       this.log.push(message);
-      if (message.type === 'room') this.room = message.room;
+      if (message.type === 'room') {
+        this.room = message.room;
+        this.seat = message.room.you ?? this.seat;
+      }
       if (message.type === 'seated') {
         this.seated = message;
+        this.seat = message.seat;
         this.seq = message.nextSeq;
       }
       this.notify();
@@ -86,7 +93,7 @@ export class Window {
 
   /** Send a correctly numbered action and return it, so that a test can replay it. */
   act(action: SeatAction): ClientMessage {
-    const message = { v: 1, seat: this.seated!.seat, epoch: this.room!.epoch, seq: this.seq, ...action } as const;
+    const message = { v: 1, seat: this.seat!, epoch: this.room!.epoch, seq: this.seq, ...action } as const;
     this.seq += 1;
     this.send(message);
     return message;
@@ -94,7 +101,7 @@ export class Window {
 
   async ready(): Promise<void> {
     this.act({ type: 'set_ready', ready: true });
-    const { seat } = this.seated!;
+    const seat = this.seat!;
     await this.until(() => this.room!.seats[seat]!.ready, 'being ready');
   }
 
@@ -113,10 +120,11 @@ export class Server {
     private readonly dir: string,
   ) {}
 
+  /** Everybody keeps their place when a match starts, unless the test brings a draw of its own. */
   static async start(options: HubOptions = {}): Promise<Server> {
     const dir = mkdtempSync(join(tmpdir(), 'akakin-test-'));
     writeFileSync(join(dir, 'index.html'), '<!doctype html><title>page</title>');
-    return new Server(await startApp({ clientDir: dir, port: 0, ...options }), dir);
+    return new Server(await startApp({ clientDir: dir, port: 0, drawSeats: inPlace, ...options }), dir);
   }
 
   /** Open the server under `PUBLIC_HOST`, as `npm run host` does when the tunnel is there. */
@@ -156,9 +164,9 @@ export class Server {
   }
 
   async resume(from: Window, change: { credential?: string; takeover?: boolean } = {}): Promise<Window> {
-    const { roomId, seat, credential } = from.seated!;
+    const { roomId, credential } = from.seated!;
     const window = await this.open();
-    window.send({ v: 1, type: 'resume_seat', roomId, seat, credential, takeover: false, ...change });
+    window.send({ v: 1, type: 'resume_seat', roomId, credential, takeover: false, ...change });
     return window;
   }
 

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, seatCard, seatFour, startMatch, test } from './fixtures';
+import { expect, seatCard, seatFour, sitHere, startMatch, test } from './fixtures';
 
 /** `window.open` without `noopener` copies session storage, exactly like the browser's "Duplicate tab". */
 async function duplicate(page: Page): Promise<Page> {
@@ -19,10 +19,10 @@ test('refreshing keeps the seat and the ready mark, in the lobby and at the tabl
   // The page came back ready, so the button now offers the opposite. Undo it, so that all four can get ready.
   await page.getByRole('button', { name: 'Not ready', exact: true }).click();
 
-  await startMatch(pages);
+  const seat = (await startMatch(pages)).indexOf(page);
   await page.reload();
-  await expect(page.getByTestId('table')).toHaveAttribute('data-you', '2');
-  await expect(pages[0]!.getByTestId('plate-2')).not.toContainText('Offline');
+  await expect(page.getByTestId('table')).toHaveAttribute('data-you', String(seat));
+  await expect(pages[0]!.getByTestId(`plate-${seat}`)).not.toContainText('Offline');
 });
 
 test('a duplicated tab does not control the seat, and says so', async ({ context, origin }) => {
@@ -52,7 +52,7 @@ test('a duplicated tab can join as a new player instead', async ({ context, orig
   const copy = await duplicate(pages[1]!);
   await copy.getByRole('button', { name: 'Join as a new player' }).click();
   await copy.getByLabel('Your name').fill('Newcomer');
-  await copy.getByRole('button', { name: 'Sit 北' }).click();
+  await sitHere(copy, 3).click();
   await expect(copy.getByTestId('lobby')).toHaveAttribute('data-you', '3');
   await expect(pages[1]!.getByTestId('lobby')).toHaveAttribute('data-you', '1');
 });

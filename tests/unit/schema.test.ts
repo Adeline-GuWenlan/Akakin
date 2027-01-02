@@ -31,6 +31,7 @@ test.each([
   ['a part of a second', withTime(5.5, 20)],
   ['a time that is not a number', withTime('5', 20)],
   ['a seed for a match', { v: 1, type: 'start_match', seat: 0, epoch: 0, seq: 1, seed: 'x' }],
+  ['an order of the seats', { v: 1, type: 'start_match', seat: 0, epoch: 0, seq: 1, order: [0, 1, 2, 3] }],
   ['a wrong type for a field', { ...ready, ready: 'yes' }],
   ['an unknown message type', { ...ready, type: 'win_now' }],
   ['an empty name', { ...create, name: '   ' }],

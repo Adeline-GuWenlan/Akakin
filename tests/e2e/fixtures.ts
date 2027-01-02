@@ -43,6 +43,7 @@ export const test = base.extend<object, { origin: string }>({
 export const WINDS = ['東', '南', '西', '北'] as const;
 
 export const seatCard = (page: Page, seat: number) => page.getByTestId(`seat-${seat}`);
+export const sitHere = (page: Page, seat: number) => seatCard(page, seat).getByRole('button', { name: 'Sit here' });
 
 /**
  * Four pages of ONE browser context, so they share cookies and local storage. Or the guests come from other contexts. `choose`
@@ -63,7 +64,7 @@ export async function seatFour(context: BrowserContext, origin: string, guestCon
       // Whoever sits at the host's computer uses the address in its own browser.
       await page.goto(guestContexts[seat - 1] === context ? host.url() : link);
       await page.getByLabel('Your name').fill(`Player ${seat}`);
-      await page.getByRole('button', { name: `Sit ${WINDS[seat]}` }).click();
+      await sitHere(page, seat).click();
       await expect(seatCard(page, seat)).toContainText('You');
       return page;
     }),
@@ -71,8 +72,11 @@ export async function seatFour(context: BrowserContext, origin: string, guestCon
   return [host, ...guests];
 }
 
-export async function startMatch(pages: Page[]): Promise<void> {
+/** Gives the pages in the order of their seats. Where the seats are really drawn, that is another order than before. */
+export async function startMatch(pages: Page[]): Promise<Page[]> {
   for (const page of pages) await page.getByRole('button', { name: 'Ready', exact: true }).click();
   await pages[0]!.getByRole('button', { name: 'Start match' }).click();
-  for (const page of pages) await expect(page.getByTestId('table')).toBeVisible();
+  const seated: Page[] = [];
+  for (const page of pages) seated[Number(await page.getByTestId('table').getAttribute('data-you'))] = page;
+  return seated;
 }

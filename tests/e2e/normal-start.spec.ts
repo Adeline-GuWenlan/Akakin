@@ -9,8 +9,7 @@ test('a normal start deals at random, and nothing a window or the environment sa
     const context = await browser.newContext();
     // Whatever a window adds to its messages is refused by the schema (tests/unit/schema.test.ts); the address is ignored.
     const pages = await seatFour(context, origin + query);
-    await startMatch(pages);
-    const hands = await Promise.all(pages.map((page) => tilesIn(page.getByTestId('hand'))));
+    const hands = await Promise.all((await startMatch(pages)).map((page) => tilesIn(page.getByTestId('hand'))));
     await context.close();
     return hands.flat().join();
   };
@@ -22,11 +21,11 @@ test('a normal start logs each shuffle under the id on the screen, but not while
   const server = await startServer();
   try {
     const pages = await seatFour(context, server.origin);
-    await startMatch(pages);
+    const seated = await startMatch(pages);
     const id = (await pages[0]!.getByTestId('shuffle-id').textContent())!;
     expect(id).toMatch(/^[0-9a-f]{4}(-[0-9a-f]{4}){2}$/);
     for (const page of pages) await expect(page.getByTestId('shuffle-id')).toHaveText(id);
-    const hands = await Promise.all(pages.map((page) => tilesIn(page.getByTestId('hand'))));
+    const hands = await Promise.all(seated.map((page) => tilesIn(page.getByTestId('hand'))));
     expect(existsSync(server.env.SHUFFLE_LOG)).toBe(false);
 
     await server.stop();
@@ -56,18 +55,19 @@ test('a normal start records the match and says so in the room, and the command 
     expect(matches()).toMatchObject({ status: 1, output: expect.stringContaining('There is no recorded match yet') });
     const pages = await seatFour(context, server.origin);
     for (const page of pages) await expect(page.getByText("The host's computer records every match")).toBeVisible();
-    await startMatch(pages);
+    // The record has the players in the order of the winds that they drew.
+    const names = (await startMatch(pages)).map((page) => `Player ${pages.indexOf(page)}`);
     const [name, ...others] = readdirSync(folder);
     expect(others).toEqual([]);
     const path = join(folder, name!);
     // While the first hand is played, only the players are known.
     const { digest: _, rules: __, ...header } = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
-    expect(header).toMatchObject({ type: 'match', names: ['Player 0', 'Player 1', 'Player 2', 'Player 3'] });
+    expect(header).toMatchObject({ type: 'match', names });
     expect(JSON.stringify(header)).not.toMatch(/"\d[mpsz][rgxabcd]"/);
 
     await server.stop();
     expect(readFileSync(path, 'utf8').trimEnd().split('\n')).toHaveLength(2);
-    expect(matches()).toMatchObject({ status: 0, output: expect.stringContaining('1 hands  Player 0, Player 1, Player 2, Player 3: not finished') });
+    expect(matches()).toMatchObject({ status: 0, output: expect.stringContaining(`1 hands  ${names.join(', ')}: not finished`) });
     expect(matches('--check')).toMatchObject({ status: 0, output: expect.stringContaining('1 of 1 matches played again, 1 hands: every result is the same.') });
     const target = join(folder, '..', 'export');
     expect(matches('--export', target)).toMatchObject({ status: 0, output: expect.stringContaining('1 matches with 0 decisions') });

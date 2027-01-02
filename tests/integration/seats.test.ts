@@ -30,15 +30,18 @@ test('a window can hold only one seat', async () => {
   expect((await host.next('rejected')).code).toBe('already_seated');
 });
 
-test('a wrong credential, or one from another seat, does not give a seat', async () => {
+test('a wrong credential gives no seat, and a right one gives its own and no other', async () => {
   const host = await server.create(0);
   const other = await server.join(host.seated!.roomId, 1);
   await host.close();
-  for (const credential of ['nonsense', other.seated!.credential]) {
-    const thief = await server.resume(host, { credential, takeover: true });
-    expect((await thief.next('rejected')).code).toBe('bad_credential');
-    expect((await thief.next('room')).room.you).toBeNull();
-  }
+  const thief = await server.resume(host, { credential: 'nonsense', takeover: true });
+  expect((await thief.next('rejected')).code).toBe('bad_credential');
+  expect((await thief.next('room')).room.you).toBeNull();
+  // The seat of the host is free to come back to, but not for this one.
+  const again = await server.resume(host, { credential: other.seated!.credential, takeover: true });
+  expect((await again.next('seated')).seat).toBe(1);
+  await again.until(() => again.room?.you === 1, 'the seat');
+  expect(again.room!.seats[0]!.connected).toBe(false);
 });
 
 test('a window without a seat cannot act', async () => {

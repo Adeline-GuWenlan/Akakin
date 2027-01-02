@@ -5,7 +5,7 @@ import { SEATS, type Seat } from '../../src/shared/seats';
 import { caller } from '../support/players';
 import { checkTraffic } from '../support/traffic';
 import { startWire, type Wire } from '../support/wire';
-import { seatCard } from './fixtures';
+import { seatCard, sitHere } from './fixtures';
 import { ClickedMatch } from './play';
 import { expect, sourceOf, test, tilesIn } from './rigged';
 
@@ -24,7 +24,7 @@ const withPhone = (phone: Page, throughWire?: (port: number) => Promise<number>)
   await phone.goto(link.href);
   await phone.getByLabel('Your name').tap();
   await phone.keyboard.type('Player 1');
-  await phone.getByRole('button', { name: 'Sit 南' }).tap();
+  await sitHere(phone, FRIEND).tap();
   await expect(seatCard(phone, FRIEND)).toContainText('You');
   const pages = [host, phone, ...(await sitDown(context, host.url(), [2, 3]))];
   await begin(pages, phone);
@@ -36,7 +36,7 @@ const sitDown = (context: BrowserContext, room: string, seats: number[]): Promis
     const page = await context.newPage();
     await page.goto(room);
     await page.getByLabel('Your name').fill(`Player ${seat}`);
-    await page.getByRole('button', { name: `Sit ${'東南西北'[seat]}` }).click();
+    await sitHere(page, seat).click();
     return page;
   }));
 

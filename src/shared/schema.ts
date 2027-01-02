@@ -43,7 +43,7 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
     v,
     type: z.literal('resume_seat'),
     roomId,
-    seat,
+    /** It names the seat too. A window does not, because the seat may have changed while it was away. */
     credential: z.string().min(1).max(128),
     /** Set only by an explicit click: move the seat here from the window that controls it now. */
     takeover: z.boolean(),
