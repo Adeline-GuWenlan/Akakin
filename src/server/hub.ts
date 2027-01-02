@@ -255,9 +255,11 @@ export class Hub {
   }
 
   private async playAi(entry: RoomEntry, { view, events, draws, deadline }: Question & { deadline: number }, pause: number): Promise<void> {
+    const { epoch } = entry.room;
     const paused = new Promise<void>((resolve) => this.time.schedule(resolve, pause));
     const [answer] = await Promise.all([consult(this.ai!.agent(events, draws), view, deadline, () => this.time.now()), paused]);
-    if (entry.ended) return;
+    // Another match may have begun, which counts its decisions from the beginning.
+    if (entry.ended || entry.room.epoch !== epoch) return;
     this.expire(entry);
     entry.room.answer(view.you, view.decision!.id, answer.ok ? answer.action : null);
     this.broadcast(entry);

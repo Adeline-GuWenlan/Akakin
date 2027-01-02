@@ -84,7 +84,7 @@ plain('without an AI the buttons are there but do nothing, and the host reads wh
   await room(host, origin);
   await expect(add(host)).toHaveCount(3);
   for (const button of await add(host).all()) await expect(button).toBeDisabled();
-  await expect(host.getByText('To add an AI, set it up on this computer first')).toBeVisible();
+  await expect(host.getByText('To add an AI, first set it up on the computer that runs the game')).toBeVisible();
   const link = host.getByRole('link', { name: 'how to do it' });
   const heading = (await link.getAttribute('href'))!.split('#')[1]!;
   expect(readFileSync('README.md', 'utf8').split('\n').filter((line) => line.startsWith('## ')).map((line) => line.slice(3).toLowerCase().replaceAll(' ', '-'))).toContain(heading);

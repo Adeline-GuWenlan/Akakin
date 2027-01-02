@@ -33,7 +33,7 @@ export function AiSetup({ room }: Pick<Props, 'room'>) {
   if (room.ai !== 'missing' || room.seats.every((seat) => seat.name !== null)) return null;
   return (
     <p className="ai-setup">
-      To add an AI, set it up on this computer first:{' '}
+      To add an AI, first set it up on the computer that runs the game:{' '}
       <a href={SETUP} target="_blank" rel="noreferrer">
         how to do it
       </a>
