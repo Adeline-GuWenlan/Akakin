@@ -140,7 +140,7 @@ or Linux, and needs no graphics card and no internet. Nobody else installs anyth
 
    ```sh
    cd ..
-   git clone https://github.com/Adeline-GuWenlan/AkakinAI.git
+   git clone -b akakin/play-server https://github.com/Adeline-GuWenlan/AkakinAI.git
    cd AkakinAI
    ```
 
