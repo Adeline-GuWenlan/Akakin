@@ -31,7 +31,7 @@ Before the match has started, press **Free this seat** at the offline seats, and
 
 **Who can see what?**
 
-- Whoever has the link of the room can take a free seat. Send it only to people you want at the table.
+- Whoever has the link of the room can join while a place is free. Send it only to people you want at the table.
 - Whoever opens the link of a seat gets that hand. It works once and for 10 minutes, and everybody sees that the Host made it.
 - The traffic passes through Cloudflare, which decrypts it and encrypts it again on the way.
 - A Quick Tunnel has **no uptime guarantee**. Cloudflare offers it for testing and development.

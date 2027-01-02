@@ -69,7 +69,7 @@ test('a room has 5 + 20 seconds if its creator changes nothing', async () => {
 test('the server refuses a time that the page would not send', async () => {
   const window = await server.open();
   for (const timeLimit of [undefined, null, {}, { action: 0, reserve: 20 }, { action: 601, reserve: 20 }, { action: 5, reserve: -1 }, { action: 5, reserve: 3_601 }, { action: 5.5, reserve: 20 }, { action: '5', reserve: 20 }, { action: 5, reserve: 20, buffer: 9 }]) {
-    window.send({ v: 1, type: 'create_room', name: 'A', seat: 0, extraRound: true, timeLimit });
+    window.send({ v: 1, type: 'create_room', name: 'A', extraRound: true, timeLimit });
     expect((await window.next('rejected')).code, JSON.stringify(timeLimit)).toBe('bad_message');
   }
   expect(window.seated).toBeNull();

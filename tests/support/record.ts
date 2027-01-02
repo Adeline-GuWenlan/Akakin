@@ -43,7 +43,7 @@ export function recordMatch(
   });
   const act = (seat: (typeof SEATS)[number], action: object) =>
     room.apply(seat, { v: 1, seat, epoch: room.epoch, seq: room.nextSeq(seat), ...action } as Parameters<Room['apply']>[1]);
-  for (const seat of SEATS) room.claim(seat, NAMES[seat]);
+  for (const name of NAMES) room.join(name);
   for (const seat of SEATS) act(seat, { type: 'set_ready', ready: true });
   act(0, { type: 'start_match' });
 

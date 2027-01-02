@@ -20,7 +20,7 @@ function finished(drawSeats: () => SeatOrder = inPlace) {
   let now = 0;
   let matches = 0;
   const room = new Room('abcdefghijkm', { now: () => now, newMatch: () => ({ seed: `match-${(matches += 1)}` }), drawSeats });
-  for (const seat of SEATS) room.claim(seat, `P${seat}`);
+  for (const seat of SEATS) room.join(`P${seat}`);
   for (const seat of SEATS) act(room, seat, { type: 'set_ready', ready: true });
   expect(act(room, 0, { type: 'start_match' })).toBe('accepted');
   const first = room.view(0).table!.hand;
@@ -79,7 +79,7 @@ test('a newcomer gets the seat but nothing from the match before', () => {
   room.setConnected(2, false);
   expect(act(room, 1, { type: 'free_seat', target: 2 })).toBe('accepted');
   expect(room.view(null).table).toBeNull();
-  room.claim(2, 'New');
+  expect(room.join('New').seat).toBe(2);
   expect(room.view(2)).toMatchObject({ table: null, players: null, phase: 'over' });
   expect(room.view(1).players![2]).toBe('P2');
   expect(room.view(1).seats[2]!.name).toBe('New');

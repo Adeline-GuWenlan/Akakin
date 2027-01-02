@@ -140,7 +140,7 @@ export class Hub {
         requireUnseated(connection);
         if (connection.visitor !== null) throw new Rejection('not_local', 'Only the host can create a room. Ask for the link of the room.');
         const entry = this.createRoom(message);
-        this.claim(connection, entry, message.seat, message.name);
+        this.join(connection, entry, message.name);
         return;
       }
       case 'watch_room': {
@@ -150,9 +150,9 @@ export class Hub {
         this.sendRoom(connection);
         return;
       }
-      case 'claim_seat':
+      case 'join_room':
         requireUnseated(connection);
-        this.claim(connection, this.find(message.roomId), message.seat, message.name);
+        this.join(connection, this.find(message.roomId), message.name);
         return;
       case 'resume_seat': {
         requireUnseated(connection);
@@ -216,8 +216,8 @@ export class Hub {
     entry.cancelTimer = this.time.schedule(wake, Math.max(0, deadline - this.time.now()));
   }
 
-  private claim(connection: Connection, entry: RoomEntry, seat: Seat, name: string): void {
-    const credential = entry.room.claim(seat, name);
+  private join(connection: Connection, entry: RoomEntry, name: string): void {
+    const { seat, credential } = entry.room.join(name);
     this.enter(connection, entry);
     this.control(connection, entry, seat, credential);
   }

@@ -1,5 +1,5 @@
 import { JUNK, type Deal } from '../support/deal';
-import { sitHere } from './fixtures';
+import { joinAs } from './fixtures';
 import { expect, showAll, test, tilesIn, type RiggedTable } from './rigged';
 
 /** South waits for all thirteen orphans. East discards one and goes bust. */
@@ -66,8 +66,7 @@ test('someone else can take the place of a player who leaves after the match', a
 
   const late = await context.newPage();
   await late.goto(pages[0]!.url());
-  await late.getByLabel('Your name').fill('Late');
-  await sitHere(late, 3).click();
+  await joinAs(late, 'Late');
   await expect(pages[0]!.getByTestId('rematch-3')).toContainText('Late');
   // The newcomer was not at the table and gets nothing from the old match.
   await expect(late.locator('[data-tile]')).toHaveCount(0);

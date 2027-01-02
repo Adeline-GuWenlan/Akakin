@@ -36,9 +36,10 @@ const action = z.discriminatedUnion('type', [
 const seated = { v, seat, epoch: z.int().nonnegative(), seq: z.int().positive() };
 
 export const clientMessageSchema = z.discriminatedUnion('type', [
-  z.strictObject({ v, type: z.literal('create_room'), name, seat, extraRound: z.boolean(), timeLimit }),
+  z.strictObject({ v, type: z.literal('create_room'), name, extraRound: z.boolean(), timeLimit }),
   z.strictObject({ v, type: z.literal('watch_room'), roomId }),
-  z.strictObject({ v, type: z.literal('claim_seat'), roomId, seat, name }),
+  /** Nobody chooses a place: the server gives the next free one. */
+  z.strictObject({ v, type: z.literal('join_room'), roomId, name }),
   z.strictObject({
     v,
     type: z.literal('resume_seat'),

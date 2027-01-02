@@ -82,6 +82,7 @@ export function paintedRoom(p: Painted): RoomView {
     phase: 'table',
     epoch: 1,
     seats: SEATS.map((seat) => ({ seat, name: names[seat]!, ready: true, connected: !offline.includes(seat), host: seat === 0, newLinks: renewed.includes(seat) ? 1 : 0 })),
+    boxes: [...SEATS],
     players: names,
     you: 0,
     mayRenew: true,
@@ -148,6 +149,8 @@ export interface Shown {
   drop(room: RoomView): void;
   /** The answers that the window has given */
   answers: Action[];
+  /** Everything that the window has sent */
+  sent: ClientMessage[];
 }
 
 /** Open the page with this room. */
@@ -156,6 +159,7 @@ export async function show(page: Page, origin: string, room: RoomView): Promise<
   const seated: ServerMessage[] = room.you === null ? [] : [{ v: 1, type: 'seated', roomId: 'painted', seat: room.you, credential: 'painted', nextSeq: 1 }];
   const messages = [...seated, roomMessage(room)];
   const answers: Action[] = [];
+  const asked: ClientMessage[] = [];
   let say: Shown['say'] = () => {};
   let cut = () => {};
   await page.unrouteAll();
@@ -165,6 +169,7 @@ export async function show(page: Page, origin: string, room: RoomView): Promise<
     cut = () => void socket.close();
     socket.onMessage((text) => {
       const message = JSON.parse(String(text)) as ClientMessage;
+      asked.push(message);
       if (message.type === 'play') answers.push(message.action);
       if (!sent) for (const message of messages) socket.send(JSON.stringify(message));
       sent = true;
@@ -174,7 +179,7 @@ export async function show(page: Page, origin: string, room: RoomView): Promise<
   await page.getByTestId(room.phase).waitFor();
   await page.evaluate(() => document.fonts.ready);
   await page.evaluate(() => Promise.all([...document.images].map((image) => image.decode().catch(() => {}))));
-  return { say: (message) => say(message), next: (room) => say(roomMessage(room)), drop: (room) => (messages.splice(-1, 1, roomMessage(room)), cut()), answers };
+  return { say: (message) => say(message), next: (room) => say(roomMessage(room)), drop: (room) => (messages.splice(-1, 1, roomMessage(room)), cut()), answers, sent: asked };
 }
 
 export const LONG = ['Maximilian of Orange', 'Wilhelmina Longworth', 'Christopher Marlowe2', 'WWWWWWWWWWWWWWWWWWWW'];

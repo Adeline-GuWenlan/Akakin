@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, seatCard, seatFour, sitHere, startMatch, test } from './fixtures';
+import { expect, seatCard, seatFour, joinAs, startMatch, test } from './fixtures';
 
 /** `window.open` without `noopener` copies session storage, exactly like the browser's "Duplicate tab". */
 async function duplicate(page: Page): Promise<Page> {
@@ -48,11 +48,10 @@ test('a duplicated tab does not control the seat, and says so', async ({ context
 
 test('a duplicated tab can join as a new player instead', async ({ context, origin }) => {
   const pages = await seatFour(context, origin);
-  await pages[3]!.getByRole('button', { name: 'Leave seat' }).click();
+  await pages[3]!.getByRole('button', { name: 'Leave' }).click();
   const copy = await duplicate(pages[1]!);
   await copy.getByRole('button', { name: 'Join as a new player' }).click();
-  await copy.getByLabel('Your name').fill('Newcomer');
-  await sitHere(copy, 3).click();
+  await joinAs(copy, 'Newcomer');
   await expect(copy.getByTestId('lobby')).toHaveAttribute('data-you', '3');
   await expect(pages[1]!.getByTestId('lobby')).toHaveAttribute('data-you', '1');
 });

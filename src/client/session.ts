@@ -61,7 +61,7 @@ function readSeatHash(): Omit<SeatLink, 'local'> | null {
 
 type Without<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 export type SeatAction = Without<SeatedMessage, 'v' | 'seat' | 'epoch' | 'seq'>;
-type Opening = Extract<ClientMessage, { type: 'create_room' | 'claim_seat' | 'resume_seat' | 'watch_room' | 'open_link' }>;
+type Opening = Extract<ClientMessage, { type: 'create_room' | 'join_room' | 'resume_seat' | 'watch_room' | 'open_link' }>;
 
 const storageKey = (roomId: string) => `akakin:seat:${roomId}`;
 
@@ -108,12 +108,12 @@ export class Session {
   };
   readonly snapshot = (): SessionState => this.state;
 
-  createRoom(name: string, seat: Seat, extraRound: boolean, timeLimit: TimeLimit): void {
-    this.connect({ v: 1, type: 'create_room', name, seat, extraRound, timeLimit });
+  createRoom(name: string, extraRound: boolean, timeLimit: TimeLimit): void {
+    this.connect({ v: 1, type: 'create_room', name, extraRound, timeLimit });
   }
 
-  claimSeat(seat: Seat, name: string): void {
-    if (this.state.roomId) this.transmit({ v: 1, type: 'claim_seat', roomId: this.state.roomId, seat, name });
+  join(name: string): void {
+    if (this.state.roomId) this.transmit({ v: 1, type: 'join_room', roomId: this.state.roomId, name });
   }
 
   /** Move the seat into this window. Only ever called from an explicit click. */
@@ -126,7 +126,7 @@ export class Session {
     else this.connect(message);
   }
 
-  /** Give up this window's copy of the credential and pick another seat. */
+  /** Give up this window's copy of the credential, and join as somebody else. */
   joinAsNewPlayer(): void {
     const { roomId } = this.state;
     if (!roomId) return;

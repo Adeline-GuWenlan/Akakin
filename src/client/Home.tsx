@@ -1,7 +1,6 @@
 import { Fragment, useState } from 'react';
 import { RULES } from '../engine/scoring/config';
 import { DEFAULT_TIME, NAME_MAX, TIME_RANGE, type TimeLimit } from '../shared/protocol';
-import { SEATS, STARTING_WINDS, type Seat } from '../shared/seats';
 import { cleanName } from './name';
 import type { Session } from './session';
 import { points } from './table/labels';
@@ -18,7 +17,6 @@ const inRange = (key: keyof TimeLimit, value: number): boolean => value >= TIME_
 
 export function Home({ session }: { session: Session }) {
   const [name, setName] = useState('');
-  const [seat, setSeat] = useState<Seat>(0);
   const [extraRound, setExtraRound] = useState(true);
   const [time, setTime] = useState({ action: `${DEFAULT_TIME.action}`, reserve: `${DEFAULT_TIME.reserve}` });
   const timeLimit: TimeLimit = { action: secondsIn(time.action), reserve: secondsIn(time.reserve) };
@@ -31,22 +29,13 @@ export function Home({ session }: { session: Session }) {
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (ready) session.createRoom(cleanName(name), seat, extraRound, timeLimit);
+          if (ready) session.createRoom(cleanName(name), extraRound, timeLimit);
         }}
       >
         <label>
           Your name
           <input value={name} maxLength={NAME_MAX} enterKeyHint="go" autoFocus required onChange={(e) => setName(e.target.value)} />
         </label>
-        <fieldset>
-          <legend>Your starting seat</legend>
-          {SEATS.map((s) => (
-            <label key={s} className="choice">
-              <input type="radio" name="seat" checked={seat === s} onChange={() => setSeat(s)} />
-              {STARTING_WINDS[s]}
-            </label>
-          ))}
-        </fieldset>
         <fieldset className="time">
           <legend>Time in seconds</legend>
           {TIMES.map(([key, label], i) => (

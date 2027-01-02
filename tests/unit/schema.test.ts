@@ -4,13 +4,14 @@ import { clientMessageSchema } from '../../src/shared/schema';
 
 const ok = (message: unknown) => clientMessageSchema.safeParse(message).success;
 const ready = { v: 1, type: 'set_ready', seat: 0, epoch: 0, seq: 1, ready: true };
-const create = { v: 1, type: 'create_room', seat: 0, name: 'A', extraRound: true, timeLimit: { action: 5, reserve: 20 } };
+const create = { v: 1, type: 'create_room', name: 'A', extraRound: true, timeLimit: { action: 5, reserve: 20 } };
 const withTime = (action: unknown, reserve: unknown) => ({ ...create, timeLimit: { action, reserve } });
 
 test('accepts a well-formed message', () => {
   expect(ok(ready)).toBe(true);
   expect(ok(create)).toBe(true);
   for (const [action, reserve] of [[1, 0], [60, 100], [600, 3_600]]) expect(ok(withTime(action, reserve))).toBe(true);
+  expect(ok({ v: 1, type: 'join_room', roomId: 'abcdefghijkm', name: 'A' })).toBe(true);
   expect(ok({ v: 1, type: 'start_match', seat: 0, epoch: 0, seq: 1 })).toBe(true);
 });
 
@@ -20,6 +21,8 @@ test.each([
   ['a fractional sequence number', { ...ready, seq: 1.5 }],
   ['a zero sequence number', { ...ready, seq: 0 }],
   ['an unknown field', { ...ready, admin: true }],
+  ['a place for a new room', { ...create, seat: 0 }],
+  ['a place for somebody who joins', { v: 1, type: 'join_room', roomId: 'abcdefghijkm', name: 'A', seat: 1 }],
   ['a seed for a new room', { ...create, seed: 'x' }],
   ['a new room without a choice about the extra round', { ...create, extraRound: undefined }],
   ['a new room without a time', { ...create, timeLimit: undefined }],

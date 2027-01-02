@@ -31,7 +31,7 @@ describe('the id', () => {
 function running(recordDeal: (record: DealRecord) => void) {
   let now = 1_000_000;
   const room = new Room('abcdefghijkm', { now: () => now, newMatch: () => ({ seed: 'traced' }), drawSeats: inPlace, recordDeal });
-  for (const seat of SEATS) room.claim(seat, `P${seat}`);
+  for (const seat of SEATS) room.join(`P${seat}`);
   const act = (seat: 0 | 1 | 2 | 3, action: { type: 'set_ready'; ready: boolean } | { type: 'start_match' }) =>
     room.apply(seat, { v: 1, seat, epoch: room.epoch, seq: room.nextSeq(seat), ...action });
   for (const seat of SEATS) act(seat, { type: 'set_ready', ready: true });

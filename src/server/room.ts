@@ -21,6 +21,8 @@ export class Rejection extends Error {
 
 interface Occupant {
   name: string;
+  /** Which one they were of all who ever joined this room */
+  joined: number;
   credential: string;
   ready: boolean;
   connected: boolean;
@@ -85,6 +87,7 @@ export class Room {
   private table: Table | null = null;
   private players: string[] = [];
   private matches = 0;
+  private joined = 0;
   private readonly occupants: (Occupant | null)[] = [null, null, null, null];
 
   private readonly now: () => number;
@@ -133,13 +136,16 @@ export class Room {
     for (const occupant of this.occupants) if (occupant) occupant.ready = false;
   }
 
-  claim(seat: Seat, name: string): string {
+  /** Somebody new gets the next free place. */
+  join(name: string): { seat: Seat; credential: string } {
     if (this.phase === 'table') throw new Rejection('wrong_phase', 'The match has already started.');
-    if (this.occupants[seat]) throw new Rejection('seat_taken', 'Someone else just took that seat.');
+    const seat = SEATS.find((place) => !this.occupants[place]);
+    if (seat === undefined) throw new Rejection('room_full', 'The room is full.');
     const credential = newSecret();
-    this.occupants[seat] = { name, credential, ready: false, connected: true, lastSeq: 0, played: false, link: null, newLinks: 0 };
+    this.joined += 1;
+    this.occupants[seat] = { name, joined: this.joined, credential, ready: false, connected: true, lastSeq: 0, played: false, link: null, newLinks: 0 };
     this.host ??= seat;
-    return credential;
+    return { seat, credential };
   }
 
   /** Where the holder of this credential sits now. The seat may have changed since the window last heard of it. */
@@ -276,6 +282,7 @@ export class Room {
           newLinks: o?.newLinks ?? 0,
         };
       }),
+      boxes: this.boxes(),
       players: table && this.players,
       you,
       mayRenew,
@@ -292,11 +299,16 @@ export class Room {
     return occupant;
   }
 
+  private boxes(): Seat[] {
+    const rank = (seat: Seat) => (seat === this.host ? 0 : (this.occupants[seat]?.joined ?? Number.MAX_SAFE_INTEGER));
+    return SEATS.toSorted((a, b) => rank(a) - rank(b));
+  }
+
   private vacate(seat: Seat): void {
     this.occupants[seat] = null;
     if (this.host !== seat) return;
-    // Prefer a connected player, so the room is not left with an absent host.
-    const next = SEATS.filter((s) => this.occupants[s]);
+    // The next one who joined. Prefer a connected player, so the room is not left with an absent host.
+    const next = this.boxes().filter((s) => this.occupants[s]);
     this.host = next.find((s) => this.occupants[s]!.connected) ?? next[0] ?? null;
   }
 }

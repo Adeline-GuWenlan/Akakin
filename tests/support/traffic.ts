@@ -13,7 +13,7 @@ import { checkText, tilesIn } from './leaks';
 const FIELDS = new Set(
   [
     'v type now room',
-    'roomId phase epoch seats players you mayRenew recorded extraRound timeLimit table'.replace(/\w+/g, 'room.$&'),
+    'roomId phase epoch seats boxes players you mayRenew recorded extraRound timeLimit table'.replace(/\w+/g, 'room.$&'),
     'action reserve'.replace(/\w+/g, 'room.timeLimit.$&'),
     'seat name ready connected host newLinks'.replace(/\w+/g, 'room.seats[].$&'),
     'you shuffleId round roundWinds dealer honba bets remaining doraIndicators active players hand drawn furiten decision events result final clock'.replace(/\w+/g, 'room.table.$&'),

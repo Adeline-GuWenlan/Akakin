@@ -39,13 +39,14 @@ Everything happens on the Host's computer.
    ```
 
    You should see `Akakin is running at http://localhost:5170`. Leave this terminal open.
-2. **Host:** open <http://localhost:5170>, enter a name, choose a seat and press **Create room**. You should see a table with
-   four seats, and a **Join link** in the middle.
+2. **Host:** open <http://localhost:5170>, enter a name and press **Create room**. You should see four boxes with your
+   name in the first one, and a **Join link** above them.
 3. **Host:** press **Copy link**, and open that link in three more windows.
-4. **In each of the three windows:** enter a name and press **Sit** on a free seat. "East (東)" is the first dealer, then come
-   "South (南)", "West (西)" and "North (北)". The seat should now say "You".
+4. **In each of the three windows:** enter a name and press **Join**. Your name should appear in the next box, with
+   "You" below it.
 5. **In all four windows:** press **Ready**.
-6. **Host, in the first window:** press **Start match**. All four windows should show the table with tiles.
+6. **Host, in the first window:** press **Start match**. All four windows should show the table with tiles. Chance has decided
+   who is East (東), South (南), West (西) and North (北). East deals first. A rematch draws again.
 
 ### 2. Several computers, anywhere
 
@@ -68,15 +69,15 @@ Then open a new terminal.
    ```
 
    You should see a box with `Public link:`. Leave this terminal open, and keep the computer awake.
-2. **Host:** open <http://localhost:5170> on the same computer, enter a name, choose a seat and press **Create room**.
+2. **Host:** open <http://localhost:5170> on the same computer, enter a name and press **Create room**.
 3. **Host:** press **Copy link** in the room, and send the link to your friends. It starts with `https://` and has `/r/` in it.
-4. **Each Friend, on their own computer or [phone](#on-a-phone):** open the link in a browser, enter a name and press **Sit** on a free seat. The seat
+4. **Each Friend, on their own computer or [phone](#on-a-phone):** open the link in a browser, enter a name and press **Join**. Your box
    should say "You", and the Host should see your name.
 5. **Everybody:** press **Ready**.
-6. **Host:** press **Start match**. Everybody should see their own tiles.
+6. **Host:** press **Start match**. The seats are drawn, and everybody should see their own tiles.
 7. **Host, after the game:** press Ctrl+C in the terminal. The game ends and the link is dead.
 
-Send the link only to people you want at the table: whoever has it can take a free seat.
+Send the link only to people you want at the table: whoever has it can join while a place is free.
 [Questions, problems and other ways to connect](docs/PLAY_TOGETHER.md)
 
 ### 3. Two people with two hands each
@@ -85,8 +86,8 @@ This works on the same Wi-Fi and on different ones.
 
 1. **Host and Friend:** do steps 1 to 3 of [Several computers, anywhere](#2-several-computers-anywhere).
 2. **Host, on the Host's computer:** open <http://localhost:5170> in the first window as above. Copy the address of the room
-   from its address bar, open it in a second window, and take a second seat there.
-3. **Friend, on the Friend's computer:** open the link from the Host in **two** windows, and take a **different** seat in each.
+   from its address bar, open it in a second window, and join there with a second name.
+3. **Friend, on the Friend's computer:** open the link from the Host in **two** windows, and join in each with a **different** name.
 4. **Host and Friend:** put your two windows side by side, so that you see both all the time.
 5. **Host and Friend:** press **Ready** in both of your windows. The room should say "4 of 4 players ready".
 6. **Host:** press **Start match** in the first window.
@@ -100,7 +101,7 @@ this is fine.
 | | Again each time | Not again |
 | --- | --- | --- |
 | **Host** | `npm start` or `npm run host`, create a room, send the new link | Node.js, `npm install`, `cloudflared` |
-| **Friend** | Open the new link, choose a name and a seat | Nothing was installed |
+| **Friend** | Open the new link, enter a name | Nothing was installed |
 
 Yesterday's link does not work today: rooms end when the server stops, and `npm run host` gets a new address each time.
 
@@ -112,7 +113,7 @@ A friend can play on a phone. The Host still needs a computer.
 
 1. Open the link from the Host, and hold the phone sideways. The game is made for a phone in landscape. If the page does not turn
    with the phone, switch off its rotation lock.
-2. Enter your name, press **Sit** on a free seat, then **Ready**.
+2. Enter your name, press **Join**, then **Ready**.
 3. The first tap on a tile lifts it, and a second tap on the same tile discards it. A tap on the felt puts it down again.
    To look closer, spread two fingers on the table: it gets larger for as long as both are down. Two quick taps do not discard.
 4. The faint gear at the top right changes the look of your table.
@@ -292,8 +293,9 @@ tests/        engine, unit, integration (real sockets), e2e (four pages of one b
 
 How seats and messages work:
 
-- Claiming a seat returns a random credential, kept in that tab's `sessionStorage`. Cookies and `localStorage` are not
-  used. The server binds each seat to at most one connection.
+- Joining a room returns a random credential, kept in that tab's `sessionStorage`. Cookies and `localStorage` are not
+  used. It alone finds the player again: a returning window names no seat, because the start of a match draws the seats.
+  The server binds each seat to at most one connection.
 - When a second window presents a credential that is in use, the server pings the first window. If it answers, the second
   window is refused. If it does not, it is gone and the second window gets the seat.
 - Every action carries the seat, the room's `epoch` (it rises when the phase changes) and a `seq` that rises by one. The
@@ -312,9 +314,9 @@ How seats and messages work:
 
 A future AI would use the contract in [docs/AI_CONNECTOR.md](docs/AI_CONNECTOR.md). It is not connected.
 
-Tests that need a certain deal start the server in their own process and pass it a seed or a wall (`newMatch` in
-`src/server/room.ts`). `npm start` passes nothing, so its deals are always random. No message, address or environment
-variable can change that.
+Tests that need a certain deal start the server in their own process and pass it a seed or a wall, and an order of the
+seats (`newMatch` and `drawSeats` in `src/server/room.ts`). `npm start` passes nothing, so its deals and its seats are always random.
+No message, address or environment variable can change that.
 
 No test opens a real tunnel. A fake `cloudflared` and a local https proxy stand in for it (`tests/support/edge.ts`, which needs
 `openssl` for the browser tests).

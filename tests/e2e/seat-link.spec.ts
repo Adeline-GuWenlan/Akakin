@@ -55,3 +55,23 @@ test('a host who closed their own window gets the seat back from a new window on
   await expect(watching.getByTestId('table')).toHaveAttribute('data-you', '0');
   expect(await tilesIn(watching.getByTestId('hand'))).toEqual(hand);
 });
+
+test('a window that has lost its seat to one link gets it back with the next one', async ({ table, browser }) => {
+  const pages = await table.open([{ seed: 'lost' }]);
+  const [host, player] = [pages[0]!, pages[1]!];
+  const hand = await tilesIn(player.getByTestId('hand'));
+  const newLink = async () => {
+    await host.getByTestId('plate-1').getByRole('button', { name: 'New link for this seat' }).click();
+    return host.getByLabel('Link for the seat of Player 1').inputValue();
+  };
+  await player.goto('about:blank');
+  const friend = await (await browser.newContext()).newPage();
+  await friend.goto(await newLink());
+  await expect(friend.getByTestId('table')).toHaveAttribute('data-you', '1');
+  await friend.close();
+  // What this window remembers of the seat is worth nothing now, and must not keep it from the link.
+  await player.goto(await newLink());
+  await expect(player.getByTestId('table')).toHaveAttribute('data-you', '1');
+  expect(await tilesIn(player.getByTestId('hand'))).toEqual(hand);
+  await expect(player.getByRole('alert')).toHaveCount(0);
+});

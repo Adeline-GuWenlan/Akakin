@@ -78,13 +78,13 @@ test('whoever comes through the tunnel is never taken for local, whatever Host t
 test('a visitor joins a room but cannot create one, and only local windows hear of the public address', async () => {
   await server.goPublic();
   const stranger = await server.open({ tunnel: true });
-  stranger.send({ v: 1, type: 'create_room', name: 'Eve', seat: 0, extraRound: true, timeLimit: DEFAULT_TIME });
+  stranger.send({ v: 1, type: 'create_room', name: 'Eve', extraRound: true, timeLimit: DEFAULT_TIME });
   expect((await stranger.next('rejected')).code).toBe('not_local');
   expect(server.app.openRooms()).toEqual([]);
 
-  const host = await server.create(0);
+  const host = await server.create();
   expect(host.log[0]).toEqual({ v: 1, type: 'public_address', origin: `https://${PUBLIC_HOST}` });
-  const friend = await server.join(host.seated!.roomId, 1, { tunnel: true });
+  const friend = await server.join(host.seated!.roomId, 'P1', { tunnel: true });
   await friend.ready();
   expect(server.app.openRooms()).toEqual([host.seated!.roomId]);
   server.app.setPublicHost(null);
@@ -94,13 +94,13 @@ test('a visitor joins a room but cannot create one, and only local windows hear 
 });
 
 test('a server that was not opened to the internet says nothing about it', async () => {
-  const host = await server.create(0);
+  const host = await server.create();
   expect(host.log.map((message) => message.type)).toEqual(['seated', 'room']);
 });
 
 test('after ten wrong room ids in a minute a visitor is shut out, even with the right one, and others are not', async () => {
   await server.goPublic();
-  const { roomId } = (await server.create(0)).seated!;
+  const { roomId } = (await server.create()).seated!;
   const guesser = visitor('203.0.113.1');
   const first = await server.open(guesser);
   const second = await server.open(guesser);
@@ -134,7 +134,7 @@ test('behind Tailscale Funnel a visitor cannot take another address by sending t
 
 test('somebody who is in a room cannot guess the ids of others without end either', async () => {
   await server.goPublic();
-  const { roomId } = (await server.create(0)).seated!;
+  const { roomId } = (await server.create()).seated!;
   const guest = await server.open(visitor('203.0.113.1'));
   guest.send({ v: 1, type: 'watch_room', roomId });
   await guest.next('room');
@@ -145,9 +145,9 @@ test('somebody who is in a room cannot guess the ids of others without end eithe
 
 test('one visitor cannot open connections without end, and strangers cannot push anybody out of a room', async () => {
   await server.goPublic();
-  const host = await server.create(0);
+  const host = await server.create();
   const { roomId } = host.seated!;
-  const friend = await server.join(roomId, 1, visitor('203.0.113.2'));
+  const friend = await server.join(roomId, 'P1', visitor('203.0.113.2'));
 
   const greedy = visitor('203.0.113.1');
   const many = await Promise.all(Array.from({ length: 16 }, () => server.open(greedy)));
@@ -160,7 +160,7 @@ test('one visitor cannot open connections without end, and strangers cannot push
   expect(crowd.at(-1)!.closeCode).toBeNull();
 
   await friend.ready();
-  await server.join(roomId, 2, visitor('203.0.113.3'));
+  await server.join(roomId, 'P2', visitor('203.0.113.3'));
   await host.until(() => host.room!.seats.filter((seat) => seat.connected).length === 3, 'three players');
   expect([host.closeCode, friend.closeCode]).toEqual([null, null]);
 });

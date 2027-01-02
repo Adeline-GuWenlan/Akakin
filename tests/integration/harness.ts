@@ -147,17 +147,17 @@ export class Server {
     });
   }
 
-  async create(seat: Seat = 0, { extraRound = true, timeLimit = DEFAULT_TIME, ...options }: CreateOptions = {}): Promise<Window> {
+  async create({ extraRound = true, timeLimit = DEFAULT_TIME, ...options }: CreateOptions = {}): Promise<Window> {
     const window = await this.open(options);
-    window.send({ v: 1, type: 'create_room', name: `P${seat}`, seat, extraRound, timeLimit });
+    window.send({ v: 1, type: 'create_room', name: 'P0', extraRound, timeLimit });
     await window.next('seated');
     await window.next('room');
     return window;
   }
 
-  async join(roomId: string, seat: Seat, options: OpenOptions = {}): Promise<Window> {
+  async join(roomId: string, name: string, options: OpenOptions = {}): Promise<Window> {
     const window = await this.open(options);
-    window.send({ v: 1, type: 'claim_seat', roomId, seat, name: `P${seat}` });
+    window.send({ v: 1, type: 'join_room', roomId, name });
     await window.next('seated');
     await window.next('room');
     return window;
@@ -172,8 +172,9 @@ export class Server {
 
   /** The host sits at this computer, and the others too unless `friends` says otherwise. */
   async fourSeated(friends: OpenOptions = {}, choices: CreateOptions = {}): Promise<Window[]> {
-    const host = await this.create(0, choices);
-    const { roomId } = host.seated!;
-    return [host, ...(await Promise.all(([1, 2, 3] as const).map((seat) => this.join(roomId, seat, friends))))];
+    const windows = [await this.create(choices)];
+    // One after the other, so that P1 gets place 1.
+    for (const name of ['P1', 'P2', 'P3']) windows.push(await this.join(windows[0]!.seated!.roomId, name, friends));
+    return windows;
   }
 }

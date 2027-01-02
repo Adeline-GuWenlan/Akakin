@@ -26,7 +26,7 @@ export type RejectCode =
   /** Only the host's own computer may create rooms. */
   | 'not_local'
   | 'already_seated'
-  | 'seat_taken'
+  | 'room_full'
   | 'bad_credential'
   | 'seat_in_use'
   /** The link for a seat was used before, is too old, or its player came back first. */
@@ -86,6 +86,7 @@ export interface TableView extends SeatView {
 export type Phase = 'lobby' | 'table' | 'over';
 
 export interface SeatSummary {
+  /** A wind during a match, and only a place before the first one. */
   seat: Seat;
   /** null while the seat is free. */
   name: string | null;
@@ -101,6 +102,8 @@ export interface RoomView {
   phase: Phase;
   epoch: number;
   seats: SeatSummary[];
+  /** The seats as the room shows them before a match: the host, then the others in the order in which they joined, then free ones. */
+  boxes: Seat[];
   /** Who plays, or played, the match in `table`. The seats may have new owners after it. Null when `table` is. */
   players: string[] | null;
   /** The recipient's own seat, or null for a visitor. */
@@ -124,7 +127,7 @@ export type ServerMessage =
   /** Sent when this recipient's view changed. `now` is the server's time, for showing the clock. */
   | { v: 1; type: 'room'; now: number; room: RoomView }
   /**
-   * Sent only to the window that just claimed or resumed the seat. `nextSeq` is the next sequence number to use. When the seats
+   * Sent only to the window that just joined or resumed the seat. `nextSeq` is the next sequence number to use. When the seats
    * are drawn, `you` in the next view is the new seat, and everything else here stays as it is.
    */
   | { v: 1; type: 'seated'; roomId: string; seat: Seat; credential: string; nextSeq: number }

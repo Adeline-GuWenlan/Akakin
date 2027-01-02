@@ -22,7 +22,7 @@ function codeOf(run: () => unknown): string {
   return 'accepted';
 }
 function seatAll() {
-  for (const seat of SEATS) room.claim(seat, `P${seat}`);
+  for (const seat of SEATS) room.join(`P${seat}`);
 }
 
 test('the host needs four ready, connected players to start', () => {
@@ -43,9 +43,9 @@ test('the host needs four ready, connected players to start', () => {
 test('the start draws the seats: each player moves as a whole, and the host stays the same person', () => {
   const order = [3, 0, 1, 2] as const;
   room = new Room('abcdefghijkm', { drawSeats: () => order });
-  const credentials = SEATS.map((seat) => room.claim(seat, `P${seat}`));
+  const credentials = SEATS.map((seat) => room.join(`P${seat}`).credential);
   act(0, { type: 'leave_seat' });
-  credentials[0] = room.claim(0, 'P0');
+  credentials[0] = room.join('P0').credential;
   expect(room.host).toBe(1);
   for (const seat of SEATS) for (let i = 0; i <= seat; i++) act(seat, { type: 'set_ready', ready: true });
   expect(room.apply(1, { v: 1, type: 'start_match', seat: 1, epoch: 0, seq: 3 })).toEqual({ order });
@@ -97,23 +97,57 @@ test('hosting passes to a connected player when the host leaves', () => {
 });
 
 test('an empty room gives hosting to the next player who sits down', () => {
-  room.claim(0, 'A');
+  room.join('A');
   act(0, { type: 'leave_seat' });
-  room.claim(3, 'B');
-  expect(room.view(null).seats[3]!.host).toBe(true);
+  const { seat } = room.join('B');
+  expect(room.view(null).seats[seat]!.host).toBe(true);
 });
 
 test('only an offline seat can be freed, and its credential stops working', () => {
-  room.claim(0, 'A');
-  const credential = room.claim(1, 'B');
+  room.join('A');
+  const { credential } = room.join('B');
   expect(codeOf(() => act(0, { type: 'free_seat', target: 1 }))).toBe('seat_connected');
   room.setConnected(1, false);
   expect(act(0, { type: 'free_seat', target: 1 })).toEqual({ unseat: 1, reason: 'freed' });
   expect(room.seatOf(credential)).toBeNull();
 });
 
+test('the boxes show the host first, then the others as they joined, then free places', () => {
+  const shown = () => {
+    const { boxes, seats } = room.view(null);
+    return boxes.map((seat) => seats[seat]!.name);
+  };
+  room.join('A');
+  room.join('B');
+  expect(shown()).toEqual(['A', 'B', null, null]);
+  room.join('C');
+  act(1, { type: 'leave_seat' });
+  expect(shown()).toEqual(['A', 'C', null, null]);
+  // D gets the place that B had, and comes after C all the same.
+  expect(room.join('D').seat).toBe(1);
+  room.join('E');
+  expect(shown()).toEqual(['A', 'C', 'D', 'E']);
+  expect(codeOf(() => room.join('F'))).toBe('room_full');
+  // C has joined before D, so C is the next host.
+  act(0, { type: 'leave_seat' });
+  expect(shown()).toEqual(['C', 'D', 'E', null]);
+  expect(room.view(null).seats.find(({ host }) => host)!.name).toBe('C');
+  room.join('A');
+  expect(shown()).toEqual(['C', 'D', 'E', 'A']);
+  for (const viewer of SEATS) expect(room.view(viewer).boxes).toEqual(room.view(null).boxes);
+});
+
+test('the draw changes neither who is the host nor the order of the boxes', () => {
+  room = new Room('abcdefghijkm', { drawSeats: () => [2, 0, 3, 1] });
+  seatAll();
+  for (const seat of SEATS) act(seat, { type: 'set_ready', ready: true });
+  act(0, { type: 'start_match' });
+  const { boxes, seats } = room.view(null);
+  expect(boxes.map((seat) => seats[seat]!.name)).toEqual(['P0', 'P1', 'P2', 'P3']);
+});
+
 test('views never contain a credential', () => {
-  const credentials = SEATS.map((seat) => room.claim(seat, `P${seat}`));
+  const credentials = SEATS.map((seat) => room.join(`P${seat}`).credential);
   for (const viewer of [...SEATS, null]) {
     const text = JSON.stringify(room.view(viewer));
     for (const credential of credentials) expect(text).not.toContain(credential);

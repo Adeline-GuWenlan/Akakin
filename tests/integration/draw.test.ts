@@ -213,7 +213,7 @@ test('somebody new in a rematch: the one who left gets nothing back, and nobody 
   const leaver = windows[3]!;
   leaver.act({ type: 'leave_seat' });
   await leaver.next('unseated');
-  const late = await server.join(leaver.seated!.roomId, 2);
+  const late = await server.join(leaver.seated!.roomId, 'Late');
   expect(late.room).toMatchObject({ phase: 'over', table: null, players: null });
   const now = [windows[0]!, windows[1]!, windows[2]!, late];
   const second = await start(now, windows[0]!);

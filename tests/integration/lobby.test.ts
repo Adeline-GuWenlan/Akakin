@@ -20,7 +20,7 @@ test('four ready players start the match, each with their own view', async () =>
 });
 
 test('a replayed message is refused and changes nothing', async () => {
-  const host = await server.create(0);
+  const host = await server.create();
   const first = host.act({ type: 'set_ready', ready: true });
   await host.next('room');
   host.act({ type: 'set_ready', ready: false });
@@ -31,7 +31,7 @@ test('a replayed message is refused and changes nothing', async () => {
 });
 
 test('a message captured before a reconnect cannot be replayed after it', async () => {
-  const host = await server.create(0);
+  const host = await server.create();
   const first = host.act({ type: 'set_ready', ready: true });
   await host.next('room');
   host.act({ type: 'set_ready', ready: false });
@@ -45,7 +45,7 @@ test('a message captured before a reconnect cannot be replayed after it', async 
 });
 
 test('a gap in the sequence is refused, and the reply says how to continue', async () => {
-  const host = await server.create(0);
+  const host = await server.create();
   host.send({ v: 1, type: 'set_ready', seat: 0, epoch: 0, seq: 7, ready: true });
   expect(await host.next('rejected')).toMatchObject({ code: 'seq_gap', nextSeq: 1 });
   await host.ready();
@@ -68,16 +68,14 @@ test('a fifth visitor can watch the lobby but gets no seat and no table', async 
   const fifth = await server.open();
   fifth.send({ v: 1, type: 'watch_room', roomId });
   await fifth.next('room');
-  for (const seat of [0, 1, 2, 3]) {
-    fifth.send({ v: 1, type: 'claim_seat', roomId, seat, name: 'Fifth' });
-    expect((await fifth.next('rejected')).code).toBe('seat_taken');
-  }
+  fifth.send({ v: 1, type: 'join_room', roomId, name: 'Fifth' });
+  expect((await fifth.next('rejected')).code).toBe('room_full');
   await Promise.all(windows.map((w) => w.ready()));
   await windows[0]!.until(() => windows[0]!.room!.seats.every((s) => s.ready), 'four ready');
   windows[0]!.act({ type: 'start_match' });
   await fifth.until(() => fifth.room!.phase === 'table', 'the start');
   expect(fifth.room).toMatchObject({ you: null, table: null });
-  fifth.send({ v: 1, type: 'claim_seat', roomId, seat: 0, name: 'Fifth' });
+  fifth.send({ v: 1, type: 'join_room', roomId, name: 'Fifth' });
   expect((await fifth.next('rejected')).code).toBe('wrong_phase');
 });
 
@@ -109,12 +107,12 @@ test('leaving frees the seat for someone else and kills the old credential', asy
   expect((await leaver.next('unseated')).reason).toBe('left');
   await leaver.until(() => leaver.room!.you === null, 'the visitor view');
   const { roomId } = leaver.seated!;
-  await server.join(roomId, 1);
+  await server.join(roomId, 'P1');
   const back = await server.resume(leaver);
   expect((await back.next('rejected')).code).toBe('bad_credential');
-  // The window that left can sit down again elsewhere, but every seat is taken now.
-  leaver.send({ v: 1, type: 'claim_seat', roomId, seat: 1, name: 'Again' });
-  expect((await leaver.next('rejected')).code).toBe('seat_taken');
+  // The window that left can join again, but the room is full now.
+  leaver.send({ v: 1, type: 'join_room', roomId, name: 'Again' });
+  expect((await leaver.next('rejected')).code).toBe('room_full');
 });
 
 test('an unknown room is reported', async () => {

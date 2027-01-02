@@ -1,7 +1,7 @@
 /** Everything on a phone that is not the table: the start page, the room, the result of a hand and the final standings. */
 import type { Page } from '@playwright/test';
 import type { RoomView } from '../../src/shared/protocol';
-import { expect, sitHere, test } from './fixtures';
+import { expect, test } from './fixtures';
 import { LONG, show } from './painted';
 import { RESULTS, ROOMS, roomOf, standings } from './screens';
 import { paymentsOn, pursesOn } from './settlement';
@@ -285,31 +285,23 @@ for (const width of [844, 667]) {
     await expect(page.getByText('Time: 60 + 100 seconds')).toBeVisible();
   });
 
-  test(`a friend's name with a keyboard: Enter leads to the free seats (${width} px)`, async ({ page, origin }) => {
+  test(`a friend's name with a keyboard: the field and its button stay in sight, and Enter joins (${width} px)`, async ({ page, origin }) => {
     await page.setViewportSize({ width, height: 340 });
-    await show(page, origin, ROOMS['a visitor chooses a seat']!());
-    const field = page.getByLabel('Your name');
+    const { sent } = await show(page, origin, ROOMS['a visitor joins']!());
+    const [field, button] = [page.getByLabel('Your name'), page.getByRole('button', { name: 'Join', exact: true })];
     await field.tap();
-    expect(await field.evaluate((element) => element.getBoundingClientRect().bottom)).toBeLessThanOrEqual(160);
+    // Without a name, Enter does nothing.
+    await page.keyboard.press('Enter');
+    for (const part of [field, button]) expect(await part.evaluate((element) => element.getBoundingClientRect().bottom)).toBeLessThanOrEqual(160);
     await page.setViewportSize({ width, height: 160 });
     await field.pressSequentially('A friend');
     await expect(field).toBeInViewport({ ratio: 1 });
-    for (const seat of [1, 2, 3]) await expect(sitHere(page, seat)).toBeInViewport({ ratio: 0.9 });
-    // It takes no seat by itself.
+    await expect(button).toBeInViewport({ ratio: 1 });
+    expect(sent.map(({ type }) => type)).toEqual(['watch_room']);
     await page.keyboard.press('Enter');
-    await expect(sitHere(page, 1)).toBeFocused();
-    await expect(sitHere(page, 1)).toBeInViewport({ ratio: 1 });
-    await expect(page.getByTestId('lobby')).toHaveAttribute('data-you', 'visitor');
+    await expect.poll(() => sent.at(-1)).toEqual({ v: 1, type: 'join_room', roomId: 'painted', name: 'A friend' });
   });
 }
-
-test('without a name, Enter only closes the keyboard', async ({ page, origin }) => {
-  await show(page, origin, ROOMS['a visitor chooses a seat']!());
-  const field = page.getByLabel('Your name');
-  await field.tap();
-  await page.keyboard.press('Enter');
-  await expect(field).not.toBeFocused();
-});
 
 test('a phone held upright shows the result as in landscape, smaller', async ({ page, origin }) => {
   await page.setViewportSize({ width: 390, height: 844 });

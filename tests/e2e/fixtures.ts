@@ -43,7 +43,13 @@ export const test = base.extend<object, { origin: string }>({
 export const WINDS = ['東', '南', '西', '北'] as const;
 
 export const seatCard = (page: Page, seat: number) => page.getByTestId(`seat-${seat}`);
-export const sitHere = (page: Page, seat: number) => seatCard(page, seat).getByRole('button', { name: 'Sit here' });
+
+/** From the link of the room into it */
+export async function joinAs(page: Page, name: string, press: 'click' | 'tap' = 'click'): Promise<void> {
+  await page.getByLabel('Your name').fill(name);
+  await page.getByRole('button', { name: 'Join', exact: true })[press]();
+  await expect(page.locator('.box.you')).toContainText(name);
+}
 
 /**
  * Four pages of ONE browser context, so they share cookies and local storage. Or the guests come from other contexts. `choose`
@@ -59,16 +65,15 @@ export async function seatFour(context: BrowserContext, origin: string, guestCon
   const link = await host.getByLabel('Join link').inputValue();
 
   const guests = await Promise.all(
-    [1, 2, 3].map(async (seat) => {
-      const page = await guestContexts[seat - 1]!.newPage();
+    guestContexts.map(async (guest) => {
+      const page = await guest.newPage();
       // Whoever sits at the host's computer uses the address in its own browser.
-      await page.goto(guestContexts[seat - 1] === context ? host.url() : link);
-      await page.getByLabel('Your name').fill(`Player ${seat}`);
-      await sitHere(page, seat).click();
-      await expect(seatCard(page, seat)).toContainText('You');
+      await page.goto(guest === context ? host.url() : link);
       return page;
     }),
   );
+  // One after the other, so that Player 1 gets place 1.
+  for (const [i, page] of guests.entries()) await joinAs(page, `Player ${i + 1}`);
   return [host, ...guests];
 }
 

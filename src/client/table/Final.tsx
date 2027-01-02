@@ -1,6 +1,5 @@
 import type { FinalResult } from '../../engine/types';
 import { RULES } from '../../engine/scoring/config';
-import { SEATS } from '../../shared/seats';
 import { ShareLink } from '../ShareLink';
 import { Change } from './Result';
 import { nameOf } from '../../shared/protocol';
@@ -55,7 +54,7 @@ export function FinalScreen({ session, state, room, table, final }: TableProps &
       <section className="rematch">
         <h3>Rematch</h3>
         <ul>
-          {SEATS.map((seat) => {
+          {room.boxes.map((seat) => {
             const { name, connected, ready: agreed } = room.seats[seat]!;
             return (
               <li key={seat} data-testid={`rematch-${seat}`}>
@@ -87,7 +86,8 @@ export function FinalScreen({ session, state, room, table, final }: TableProps &
           </button>
         </div>
         <p role="status">
-          {ready === 4 ? (me.host ? 'All four agree. Start when you like.' : `Waiting for ${host?.name ?? 'the host'} to start.`) : `${ready} of 4 players want a rematch`}
+          {ready === 4 ? (me.host ? 'All four agree. Start when you like.' : `Waiting for ${host?.name ?? 'the host'} to start.`) : `${ready} of 4 players want a rematch.`}{' '}
+          Seats are drawn again.
         </p>
       </section>
     </section>

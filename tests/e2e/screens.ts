@@ -125,7 +125,9 @@ const free = (at: number) => seat(at, { name: null, connected: false });
 const lobby = (you: RoomView['you'], seats: SeatSummary[], more: Partial<RoomView> = {}): RoomView => ({ ...paintedRoom({}), phase: 'lobby', players: null, mayRenew: false, table: null, you, seats, ...more });
 
 export const ROOMS: Record<string, () => RoomView> = {
-  'a visitor chooses a seat': () => lobby(null, [seat(0), free(1), free(2), free(3)]),
+  'a visitor joins': () => lobby(null, [seat(0), free(1), free(2), free(3)]),
+  'the host alone': () => lobby(0, [seat(0), free(1), free(2), free(3)]),
+  'a visitor of a full room': () => lobby(null, SEATS.map((at) => seat(at, { ready: at < 2 }))),
   'a visitor of an almost full room': () => lobby(null, [seat(0, { ready: true }), seat(1, { ready: true }), seat(2), free(3)]),
   'the host starts': () => lobby(0, SEATS.map((at) => seat(at, { ready: true }))),
   'a player gets ready': () => lobby(2, [seat(0, { ready: true }), seat(1, { connected: false }), seat(2), free(3)]),

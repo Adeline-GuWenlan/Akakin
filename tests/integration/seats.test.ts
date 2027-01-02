@@ -8,15 +8,21 @@ beforeAll(async () => {
 });
 afterAll(() => server.stop());
 
-test('two windows race for one seat: exactly one gets it', async () => {
-  const host = await server.create(0);
+test('two windows join at the same moment: both get in while there is room, and for the last place exactly one', async () => {
+  const host = await server.create();
   const { roomId } = host.seated!;
-  const [a, b] = await Promise.all([server.open(), server.open()]);
-  for (const w of [a, b]) w.send({ v: 1, type: 'claim_seat', roomId, seat: 2, name: 'Racer' });
-  await Promise.all([a, b].map((w) => w.until(() => w.log.some((m) => m.type !== 'room'), 'an answer')));
-  const answers = [a, b].map((w) => w.log.find((m) => m.type !== 'room')!);
-  expect(answers.map((m) => m.type).sort()).toEqual(['rejected', 'seated']);
-  expect(answers.find((m) => m.type === 'rejected')).toMatchObject({ code: 'seat_taken' });
+  const race = async (names: string[]) => {
+    const windows = await Promise.all(names.map(() => server.open()));
+    windows.forEach((w, i) => w.send({ v: 1, type: 'join_room', roomId, name: names[i]! }));
+    await Promise.all(windows.map((w) => w.until(() => w.log.some((m) => m.type !== 'room'), 'an answer')));
+    return windows.map((w) => w.log.find((m) => m.type !== 'room')!);
+  };
+  const both = await race(['A', 'B']);
+  expect(both.map((m) => m.type)).toEqual(['seated', 'seated']);
+  expect(both.map((m) => m.type === 'seated' && m.seat).sort()).toEqual([1, 2]);
+  const last = await race(['C', 'D']);
+  expect(last.map((m) => m.type).sort()).toEqual(['rejected', 'seated']);
+  expect(last.find((m) => m.type === 'rejected')).toMatchObject({ code: 'room_full' });
 });
 
 test('windows get independent credentials', async () => {
@@ -25,14 +31,14 @@ test('windows get independent credentials', async () => {
 });
 
 test('a window can hold only one seat', async () => {
-  const host = await server.create(0);
-  host.send({ v: 1, type: 'claim_seat', roomId: host.seated!.roomId, seat: 1, name: 'Greedy' });
+  const host = await server.create();
+  host.send({ v: 1, type: 'join_room', roomId: host.seated!.roomId, name: 'Greedy' });
   expect((await host.next('rejected')).code).toBe('already_seated');
 });
 
 test('a wrong credential gives no seat, and a right one gives its own and no other', async () => {
-  const host = await server.create(0);
-  const other = await server.join(host.seated!.roomId, 1);
+  const host = await server.create();
+  const other = await server.join(host.seated!.roomId, 'P1');
   await host.close();
   const thief = await server.resume(host, { credential: 'nonsense', takeover: true });
   expect((await thief.next('rejected')).code).toBe('bad_credential');
@@ -45,7 +51,7 @@ test('a wrong credential gives no seat, and a right one gives its own and no oth
 });
 
 test('a window without a seat cannot act', async () => {
-  const host = await server.create(0);
+  const host = await server.create();
   const visitor = await server.open();
   visitor.send({ v: 1, type: 'watch_room', roomId: host.seated!.roomId });
   await visitor.next('room');
@@ -62,20 +68,20 @@ test('a seated window cannot act for another seat', async () => {
 });
 
 test('reconnecting returns to the same seat, still ready, with the sequence continued', async () => {
-  const host = await server.create(0);
-  const player = await server.join(host.seated!.roomId, 2);
+  const host = await server.create();
+  const player = await server.join(host.seated!.roomId, 'P1');
   await player.ready();
   await player.close();
-  await host.until(() => !host.room!.seats[2]!.connected, 'the offline mark');
-  expect(host.room!.seats[2]).toMatchObject({ name: 'P2', ready: true });
+  await host.until(() => !host.room!.seats[1]!.connected, 'the offline mark');
+  expect(host.room!.seats[1]).toMatchObject({ name: 'P1', ready: true });
 
   const back = await server.resume(player);
-  expect(await back.next('seated')).toMatchObject({ seat: 2, nextSeq: 2 });
-  expect((await back.next('room')).room).toMatchObject({ you: 2, seats: { 2: { ready: true, connected: true } } });
+  expect(await back.next('seated')).toMatchObject({ seat: 1, nextSeq: 2 });
+  expect((await back.next('room')).room).toMatchObject({ you: 1, seats: { 1: { ready: true, connected: true } } });
 });
 
 test('a copied credential does not control the seat while the first window is alive', async () => {
-  const host = await server.create(0);
+  const host = await server.create();
   const copy = await server.resume(host);
   expect((await copy.next('rejected')).code).toBe('seat_in_use');
   copy.send({ v: 1, type: 'set_ready', seat: 0, epoch: 0, seq: 1, ready: true });
@@ -84,7 +90,7 @@ test('a copied credential does not control the seat while the first window is al
 });
 
 test('an explicit takeover moves the seat and shuts out the old window', async () => {
-  const host = await server.create(0);
+  const host = await server.create();
   const copy = await server.resume(host, { takeover: true });
   await copy.next('seated');
   await host.next('superseded');
@@ -94,7 +100,7 @@ test('an explicit takeover moves the seat and shuts out the old window', async (
 });
 
 test('many windows with one credential: one controls the seat', async () => {
-  const host = await server.create(0);
+  const host = await server.create();
   await host.close();
   const copies = await Promise.all(Array.from({ length: 5 }, () => server.resume(host)));
   await Promise.all(copies.map((w) => w.until(() => w.log.some((m) => m.type !== 'room'), 'an answer')));
@@ -104,7 +110,7 @@ test('many windows with one credential: one controls the seat', async () => {
 test('a window that no longer answers loses the seat to its refreshed self', async () => {
   const quick = await Server.start({ probeTimeoutMs: 100 });
   try {
-    const frozen = await quick.create(0, { autoPong: false });
+    const frozen = await quick.create({ autoPong: false });
     const back = await quick.resume(frozen);
     expect((await back.next('seated')).seat).toBe(0);
     await back.until(() => back.room?.seats[0]!.connected === true, 'being connected');
@@ -116,8 +122,8 @@ test('a window that no longer answers loses the seat to its refreshed self', asy
 test('the heartbeat marks a silent window offline', async () => {
   const quick = await Server.start({ heartbeatMs: 50 });
   try {
-    const host = await quick.create(0);
-    await quick.join(host.seated!.roomId, 1, { autoPong: false });
+    const host = await quick.create();
+    await quick.join(host.seated!.roomId, 'P1', { autoPong: false });
     await host.until(() => host.room!.seats[1]!.name !== null && !host.room!.seats[1]!.connected, 'the offline mark');
     expect(host.room!.seats[0]!.connected).toBe(true);
   } finally {
